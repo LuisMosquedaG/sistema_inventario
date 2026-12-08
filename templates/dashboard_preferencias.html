@@ -780,9 +780,9 @@
                                     <div class="p-3 mb-3 border rounded-3 bg-light">
                                         <div class="d-flex justify-content-between align-items-center mb-2">
                                             <label class="form-label fw-bold text-dark mb-0 small" for="inputTelegramBotToken">
-                                                <i class="bi bi-telegram text-info me-1"></i>Bot de Telegram (Notificaciones de Pedidos)
+                                                Bot de Telegram (Notificaciones de Pedidos)
                                             </label>
-                                            <span id="badgeEstadoBotTelegram" class="badge rounded-pill {% if config_ecommerce.telegram_bot_token %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %}" style="font-size: 0.7rem;">
+                                            <span id="badgeEstadoBotTelegram" class="badge rounded-pill {% if config_ecommerce.telegram_bot_token %}badge-brand-connected{% else %}bg-secondary-subtle text-secondary{% endif %}" style="font-size: 0.7rem;">
                                                 {% if config_ecommerce.telegram_bot_username %}
                                                     Conectado: @{{ config_ecommerce.telegram_bot_username }}
                                                 {% elif config_ecommerce.telegram_bot_token %}
@@ -826,6 +826,11 @@
 </div>
 
 <style>
+    .badge-brand-connected {
+        background-color: #00b8b9 !important;
+        color: #ffffff !important;
+        border: 1px solid #00a0a1 !important;
+    }
     .spin-icon {
         animation: spin 1s linear infinite;
         display: inline-block;
@@ -2953,7 +2958,7 @@ function verificarBotTelegram() {
         if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
         if (res.success) {
             if (badge) {
-                badge.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                badge.className = 'badge rounded-pill badge-brand-connected';
                 badge.textContent = res.username ? `Conectado: @${res.username}` : 'Bot conectado';
             }
             if (alertBox) {
@@ -3153,10 +3158,10 @@ function guardarConfigEcommerce(e) {
                 const badgeTg = document.getElementById('badgeEstadoBotTelegram');
                 if (badgeTg) {
                     if (res.telegram_bot_username) {
-                        badgeTg.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                        badgeTg.className = 'badge rounded-pill badge-brand-connected';
                         badgeTg.textContent = `Conectado: @${res.telegram_bot_username}`;
                     } else if (res.telegram_bot_configurado) {
-                        badgeTg.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                        badgeTg.className = 'badge rounded-pill badge-brand-connected';
                         badgeTg.textContent = 'Token configurado';
                     } else {
                         badgeTg.className = 'badge rounded-pill bg-secondary-subtle text-secondary';
