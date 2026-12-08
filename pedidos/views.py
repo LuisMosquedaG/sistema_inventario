@@ -471,7 +471,7 @@ def dashboard_pedidos(request):
     
     cajas = CajaBanco.objects.filter(empresa=empresa_actual, activo=True)
     monedas = Moneda.objects.filter(empresa=empresa_actual)
-    listas_precios = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio').order_by('nombre')
+    listas_precios = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio', activo=True).order_by('nombre')
 
     from centros_costos.models import CentroCosto
     centros_costos = CentroCosto.para_usuario(empresa_actual, request.user)
@@ -1072,6 +1072,7 @@ def obtener_pedido_json(request, pedido_id):
             'fecha_recoleccion': fecha_recoleccion or '--',
             'sucursal': pedido.sucursal.nombre if pedido.sucursal else '--',
             'cotizacion_folio': f"COT-{pedido.cotizacion_origen_id:04d}" if pedido.cotizacion_origen_id else '--',
+            'notas': (pedido.notas or '').strip(),
             'detalles': []
         }
 
@@ -1367,6 +1368,16 @@ from django.views.decorators.http import require_POST
 import urllib.parse
 import re
 
+def _obtener_lista_precio_activa_ecommerce(empresa):
+    """Retorna la primera ListaPrecioCosto (tipo='precio', activo=True) activa por día/horario para la empresa."""
+    from categorias.models import ListaPrecioCosto
+    listas_precio = ListaPrecioCosto.objects.filter(empresa=empresa, tipo='precio', activo=True).order_by('nombre')
+    for lista in listas_precio:
+        if lista.esta_activa_ahora():
+            return lista
+    return None
+
+
 def portal_ecommerce(request, slug_empresa):
     """
     Vista pública móvil/web tipo catálogo ecommerce para clientes de una empresa.
@@ -1434,6 +1445,10 @@ def portal_ecommerce(request, slug_empresa):
     for inv in invs:
         stock_map[inv['producto_id']] = float(max(0, inv['total_disp'] or 0))
 
+    from decimal import Decimal
+
+    lista_precio_activa = _obtener_lista_precio_activa_ecommerce(empresa)
+
     productos_list = []
     categorias_dict_counts = {}
     subcategorias_dict_counts = {}
@@ -1452,6 +1467,12 @@ def portal_ecommerce(request, slug_empresa):
         subcat_nom = (p.subcategoria or '').strip()
         marca_nom = (p.marca or '').strip()
 
+        precio_base = Decimal(str(p.precio_venta or 0))
+        if lista_precio_activa:
+            precio_efectivo = lista_precio_activa.calcular_precio_producto(p)
+        else:
+            precio_efectivo = precio_base
+
         p_data = {
             'id': p.id,
             'nombre': p.nombre,
@@ -1460,7 +1481,10 @@ def portal_ecommerce(request, slug_empresa):
             'categoria': cat_nom,
             'subcategoria': subcat_nom,
             'marca': marca_nom,
-            'precio_venta': float(p.precio_venta or 0),
+            'precio_venta': float(precio_efectivo),
+            'precio_base': float(precio_base),
+            'tiene_descuento_lista': precio_efectivo < precio_base,
+            'lista_precio_nombre': lista_precio_activa.nombre if lista_precio_activa else '',
             'imagen_url': p.imagen.url if p.imagen else '',
             'unidad_medida': p.get_unidad_medida_display() if hasattr(p, 'get_unidad_medida_display') else (p.unidad_medida or 'Pza'),
             'stock_disponible': float(disp),
@@ -1527,6 +1551,7 @@ def portal_ecommerce(request, slug_empresa):
         'filtros_subcategorias': filtros_subcategorias,
         'filtros_marcas': filtros_marcas,
         'total_productos': len(productos_list),
+        'lista_precio_activa': lista_precio_activa,
     }
     return render(request, 'ecommerce/portal_cliente.html', contexto)
 
@@ -1633,16 +1658,21 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
         if not vendedor:
             vendedor = User.objects.filter(is_superuser=True).first() or User.objects.first()
 
+        # Evaluar lista de precios activa por día/horario en el momento del pedido
+        lista_precio_activa = _obtener_lista_precio_activa_ecommerce(empresa)
+
         # 3. Crear cabecera de Pedido
         notas_completas = f"🛍️ Pedido levantado desde Portal Ecommerce.\nCliente: {cliente_nombre}\nTeléfono: {cliente_telefono}"
         if sucursal:
             notas_completas += f"\n🏢 Sucursal de Compra / Recolección: {sucursal.nombre}"
+        if lista_precio_activa:
+            notas_completas += f"\n🏷️ Lista de Precios Aplicada: {lista_precio_activa.nombre}"
         if fecha_recoleccion_display:
             notas_completas += f"\n📅 Fecha de Recolección: {fecha_recoleccion_display}"
         if cliente_email:
             notas_completas += f"\nCorreo: {cliente_email}"
         if notas_entrega:
-            notas_completas += f"\nNotas / Entrega:\n{notas_entrega}"
+            notas_completas += f"\n💬 Comentarios:\n{notas_entrega}"
 
         pedido = Pedido.objects.create(
             cliente=cliente_obj,
@@ -1687,7 +1717,10 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
                         'error': f'Stock insuficiente en sucursal "{sucursal.nombre if sucursal else "seleccionada"}" para "{producto.nombre}". Existencia disponible: {stock_disp}.'
                     }, status=400)
 
-            precio_unit = Decimal(str(producto.precio_venta or 0))
+            if lista_precio_activa:
+                precio_unit = lista_precio_activa.calcular_precio_producto(producto)
+            else:
+                precio_unit = Decimal(str(producto.precio_venta or 0))
             subtotal_linea = precio_unit * Decimal(cant)
             total_monto += subtotal_linea
 
@@ -1725,7 +1758,7 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
             f"💰 *Total estimado:* ${pedido.total_pedido:,.2f}\n"
         )
         if notas_entrega:
-            msg_wa += f"📍 *Notas de Entrega:* {notas_entrega}\n"
+            msg_wa += f"💬 *Comentarios:* {notas_entrega}\n"
 
         msg_wa_encoded = urllib.parse.quote(msg_wa)
         whatsapp_url = ""
@@ -1791,6 +1824,25 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
             'total': total_calc,
             'ticket_url': f"/ecommerce/{slug_empresa}/ticket/{pedido.id}/"
         }
+
+        # Notificación automática por Telegram al confirmar transacción (filtrada por sucursal del pedido)
+        from preferencias.telegram_utils import notificar_pedido_ecommerce_telegram
+        _tg_items = list(items_ticket)
+        _tg_total = total_calc
+        _tg_lista_nombre = lista_precio_activa.nombre if lista_precio_activa else ''
+        transaction.on_commit(lambda: notificar_pedido_ecommerce_telegram(
+            empresa=empresa,
+            sucursal=sucursal,
+            folio=folio_str,
+            cliente_nombre=cliente_nombre,
+            cliente_telefono=cliente_telefono,
+            fecha_recoleccion=fecha_recoleccion_display,
+            items_resumen=_tg_items,
+            total_pedido=_tg_total,
+            comentarios=notas_entrega,
+            lista_precio_nombre=_tg_lista_nombre,
+            async_send=True,
+        ))
 
         return JsonResponse({
             'success': True,

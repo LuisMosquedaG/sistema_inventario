@@ -28,6 +28,32 @@
         box-shadow: 0 10px 40px rgba(0,0,0,0.15);
         overflow: hidden;
     }
+
+    /* Switch estilo Brand */
+    .switch-brand-sm {
+        cursor: pointer;
+        margin: 0 !important;
+    }
+    .switch-brand-sm:checked {
+        background-color: #00b8b9 !important;
+        border-color: #00b8b9 !important;
+    }
+    .switch-brand-sm:focus {
+        border-color: #00b8b9 !important;
+        box-shadow: 0 0 0 0.2rem rgba(0, 184, 185, 0.25) !important;
+    }
+    .status-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.7rem;
+        line-height: 1;
+        padding: 0.28em 0.65em;
+        font-weight: 600;
+        white-space: nowrap;
+        border-radius: 50px;
+    }
+    .status-activo { background-color: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
+    .status-inactivo { background-color: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; }
 </style>
 
 <!-- CONTENEDOR -->
@@ -39,6 +65,11 @@
             <span class="section-subtitle">Plantillas para cálculos de márgenes y montos extra</span>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if granular_inventory_perms.listas.editar %}
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirModalPreciosMasivos()">
+                <i class="bi bi-tags me-1"></i> Precios
+            </button>
+            {% endif %}
             {% if granular_inventory_perms.listas.crear %}
             <button class="btn btn-brand text-white btn-pro shadow-sm" onclick="prepararNuevaLista()">
                 <i class="bi bi-plus-lg me-1"></i> Nueva Lista
@@ -59,6 +90,7 @@
                             <th class="text-center">Tipo</th>
                             <th class="text-center">Porcentaje Extra</th>
                             <th class="text-center">Monto Extra</th>
+                            <th class="text-center">Estado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -88,9 +120,13 @@
                                         {% endif %}
                                         {{ l.hora_inicio|time:"g:i A" }} - {{ l.hora_fin|time:"g:i A" }}
                                     </div>
+                                {% elif l.dias_semana %}
+                                    <div class="text-muted small" style="font-size: 0.75rem;">
+                                        Días: <span class="fw-bold text-secondary">{{ l.dias_display }}</span> | Todo el día
+                                    </div>
                                 {% else %}
                                     <span class="text-muted small">-</span>
-                                  {% endif %}
+                                {% endif %}
                             </td>
                             <td class="text-center">
                                 <span class="text-dark">
@@ -103,10 +139,15 @@
                             <td class="text-center">
                                 ${{ l.monto_extra }}
                             </td>
+                            <td class="text-center">
+                                <span class="status-pill {% if l.activo %}status-activo{% else %}status-inactivo{% endif %}">
+                                    {% if l.activo %}Activo{% else %}Inactivo{% endif %}
+                                </span>
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="text-center py-5">
+                            <td colspan="7" class="text-center py-5">
                                 <i class="bi bi-list-check display-6 text-muted mb-2 d-block opacity-50"></i>
                                 <span class="text-muted fst-italic small">No hay listas registradas</span>
                             </td>
@@ -165,6 +206,8 @@
                                 <span class="input-group-text bg-light"><i class="bi bi-lock-fill text-muted" id="lockMonto" style="display:none;"></i></span>
                             </div>
                         </div>
+                    </div>
+
                     <!-- Configuración de Horario Preestablecido (Opcional) -->
                     <div class="border-top pt-3 mt-3">
                         <h6 class="small fw-bold text-dark mb-2"><i class="bi bi-clock me-1"></i>Horario de Aplicación Automática (Opcional)</h6>
@@ -215,11 +258,73 @@
                             <input type="hidden" name="dias_semana" id="inputDiasSemana" value="">
                         </div>
                     </div>
+
+                    <!-- Estado de la Lista -->
+                    <div class="border-top pt-3 mt-3 d-flex align-items-center justify-content-between">
+                        <div>
+                            <label class="form-label small fw-bold text-secondary mb-0" for="inputEstadoLista">Estado de la Lista</label>
+                            <div class="text-muted" style="font-size: 0.72rem;">Si está desactivada, no aplicará en E-commerce, POS ni Pedidos.</div>
+                        </div>
+                        <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                            <input class="form-check-input switch-brand-sm" type="checkbox" role="switch" name="activo" id="inputEstadoLista" checked onchange="actualizarTextoEstadoModal(this.checked)">
+                            <label class="form-check-label small fw-semibold mb-0" for="inputEstadoLista" id="lblEstadoListaModal">Activo</label>
+                        </div>
+                    </div>
                 </form>
             </div>
             <div class="modal-footer border-top bg-white py-2">
                 <button type="button" class="btn btn-light text-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-brand btn-sm px-4" onclick="guardarLista()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ACTUALIZACIÓN MASIVA DE COSTO BASE Y PRECIO BASE -->
+<div class="modal fade" id="modalPreciosMasivos" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sheet">
+        <div class="modal-content">
+            <div class="modal-header border-bottom bg-light py-2">
+                <h5 class="modal-title fw-bold">Actualización Masiva de Precios</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="formPreciosMasivos">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary" for="selectTipoAjusteMasivo">Tipo</label>
+                        <select name="tipo" id="selectTipoAjusteMasivo" class="form-select form-select-sm" onchange="actualizarSimbolosAjusteMasivo()">
+                            <option value="porcentaje" selected>Porcentaje (%)</option>
+                            <option value="monto">Monto ($)</option>
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary" for="inputCostoBaseMasivo">Costo Base</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" step="0.01" name="costo_base" id="inputCostoBaseMasivo" class="form-control text-end" placeholder="Sin cambios">
+                                <span class="input-group-text bg-light fw-bold text-secondary simbolo-ajuste-masivo">%</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary" for="inputPrecioBaseMasivo">Precio Base</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" step="0.01" name="precio_base" id="inputPrecioBaseMasivo" class="form-control text-end" placeholder="Sin cambios">
+                                <span class="input-group-text bg-light fw-bold text-secondary simbolo-ajuste-masivo">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-light border small text-muted mb-0 py-2 px-3" style="font-size: 0.76rem;">
+                        <i class="bi bi-info-circle me-1 text-secondary"></i>
+                        Este ajuste se sumará al <strong>Costo Base</strong> y/o <strong>Precio Base</strong> actual de todos los artículos registrados (usa valores negativos para disminuir). Si dejas un campo en blanco, no se modificará.
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-top bg-white py-2">
+                <button type="button" class="btn btn-light text-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-brand btn-sm px-4 text-white" id="btnGuardarPreciosMasivos" onclick="guardarPreciosMasivos()">Aplicar Cambios</button>
             </div>
         </div>
     </div>
@@ -245,6 +350,78 @@
     }
 
     const modalLista = new bootstrap.Modal(document.getElementById('modalListaMaestra'));
+    const modalPreciosMasivos = new bootstrap.Modal(document.getElementById('modalPreciosMasivos'));
+
+    function abrirModalPreciosMasivos() {
+        document.getElementById('formPreciosMasivos').reset();
+        document.getElementById('selectTipoAjusteMasivo').value = 'porcentaje';
+        document.getElementById('inputCostoBaseMasivo').value = '';
+        document.getElementById('inputPrecioBaseMasivo').value = '';
+        actualizarSimbolosAjusteMasivo();
+        modalPreciosMasivos.show();
+    }
+
+    function actualizarSimbolosAjusteMasivo() {
+        const tipo = document.getElementById('selectTipoAjusteMasivo').value;
+        const simbolo = tipo === 'monto' ? '$' : '%';
+        document.querySelectorAll('.simbolo-ajuste-masivo').forEach(el => {
+            el.textContent = simbolo;
+        });
+    }
+
+    function guardarPreciosMasivos() {
+        const tipo = document.getElementById('selectTipoAjusteMasivo').value;
+        const costoVal = document.getElementById('inputCostoBaseMasivo').value.trim();
+        const precioVal = document.getElementById('inputPrecioBaseMasivo').value.trim();
+
+        if (costoVal === '' && precioVal === '') {
+            alert('Ingresa un valor en Costo Base y/o Precio Base para aplicar cambios.');
+            return;
+        }
+
+        const sufijo = tipo === 'monto' ? ' MXN' : '%';
+        const fmtVal = (v) => {
+            const n = parseFloat(v);
+            const signo = n >= 0 ? '+' : '-';
+            return tipo === 'monto' ? `${signo}$${Math.abs(n).toFixed(2)}${sufijo}` : `${signo}${Math.abs(n)}${sufijo}`;
+        };
+
+        const lineas = [];
+        if (costoVal !== '') lineas.push(`• Costo Base: ${fmtVal(costoVal)}`);
+        if (precioVal !== '') lineas.push(`• Precio Base: ${fmtVal(precioVal)}`);
+
+        if (!confirm(`¿Confirmas actualizar masivamente todos los artículos con el siguiente ajuste?\n\n${lineas.join('\n')}`)) {
+            return;
+        }
+
+        const btn = document.getElementById('btnGuardarPreciosMasivos');
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = 'Aplicando...';
+
+        const formData = new FormData(document.getElementById('formPreciosMasivos'));
+        fetch('/inventario/api/actualizar-precios-masivo/', {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-CSRFToken': getCookie('csrftoken'), 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerText = originalText;
+            if (data.success) {
+                modalPreciosMasivos.hide();
+                alert(data.message);
+            } else {
+                alert('Error: ' + (data.error || 'No se pudo completar la actualización.'));
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerText = originalText;
+            alert('Error de comunicación al actualizar precios.');
+        });
+    }
 
     function prepararNuevaLista() {
         document.getElementById('formListaMaestra').reset();
@@ -253,11 +430,21 @@
         document.getElementById('inputHoraInicio').value = "";
         document.getElementById('inputHoraFin').value = "";
         document.getElementById('inputDiasSemana').value = "";
+        const swEstado = document.getElementById('inputEstadoLista');
+        if (swEstado) swEstado.checked = true;
+        actualizarTextoEstadoModal(true);
         document.querySelectorAll('.day-checkbox').forEach(cb => {
             cb.checked = false;
         });
         validarBloqueoCampos(); // Resetear bloqueos
         modalLista.show();
+    }
+
+    function actualizarTextoEstadoModal(activo) {
+        const lbl = document.getElementById('lblEstadoListaModal');
+        if (!lbl) return;
+        lbl.textContent = activo ? 'Activo' : 'Inactivo';
+        lbl.className = activo ? 'form-check-label small fw-semibold mb-0 text-success' : 'form-check-label small fw-semibold mb-0 text-muted';
     }
 
     function abrirEditarLista(id) {
@@ -275,6 +462,9 @@
                 document.getElementById('inputHoraInicio').value = data.hora_inicio || '';
                 document.getElementById('inputHoraFin').value = data.hora_fin || '';
                 document.getElementById('inputDiasSemana').value = data.dias_semana || '';
+                const swEstado = document.getElementById('inputEstadoLista');
+                if (swEstado) swEstado.checked = (data.activo !== false);
+                actualizarTextoEstadoModal(data.activo !== false);
                 
                 const activeDays = (data.dias_semana || '').split(',');
                 document.querySelectorAll('.day-checkbox').forEach(cb => {
@@ -334,6 +524,8 @@
 
         const form = document.getElementById('formListaMaestra');
         const formData = new FormData(form);
+        const swEstado = document.getElementById('inputEstadoLista');
+        formData.set('activo', (swEstado && swEstado.checked) ? 'on' : 'off');
         const id = document.getElementById('listaId').value;
         
         let url = '/inventario/api/crear-lista/';

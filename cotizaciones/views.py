@@ -314,7 +314,7 @@ def dashboard_cotizaciones(request):
 
     from categorias.models import Categoria as CategoriaCatalogo, ListaPrecioCosto
     todas_categorias = CategoriaCatalogo.objects.filter(empresa=empresa_actual)
-    todas_listas = ListaPrecioCosto.objects.filter(empresa=empresa_actual)
+    todas_listas = ListaPrecioCosto.objects.filter(empresa=empresa_actual, activo=True)
     
     contexto = {
         'page_obj': page_obj,

@@ -751,6 +751,9 @@
                             <div class="product-price">
                                 ${{ p.precio_venta|floatformat:2 }}
                                 <span class="product-unit">/ {{ p.unidad_medida }}</span>
+                                {% if p.tiene_descuento_lista %}
+                                <span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">${{ p.precio_base|floatformat:2 }}</span>
+                                {% endif %}
                             </div>
                             <div class="action-btn-container" id="actionBtn_top_{{ p.id }}">
                                 <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
@@ -798,6 +801,9 @@
                             <div class="product-price">
                                 ${{ p.precio_venta|floatformat:2 }}
                                 <span class="product-unit">/ {{ p.unidad_medida }}</span>
+                                {% if p.tiene_descuento_lista %}
+                                <span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">${{ p.precio_base|floatformat:2 }}</span>
+                                {% endif %}
                             </div>
                             <div class="action-btn-container" id="actionBtn_cat_{{ cat.nombre|slugify }}_{{ p.id }}">
                                 <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
@@ -1009,6 +1015,12 @@
                                     </label>
                                     <input type="datetime-local" class="form-control form-control-sm rounded-3" id="inputFechaRecoleccion" required>
                                     <div class="form-text" style="font-size: 0.7rem;">Indica qué día y a qué hora pasarás por tu pedido.</div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold text-secondary mb-1" for="inputClienteComentarios">
+                                        <i class="bi bi-chat-left-text me-1 text-secondary"></i> Comentarios
+                                    </label>
+                                    <textarea class="form-control form-control-sm rounded-3" id="inputClienteComentarios" rows="2" placeholder="Indicaciones adicionales o comentarios sobre tu pedido (opcional)"></textarea>
                                 </div>
                                 <div id="alertaCheckoutError" class="alert alert-danger py-2 small d-none mt-2"></div>
                                 <div class="mt-4">
@@ -1351,6 +1363,10 @@
                     ? `<span class="stock-badge-pill badge-instock">Stock</span>` 
                     : `<span class="stock-badge-pill badge-outstock">Bajo pedido</span>`;
 
+                const precioAnteriorHtml = p.tiene_descuento_lista
+                    ? `<span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">$${p.precio_base.toFixed(2)}</span>`
+                    : '';
+
                 html += `
                     <div class="product-card grid-card" data-product-id="${p.id}">
                         <div class="product-img-wrapper">
@@ -1366,6 +1382,7 @@
                                 <div class="product-price">
                                     $${p.precio_venta.toFixed(2)}
                                     <span class="product-unit">/ ${p.unidad_medida}</span>
+                                    ${precioAnteriorHtml}
                                 </div>
                                 <div class="action-btn-container" id="actionBtn_grid_${p.id}">
                                     ${btnHtml}
@@ -1638,7 +1655,8 @@
             const nombre = document.getElementById('inputClienteNombre').value.trim();
             const telefono = document.getElementById('inputClienteTelefono').value.trim();
             const fechaRecoleccion = document.getElementById('inputFechaRecoleccion').value;
-            const notas = '';
+            const comentariosEl = document.getElementById('inputClienteComentarios');
+            const notas = comentariosEl ? comentariosEl.value.trim() : '';
 
             if (!fechaRecoleccion) {
                 alertError.textContent = 'Por favor selecciona la fecha y hora de recolección.';

@@ -344,7 +344,7 @@ def dashboard_solicitudcompras(request):
         p['unidad_medida_display'] = m_u.group(1) if m_u else u_full
         lista_productos.append(p)
 
-    listas_costos = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='costo')
+    listas_costos = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='costo', activo=True)
     todas_categorias = CategoriaCatalogo.objects.filter(empresa=empresa_actual)
     centros_costos = CentroCosto.para_usuario(empresa_actual, request.user)
     

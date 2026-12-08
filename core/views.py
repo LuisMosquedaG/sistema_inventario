@@ -1628,7 +1628,7 @@ def obtener_producto_json(request, producto_id):
         
         # Obtener plantillas globales de listas
         from categorias.models import ListaPrecioCosto
-        listas_maestras = ListaPrecioCosto.objects.filter(empresa=empresa_actual).values(
+        listas_maestras = ListaPrecioCosto.objects.filter(empresa=empresa_actual, activo=True).values(
             'id', 'nombre', 'porcentaje_extra', 'monto_extra', 'tipo'
         )
         

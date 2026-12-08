@@ -75,10 +75,14 @@ def api_crear_lista(request):
                 except ValueError:
                     pass
 
+            activo_raw = request.POST.get('activo', 'on')
+            activo = str(activo_raw).lower() in ('on', 'true', '1', 'si', 'sí')
+
             ListaPrecioCosto.objects.create(
                 nombre=nombre, tipo=tipo,
                 porcentaje_extra=porc, monto_extra=monto,
                 dias_semana=dias_semana, hora_inicio=hora_inicio, hora_fin=hora_fin,
+                activo=activo,
                 empresa=empresa_actual
             )
             return JsonResponse({'success': True, 'message': 'Lista creada correctamente.'})
@@ -98,7 +102,8 @@ def api_detalle_lista(request, id):
         'monto_extra': str(lista.monto_extra),
         'dias_semana': lista.dias_semana or '',
         'hora_inicio': lista.hora_inicio.strftime('%H:%M') if lista.hora_inicio else '',
-        'hora_fin': lista.hora_fin.strftime('%H:%M') if lista.hora_fin else ''
+        'hora_fin': lista.hora_fin.strftime('%H:%M') if lista.hora_fin else '',
+        'activo': bool(lista.activo)
     })
 
 # --- API: ACTUALIZAR LISTA ---
@@ -136,8 +141,29 @@ def api_actualizar_lista(request, id):
             lista.dias_semana = dias_semana
             lista.hora_inicio = hora_inicio
             lista.hora_fin = hora_fin
+            activo_raw = request.POST.get('activo')
+            lista.activo = str(activo_raw).lower() in ('on', 'true', '1', 'si', 'sí') if activo_raw is not None else False
             lista.save()
             return JsonResponse({'success': True, 'message': 'Lista actualizada correctamente.'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+    return JsonResponse({'success': False, 'error': 'Método no permitido'})
+
+# --- API: CAMBIAR ESTADO (ACTIVO/INACTIVO) DE LISTA ---
+@login_required
+@require_inventory_permission('listas', 'editar', json_response=True)
+def api_toggle_estado_lista(request, id):
+    if request.method == 'POST':
+        try:
+            empresa_actual = get_empresa_actual(request)
+            lista = get_object_or_404(ListaPrecioCosto, id=id, empresa=empresa_actual)
+            lista.activo = not lista.activo
+            lista.save(update_fields=['activo'])
+            return JsonResponse({
+                'success': True,
+                'activo': lista.activo,
+                'message': f"Lista {'activada' if lista.activo else 'desactivada'} correctamente."
+            })
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
     return JsonResponse({'success': False, 'error': 'Método no permitido'})
@@ -155,6 +181,90 @@ def api_eliminar_lista(request, id):
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
     return JsonResponse({'success': False, 'error': 'Método no permitido'})
+
+# --- API: ACTUALIZACIÓN MASIVA DE COSTO BASE Y PRECIO BASE DE ARTÍCULOS ---
+@login_required
+@require_inventory_permission('listas', 'editar', json_response=True)
+def api_actualizar_precios_masivo(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'Método no permitido'}, status=405)
+
+    try:
+        from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+        from django.db import transaction
+        from core.models import Producto
+
+        empresa_actual = get_empresa_actual(request)
+        if not empresa_actual:
+            return JsonResponse({'success': False, 'error': 'Empresa no detectada.'}, status=403)
+
+        tipo = (request.POST.get('tipo') or 'porcentaje').strip().lower()
+        if tipo not in ('porcentaje', 'monto'):
+            return JsonResponse({'success': False, 'error': 'Tipo de ajuste no válido.'}, status=400)
+
+        costo_raw = (request.POST.get('costo_base') or '').strip()
+        precio_raw = (request.POST.get('precio_base') or '').strip()
+
+        if costo_raw == '' and precio_raw == '':
+            return JsonResponse({
+                'success': False,
+                'error': 'Ingresa un valor en Costo Base y/o Precio Base para actualizar.'
+            }, status=400)
+
+        delta_costo = None
+        delta_precio = None
+        try:
+            if costo_raw != '':
+                delta_costo = Decimal(costo_raw)
+            if precio_raw != '':
+                delta_precio = Decimal(precio_raw)
+        except (InvalidOperation, ValueError):
+            return JsonResponse({
+                'success': False,
+                'error': 'Los valores de Costo Base y Precio Base deben ser numéricos válidos.'
+            }, status=400)
+
+        productos = list(Producto.objects.filter(empresa=empresa_actual))
+        if not productos:
+            return JsonResponse({
+                'success': True,
+                'actualizados': 0,
+                'message': 'No existen artículos registrados para actualizar.'
+            })
+
+        campos_actualizar = []
+        if delta_costo is not None:
+            campos_actualizar.append('precio_costo')
+        if delta_precio is not None:
+            campos_actualizar.append('precio_venta')
+
+        for p in productos:
+            if delta_costo is not None:
+                costo_actual = Decimal(str(p.precio_costo or 0))
+                if tipo == 'porcentaje':
+                    nuevo_costo = costo_actual + (costo_actual * delta_costo / Decimal('100'))
+                else:
+                    nuevo_costo = costo_actual + delta_costo
+                p.precio_costo = max(Decimal('0.00'), nuevo_costo.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+            if delta_precio is not None:
+                precio_actual = Decimal(str(p.precio_venta or 0))
+                if tipo == 'porcentaje':
+                    nuevo_precio = precio_actual + (precio_actual * delta_precio / Decimal('100'))
+                else:
+                    nuevo_precio = precio_actual + delta_precio
+                p.precio_venta = max(Decimal('0.00'), nuevo_precio.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
+        with transaction.atomic():
+            Producto.objects.bulk_update(productos, campos_actualizar, batch_size=500)
+
+        return JsonResponse({
+            'success': True,
+            'actualizados': len(productos),
+            'message': f'Se actualizaron {len(productos)} artículo(s) correctamente.'
+        })
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 # --- API: CREAR CATEGORÍA ---
 @login_required

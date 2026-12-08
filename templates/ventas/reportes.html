@@ -974,6 +974,8 @@
                 document.getElementById('ver_pedido_contacto_nom').innerText = data.contacto_nombre;
                 document.getElementById('ver_pedido_contacto_tel').innerText = data.contacto_tel;
                 document.getElementById('ver_pedido_contacto_email').innerText = data.contacto_email;
+                const elNotas = document.getElementById('ver_pedido_notas');
+                if (elNotas) elNotas.innerText = data.notas || '--';
 
                 // Ocultar cabecera de acciones (devoluciones) en vista de reportes
                 const actionsHdr = document.querySelector('.ver-pedido-acciones-hdr');

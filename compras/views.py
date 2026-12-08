@@ -497,7 +497,7 @@ def dashboard_compras(request):
     cajas_y_bancos = CajaBanco.objects.filter(empresa=empresa_actual, activo=True)
 
     from categorias.models import ListaPrecioCosto
-    listas_costos = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='costo')
+    listas_costos = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='costo', activo=True)
     centros_costos = CentroCosto.para_usuario(empresa_actual, request.user)
 
     context = {

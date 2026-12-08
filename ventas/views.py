@@ -1229,7 +1229,11 @@ def punto_de_venta(request):
     
     almacen = Almacen.objects.filter(empresa=empresa_actual, sucursal=sucursal).first()
     from categorias.models import ListaPrecioCosto
-    listas_precio_globales = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio')
+    listas_precio_globales = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio', activo=True)
+    nombres_listas_inactivas = {
+        (n or '').strip().lower()
+        for n in ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio', activo=False).values_list('nombre', flat=True)
+    }
 
     lista_activa_nombre = ""
     for lista in listas_precio_globales:
@@ -1278,6 +1282,9 @@ def punto_de_venta(request):
         
         for item in precios_articulo:
             if isinstance(item, dict) and 'nombre' in item and 'monto' in item:
+                nombre_norm = str(item['nombre']).strip().lower()
+                if nombre_norm in nombres_listas_inactivas:
+                    continue
                 try:
                     precios_completos.append({
                         'nombre': item['nombre'],
@@ -1636,7 +1643,7 @@ def crear_venta_pos_ajax(request):
 
     # 3. Listas de precios manuales
     from categorias.models import ListaPrecioCosto
-    listas_precio_globales = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio')
+    listas_precio_globales = ListaPrecioCosto.objects.filter(empresa=empresa_actual, tipo='precio', activo=True)
     lista_activa_nombre = ""
     for lista in listas_precio_globales:
         if lista.esta_activa_ahora():

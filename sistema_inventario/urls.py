@@ -39,7 +39,8 @@ from preferencias.views import (
     guardar_doc_requerido_empleado_ajax, eliminar_doc_requerido_empleado_ajax, cargar_docs_sugeridos_empleado_ajax,
     guardar_configuracion_jornada_ajax,
     obtener_sucursales_usuario_json, guardar_sucursales_usuario_ajax,
-    actualizar_config_ecommerce_ajax
+    actualizar_config_ecommerce_ajax,
+    api_verificar_bot_telegram, api_detectar_chats_telegram, api_probar_telegram_usuario
 )
 from pedidos.views import portal_ecommerce, crear_pedido_ecommerce_ajax, ticket_pedido_ecommerce
 from django.contrib.auth import views as auth_views 
@@ -108,6 +109,9 @@ urlpatterns = [
     path('preferencias/documentos-empleados/cargar-sugeridos/', cargar_docs_sugeridos_empleado_ajax, name='cargar_docs_sugeridos_empleado_ajax'),
     path('preferencias/obligaciones-patronales/jornada/guardar/', guardar_configuracion_jornada_ajax, name='guardar_configuracion_jornada_ajax'),
     path('preferencias/actualizar-config-ecommerce/', actualizar_config_ecommerce_ajax, name='actualizar_config_ecommerce_ajax'),
+    path('preferencias/telegram/verificar-bot/', api_verificar_bot_telegram, name='api_verificar_bot_telegram'),
+    path('preferencias/telegram/detectar-chats/', api_detectar_chats_telegram, name='api_detectar_chats_telegram'),
+    path('preferencias/telegram/probar/', api_probar_telegram_usuario, name='api_probar_telegram_usuario'),
     
     # --- RUTAS PÚBLICAS PORTAL ECOMMERCE / PEDIDOS ---
     path('ecommerce/<slug:slug_empresa>/', portal_ecommerce, name='portal_ecommerce'),

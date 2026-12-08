@@ -776,7 +776,35 @@
                                         <small class="text-muted d-block">Si está prendido, no se mostrarán artículos sin existencias en el catálogo. Si está apagado, se mostrarán todos los artículos (con y sin existencias).</small>
                                     </div>
 
-
+                                    <!-- Configuración Bot de Telegram por Empresa -->
+                                    <div class="p-3 mb-3 border rounded-3 bg-light">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <label class="form-label fw-bold text-dark mb-0 small" for="inputTelegramBotToken">
+                                                <i class="bi bi-telegram text-info me-1"></i>Bot de Telegram (Notificaciones de Pedidos)
+                                            </label>
+                                            <span id="badgeEstadoBotTelegram" class="badge rounded-pill {% if config_ecommerce.telegram_bot_token %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %}" style="font-size: 0.7rem;">
+                                                {% if config_ecommerce.telegram_bot_username %}
+                                                    Conectado: @{{ config_ecommerce.telegram_bot_username }}
+                                                {% elif config_ecommerce.telegram_bot_token %}
+                                                    Token configurado
+                                                {% else %}
+                                                    Sin configurar
+                                                {% endif %}
+                                            </span>
+                                        </div>
+                                        <div class="input-group input-group-sm mb-2">
+                                            <input type="password" class="form-control" id="inputTelegramBotToken" name="telegram_bot_token" value="{{ config_ecommerce.telegram_bot_token|default:'' }}" placeholder="Pega aquí el Token de @BotFather (ej. 712345:AAH...)" autocomplete="off">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="toggleMostrarTokenTelegram()" title="Mostrar / Ocultar token">
+                                                <i class="bi bi-eye" id="iconToggleTokenTg"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-dark fw-semibold" id="btnVerificarBotTelegram" onclick="verificarBotTelegram()">
+                                                <i class="bi bi-check2-circle me-1"></i>Verificar
+                                            </button>
+                                        </div>
+                                        <small class="text-muted d-block" style="font-size: 0.73rem;">
+                                            Crea el bot en Telegram con <strong>@BotFather</strong> (<code>/newbot</code>), pega el token y haz clic en <strong>Verificar</strong>. Después cada usuario podrá activar sus alertas en <strong>Usuarios → Telegram</strong> (respetando sus sucursales asignadas).
+                                        </small>
+                                    </div>
 
                                     <div id="alertaConfigEcommerce" class="alert d-none py-2 small mb-3"></div>
 
@@ -827,6 +855,11 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-bold small text-secondary py-2" id="tab-correo" data-bs-toggle="tab" data-bs-target="#panel-correo" type="button" role="tab" aria-controls="panel-correo" aria-selected="false" style="border-top-left-radius: 8px; border-top-right-radius: 8px;">
                             <i class="bi bi-envelope me-1"></i>Correo (SMTP)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-bold small text-secondary py-2" id="tab-telegram" data-bs-toggle="tab" data-bs-target="#panel-telegram" type="button" role="tab" aria-controls="panel-telegram" aria-selected="false" style="border-top-left-radius: 8px; border-top-right-radius: 8px;">
+                            <i class="bi bi-telegram me-1"></i>Telegram
                         </button>
                     </li>
                 </ul>
@@ -1026,6 +1059,92 @@
                                             </table>
                                         </div>
                                         <small class="text-muted mt-2 d-block" style="font-size: 0.65rem; line-height: 1.2;">* Para Gmail y Outlook, activa "Verificación en dos pasos" en tu cuenta y crea una "Contraseña de aplicación" para colocar en el campo de contraseña.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PANEL TELEGRAM -->
+                        <div class="tab-pane fade" id="panel-telegram" role="tabpanel" aria-labelledby="tab-telegram">
+                            <div class="row">
+                                <!-- Columna de Formulario -->
+                                <div class="col-md-7">
+                                    {% if not telegram_bot_configurado %}
+                                    <div class="alert alert-warning py-2 px-3 small mb-3" style="font-size: 0.76rem;">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                        Aún no se ha configurado el Bot de Telegram de la empresa. Configura el <strong>Bot Token</strong> en <a href="?section=ecommerce" class="alert-link">Preferencias → E-commerce</a>.
+                                    </div>
+                                    {% endif %}
+
+                                    <div class="form-check form-switch p-3 mb-3 border rounded-3 bg-white">
+                                        <input class="form-check-input ms-0 me-3" type="checkbox" role="switch" name="telegram_activo" id="inputTelegramActivo">
+                                        <label class="form-check-label fw-bold text-dark d-block small" for="inputTelegramActivo">
+                                            Recibir pedidos de E-commerce por Telegram
+                                        </label>
+                                        <small class="text-muted d-block" style="font-size: 0.72rem;">
+                                            Llegará una alerta automática con los artículos, cliente, teléfono, recolección, comentarios y folio según las sucursales asignadas al usuario.
+                                        </small>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold" for="inputTelegramChatId">Chat ID de Telegram</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" name="telegram_chat_id" id="inputTelegramChatId" class="form-control" placeholder="Ej: 584920134">
+                                            <button type="button" class="btn btn-outline-secondary fw-semibold" id="btnDetectarChatTelegram" onclick="detectarChatsTelegram()" title="Buscar usuarios que enviaron /start al bot">
+                                                <i class="bi bi-search me-1"></i>Detectar Chat ID
+                                            </button>
+                                        </div>
+                                        <small class="text-muted" style="font-size: 0.72rem;">El usuario debe presionar <strong>Iniciar (/start)</strong> en el bot antes de detectar su Chat ID.</small>
+                                    </div>
+
+                                    <!-- Lista dinámica de chats detectados -->
+                                    <div id="wrapperChatsDetectadosTelegram" class="d-none mb-3">
+                                        <div class="small fw-bold text-secondary mb-1">Chats recientes detectados (clic para seleccionar):</div>
+                                        <div id="listaChatsDetectadosTelegram" class="list-group list-group-flush border rounded bg-white" style="max-height: 130px; overflow-y: auto; font-size: 0.78rem;"></div>
+                                    </div>
+
+                                    <div class="border-top pt-3 d-flex justify-content-between align-items-center">
+                                        <span id="statusPruebaTelegram" class="small fw-bold"></span>
+                                        <div>
+                                            <button type="button" class="btn btn-brand btn-sm px-3 shadow-sm" id="btnProbarTelegram" onclick="probarTelegramUsuario()" title="Enviar mensaje de prueba a Telegram">
+                                                <i class="bi bi-send me-1" id="iconProbarTelegram"></i>Probar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Columna de Ayuda con scroll fijo -->
+                                <div class="col-md-5">
+                                    <div class="card card-body bg-white border shadow-sm p-3" style="border-radius: 8px; font-size: 0.75rem; max-height: 265px; overflow-y: auto; scrollbar-width: thin;">
+                                        <h6 class="fw-bold text-dark mb-2" style="font-size: 0.8rem;">
+                                            <i class="bi bi-telegram text-info me-1"></i>¿Cómo registrar al usuario?
+                                        </h6>
+                                        <ol class="ps-3 mb-2 text-secondary" style="line-height: 1.45;">
+                                            <li class="mb-2">
+                                                <strong class="text-dark">Inicia el bot desde el Telegram del usuario:</strong><br>
+                                                En el celular o PC del usuario que recibirá los pedidos, abre Telegram, busca el bot
+                                                {% if telegram_bot_username %}
+                                                <a href="https://t.me/{{ telegram_bot_username }}" target="_blank" class="fw-bold text-decoration-none">@{{ telegram_bot_username }}</a>
+                                                {% else %}
+                                                <strong>de tu empresa</strong>
+                                                {% endif %}
+                                                y presiona <strong>Iniciar</strong> (o envía <code>/start</code> o <code>hola</code>).
+                                                <em class="d-block text-muted mt-1" style="font-size: 0.68rem;">(Obligatorio una sola vez para que Telegram autorice al bot a escribirle).</em>
+                                            </li>
+                                            <li class="mb-2">
+                                                <strong class="text-dark">Detecta y asigna el Chat ID:</strong><br>
+                                                Haz clic en <strong>Detectar Chat ID</strong>. Aparecerá la lista con el nombre del usuario que inició el bot; haz clic sobre su nombre para llenar el <strong>Chat ID</strong> automáticamente y activar el switch.
+                                            </li>
+                                            <li class="mb-2">
+                                                <strong class="text-dark">Prueba y guarda:</strong><br>
+                                                Haz clic en <strong>Probar</strong> para confirmar que le llega el mensaje de prueba a su Telegram y después haz clic en <strong>Guardar Cambios</strong>.
+                                            </li>
+                                        </ol>
+                                        <div class="border-top pt-2">
+                                            <small class="text-muted d-block" style="font-size: 0.68rem; line-height: 1.35;">
+                                                <i class="bi bi-building me-1"></i><strong>Sucursales (opcional):</strong> Si deseas que este usuario solo reciba pedidos de ciertas sucursales, asígnalas desde el botón de <strong>Sucursales</strong> en la tabla de Usuarios. Si no tiene sucursales restringidas, recibirá los pedidos de todas.
+                                            </small>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1828,6 +1947,25 @@
             iconProbar.className = "bi bi-send";
             btnProbar.disabled = false;
         }
+
+        // Resetear estado de Telegram
+        const inputTgChat = document.getElementById('inputTelegramChatId');
+        const inputTgActivo = document.getElementById('inputTelegramActivo');
+        const statusTg = document.getElementById('statusPruebaTelegram');
+        const wrapperChatsTg = document.getElementById('wrapperChatsDetectadosTelegram');
+        const listaChatsTg = document.getElementById('listaChatsDetectadosTelegram');
+        const btnProbarTg = document.getElementById('btnProbarTelegram');
+        const iconProbarTg = document.getElementById('iconProbarTelegram');
+        if (inputTgChat) inputTgChat.value = '';
+        if (inputTgActivo) inputTgActivo.checked = false;
+        if (statusTg) { statusTg.innerText = ''; statusTg.className = 'small fw-bold'; }
+        if (wrapperChatsTg) wrapperChatsTg.classList.add('d-none');
+        if (listaChatsTg) listaChatsTg.innerHTML = '';
+        if (btnProbarTg && iconProbarTg) {
+            btnProbarTg.className = "btn btn-brand btn-sm px-3 shadow-sm";
+            iconProbarTg.className = "bi bi-send me-1";
+            btnProbarTg.disabled = false;
+        }
     }
 
     function abrirEditarUsuario(id) {
@@ -1880,6 +2018,17 @@
                         document.getElementById('inputEmailRemitente').value = '';
                         document.getElementById('inputUseTls').checked = true;
                         document.getElementById('inputUseSsl').checked = false;
+                    }
+
+                    // Cargar campos Telegram
+                    const inputTgChat = document.getElementById('inputTelegramChatId');
+                    const inputTgActivo = document.getElementById('inputTelegramActivo');
+                    if (data.telegram) {
+                        if (inputTgChat) inputTgChat.value = data.telegram.chat_id || '';
+                        if (inputTgActivo) inputTgActivo.checked = !!data.telegram.activo;
+                    } else {
+                        if (inputTgChat) inputTgChat.value = '';
+                        if (inputTgActivo) inputTgActivo.checked = false;
                     }
 
                     new bootstrap.Modal(document.getElementById('modalNuevoUsuario')).show();
@@ -1988,6 +2137,8 @@
         if (id) {
             formData.set('is_active', document.getElementById('inputUsuarioActivo').checked ? 'true' : 'false');
         }
+        const swTg = document.getElementById('inputTelegramActivo');
+        formData.set('telegram_activo', (swTg && swTg.checked) ? 'true' : 'false');
 
         const url = id ? `/preferencias/actualizar-usuario/${id}/` : "/preferencias/crear-usuario/";
 
@@ -2758,6 +2909,204 @@ document.addEventListener('DOMContentLoaded', function() {
     initQREcommerce();
 });
 
+function toggleMostrarTokenTelegram() {
+    const inp = document.getElementById('inputTelegramBotToken');
+    const icon = document.getElementById('iconToggleTokenTg');
+    if (!inp) return;
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        if (icon) icon.className = 'bi bi-eye-slash';
+    } else {
+        inp.type = 'password';
+        if (icon) icon.className = 'bi bi-eye';
+    }
+}
+
+function verificarBotTelegram() {
+    const inp = document.getElementById('inputTelegramBotToken');
+    const btn = document.getElementById('btnVerificarBotTelegram');
+    const badge = document.getElementById('badgeEstadoBotTelegram');
+    const alertBox = document.getElementById('alertaConfigEcommerce');
+    const token = inp ? inp.value.trim() : '';
+
+    if (!token) {
+        alert('Ingresa primero el Bot Token de @BotFather.');
+        return;
+    }
+
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verificando...';
+    }
+
+    const formData = new FormData();
+    formData.append('telegram_bot_token', token);
+
+    fetch("{% url 'api_verificar_bot_telegram' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        if (res.success) {
+            if (badge) {
+                badge.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                badge.textContent = res.username ? `Conectado: @${res.username}` : 'Bot conectado';
+            }
+            if (alertBox) {
+                alertBox.classList.remove('d-none', 'alert-danger');
+                alertBox.classList.add('alert-success');
+                alertBox.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> ' + res.message;
+                setTimeout(() => alertBox.classList.add('d-none'), 5000);
+            }
+        } else {
+            if (alertBox) {
+                alertBox.classList.remove('d-none', 'alert-success');
+                alertBox.classList.add('alert-danger');
+                alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + (res.error || 'Token inválido.');
+            } else {
+                alert(res.error || 'Token inválido.');
+            }
+        }
+    })
+    .catch(() => {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        alert('Error de comunicación al verificar el bot de Telegram.');
+    });
+}
+
+function detectarChatsTelegram() {
+    const btn = document.getElementById('btnDetectarChatTelegram');
+    const wrapper = document.getElementById('wrapperChatsDetectadosTelegram');
+    const lista = document.getElementById('listaChatsDetectadosTelegram');
+    const statusEl = document.getElementById('statusPruebaTelegram');
+    const origHtml = btn ? btn.innerHTML : '';
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Buscando...';
+    }
+
+    fetch("{% url 'api_detectar_chats_telegram' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        if (!res.success) {
+            alert(res.error || 'No se pudieron consultar los chats de Telegram.');
+            return;
+        }
+        const chats = res.chats || [];
+        if (wrapper) wrapper.classList.remove('d-none');
+        if (chats.length === 0) {
+            if (lista) {
+                const botHint = res.bot_username ? `@${res.bot_username}` : 'el bot de tu empresa';
+                lista.innerHTML = `<div class="p-2 text-muted small">No se encontraron mensajes recientes. Pide al usuario que abra <strong>${botHint}</strong> en Telegram, presione <strong>Iniciar (/start)</strong> y vuelve a intentar.</div>`;
+            }
+            return;
+        }
+        if (lista) {
+            lista.innerHTML = chats.map(c => `
+                <button type="button" class="list-group-item list-group-item-action py-2 px-2 d-flex justify-content-between align-items-center" onclick="seleccionarChatTelegram('${c.chat_id}')">
+                    <div class="text-truncate me-2">
+                        <strong class="text-dark">${c.nombre}</strong>
+                        ${c.username ? `<span class="text-muted ms-1">${c.username}</span>` : ''}
+                    </div>
+                    <span class="badge bg-light text-dark border font-monospace">${c.chat_id}</span>
+                </button>
+            `).join('');
+        }
+        if (statusEl) {
+            statusEl.className = 'small fw-bold text-primary';
+            statusEl.innerText = `Se detectaron ${chats.length} chat(s). Selecciona uno.`;
+        }
+    })
+    .catch(() => {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        alert('Error de comunicación al buscar chats en Telegram.');
+    });
+}
+
+function seleccionarChatTelegram(chatId) {
+    const inp = document.getElementById('inputTelegramChatId');
+    const sw = document.getElementById('inputTelegramActivo');
+    const wrapper = document.getElementById('wrapperChatsDetectadosTelegram');
+    const statusEl = document.getElementById('statusPruebaTelegram');
+    if (inp) inp.value = chatId;
+    if (sw) sw.checked = true;
+    if (wrapper) wrapper.classList.add('d-none');
+    if (statusEl) {
+        statusEl.className = 'small fw-bold text-success';
+        statusEl.innerText = `Chat ID ${chatId} seleccionado.`;
+    }
+}
+
+function probarTelegramUsuario() {
+    const chatId = (document.getElementById('inputTelegramChatId')?.value || '').trim();
+    const statusEl = document.getElementById('statusPruebaTelegram');
+    const btn = document.getElementById('btnProbarTelegram');
+    const iconEl = document.getElementById('iconProbarTelegram');
+
+    if (!chatId) {
+        alert('Ingresa o detecta el Chat ID de Telegram antes de enviar la prueba.');
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (iconEl) iconEl.className = 'bi bi-arrow-repeat spin-icon me-1';
+    if (statusEl) {
+        statusEl.className = 'small fw-bold text-warning';
+        statusEl.innerText = 'Enviando prueba...';
+    }
+
+    const formData = new FormData();
+    formData.append('telegram_chat_id', chatId);
+
+    fetch("{% url 'api_probar_telegram_usuario' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (btn) btn.disabled = false;
+        if (res.success) {
+            if (btn) btn.className = 'btn btn-brand btn-sm px-3 shadow-sm';
+            if (iconEl) iconEl.className = 'bi bi-check-lg me-1';
+            if (statusEl) {
+                statusEl.className = 'small fw-bold text-success';
+                statusEl.innerText = '✓ Mensaje enviado';
+            }
+            alert(res.message);
+        } else {
+            if (btn) btn.className = 'btn btn-brand btn-sm px-3 shadow-sm';
+            if (iconEl) iconEl.className = 'bi bi-x-lg me-1';
+            if (statusEl) {
+                statusEl.className = 'small fw-bold text-danger';
+                statusEl.innerText = '✗ Error al enviar';
+            }
+            alert('Error: ' + (res.error || 'No se pudo enviar el mensaje de prueba.'));
+        }
+    })
+    .catch(() => {
+        if (btn) {
+            btn.disabled = false;
+            btn.className = 'btn btn-brand btn-sm px-3 shadow-sm';
+        }
+        if (iconEl) iconEl.className = 'bi bi-x-lg me-1';
+        if (statusEl) {
+            statusEl.className = 'small fw-bold text-danger';
+            statusEl.innerText = '✗ Error de conexión';
+        }
+        alert('Error de comunicación al enviar la prueba.');
+    });
+}
+
 function guardarConfigEcommerce(e) {
     if (e && typeof e.preventDefault === 'function') {
         e.preventDefault();
@@ -2801,10 +3150,23 @@ function guardarConfigEcommerce(e) {
             alertBox.classList.remove('d-none', 'alert-danger', 'alert-success');
             if (res.success) {
                 alertBox.classList.add('alert-success');
+                const badgeTg = document.getElementById('badgeEstadoBotTelegram');
+                if (badgeTg) {
+                    if (res.telegram_bot_username) {
+                        badgeTg.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                        badgeTg.textContent = `Conectado: @${res.telegram_bot_username}`;
+                    } else if (res.telegram_bot_configurado) {
+                        badgeTg.className = 'badge rounded-pill bg-success-subtle text-success border border-success-subtle';
+                        badgeTg.textContent = 'Token configurado';
+                    } else {
+                        badgeTg.className = 'badge rounded-pill bg-secondary-subtle text-secondary';
+                        badgeTg.textContent = 'Sin configurar';
+                    }
+                }
                 const estadoStock = res.solo_con_stock 
                     ? 'Ocultar productos sin existencias <strong>activado</strong> (no se mostrarán artículos sin stock).' 
                     : 'Catálogo completo habilitado (artículos sin existencias con estado <strong>"Bajo pedido"</strong>).';
-                alertBox.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> ' + estadoStock;
+                alertBox.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Configuración guardada. ' + estadoStock;
             } else {
                 alertBox.classList.add('alert-danger');
                 alertBox.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + (res.error || 'Ocurrió un error');

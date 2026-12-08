@@ -4,7 +4,10 @@ from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from django.db import transaction # <--- ESTE FALTABA
 from django.utils import timezone
-from .models import Moneda, Rol, PermisoRolModulo, AsignacionRolUsuario, PermisoRolAccion, Sucursal, AsignacionSucursalUsuario, UsuarioCorreoSMTP
+from .models import (
+    Moneda, Rol, PermisoRolModulo, AsignacionRolUsuario, PermisoRolAccion,
+    Sucursal, AsignacionSucursalUsuario, UsuarioCorreoSMTP, UsuarioTelegram, ConfiguracionEcommerce
+)
 from .permissions import (
     SALES_PERMISSION_MATRIX,
     PURCHASES_PERMISSION_MATRIX,
@@ -105,9 +108,12 @@ def dashboard_preferencias(request):
         else:
             qs = qs.filter(beneficiario__isnull=True, proveedor_rh__isnull=True, empleado__isnull=True)
             
-        contexto['usuarios'] = qs.select_related('empleado', 'beneficiario', 'proveedor_rh').order_by('-id')
+        contexto['usuarios'] = qs.select_related('empleado', 'beneficiario', 'proveedor_rh', 'config_telegram').order_by('-id')
         contexto['tipo_usuario'] = tipo_usuario
         contexto['roles'] = Rol.objects.filter(empresa=empresa_actual, activo=True).order_by('nombre')
+        config_ecom_usr = ConfiguracionEcommerce.objects.filter(empresa=empresa_actual).first() if empresa_actual else None
+        contexto['telegram_bot_configurado'] = bool(config_ecom_usr and (config_ecom_usr.telegram_bot_token or '').strip())
+        contexto['telegram_bot_username'] = (config_ecom_usr.telegram_bot_username or '').strip() if config_ecom_usr else ''
         if getattr(empresa_actual, 'modulo_recursos_humanos', False):
             contexto['empleados_sin_usuario'] = Empleado.objects.filter(
                 empresa=empresa_actual,
@@ -157,7 +163,6 @@ def dashboard_preferencias(request):
     elif seccion_activa == 'ecommerce':
         if not getattr(empresa_actual, 'modulo_ventas', True):
             return redirect('dashboard_preferencias')
-        from .models import ConfiguracionEcommerce
         config_ecom, _ = ConfiguracionEcommerce.objects.get_or_create(empresa=empresa_actual)
         contexto['config_ecommerce'] = config_ecom
         ecommerce_url = request.build_absolute_uri(f"/ecommerce/{empresa_actual.subdominio}/")
@@ -525,6 +530,16 @@ def crear_usuario_ajax(request):
                         email_remitente=email_remitente,
                         nombre_remitente=nombre_remitente
                     )
+
+                # Guardar configuración Telegram
+                telegram_chat_id = (request.POST.get('telegram_chat_id') or '').strip()
+                telegram_activo = str(request.POST.get('telegram_activo', '')).lower() in ('on', 'true', '1')
+                if telegram_chat_id or telegram_activo:
+                    UsuarioTelegram.objects.create(
+                        usuario=user,
+                        chat_id=telegram_chat_id,
+                        activo=telegram_activo
+                    )
             return JsonResponse({'success': True, 'message': f'Usuario {username_completo} creado correctamente.'})
             
         except Exception as e:
@@ -558,6 +573,12 @@ def api_detalle_usuario(request, user_id):
             'nombre_remitente': smtp_config.nombre_remitente or '',
         }
 
+    telegram_config = getattr(user, 'config_telegram', None)
+    telegram_data = {
+        'chat_id': (telegram_config.chat_id or '') if telegram_config else '',
+        'activo': bool(telegram_config.activo) if telegram_config else False,
+    }
+
     return JsonResponse({
         'success': True,
         'id': user.id,
@@ -571,7 +592,8 @@ def api_detalle_usuario(request, user_id):
         'es_empleado': hasattr(user, 'empleado'),
         'empleado_id': user.empleado.id if hasattr(user, 'empleado') else '',
         'empleado_nombre': f"{user.empleado.num_empleado} - {user.empleado.nombre} {user.empleado.apellido_paterno}".strip(' -') if hasattr(user, 'empleado') else '',
-        'smtp': smtp_data
+        'smtp': smtp_data,
+        'telegram': telegram_data
     })
 
 @login_required
@@ -654,6 +676,17 @@ def actualizar_usuario_ajax(request, user_id):
                 smtp_config.save()
             else:
                 UsuarioCorreoSMTP.objects.filter(usuario=user).delete()
+
+            # Guardar/Actualizar configuración Telegram
+            telegram_chat_id = (request.POST.get('telegram_chat_id') or '').strip()
+            telegram_activo = str(request.POST.get('telegram_activo', '')).lower() in ('on', 'true', '1')
+            if telegram_chat_id or telegram_activo:
+                tg_config, _ = UsuarioTelegram.objects.get_or_create(usuario=user)
+                tg_config.chat_id = telegram_chat_id
+                tg_config.activo = telegram_activo
+                tg_config.save()
+            else:
+                UsuarioTelegram.objects.filter(usuario=user).delete()
 
             return JsonResponse({'success': True, 'message': 'Usuario actualizado correctamente.'})
         except Exception as e:
@@ -1459,7 +1492,6 @@ def actualizar_config_ecommerce_ajax(request):
         return JsonResponse({'success': False, 'error': 'Acceso denegado.'}, status=403)
     
     try:
-        from .models import ConfiguracionEcommerce
         config_ecom, _ = ConfiguracionEcommerce.objects.get_or_create(empresa=empresa_actual)
         
         data = request.POST
@@ -1480,6 +1512,20 @@ def actualizar_config_ecommerce_ajax(request):
             config_ecom.solo_con_stock = solo_con_stock
             config_ecom.mostrar_solo_con_stock = solo_con_stock
 
+        if 'telegram_bot_token' in data:
+            new_token = (data.get('telegram_bot_token') or '').strip()
+            prev_token = (config_ecom.telegram_bot_token or '').strip()
+            config_ecom.telegram_bot_token = new_token
+            if not new_token:
+                config_ecom.telegram_bot_username = ''
+            elif new_token != prev_token or not config_ecom.telegram_bot_username:
+                from .telegram_utils import verificar_bot_telegram
+                ok_bot, bot_info, _ = verificar_bot_telegram(new_token)
+                if ok_bot and bot_info:
+                    config_ecom.telegram_bot_username = bot_info.get('username') or ''
+            if 'telegram_bot_username' in data and not config_ecom.telegram_bot_username:
+                config_ecom.telegram_bot_username = (data.get('telegram_bot_username') or '').strip().lstrip('@')
+
         config_ecom.save()
         
         return JsonResponse({
@@ -1487,8 +1533,101 @@ def actualizar_config_ecommerce_ajax(request):
             'message': 'Configuración de Ecommerce guardada correctamente.',
             'activo': config_ecom.activo,
             'solo_con_stock': config_ecom.solo_con_stock,
-            'mostrar_solo_con_stock': config_ecom.mostrar_solo_con_stock
+            'mostrar_solo_con_stock': config_ecom.mostrar_solo_con_stock,
+            'telegram_bot_configurado': bool((config_ecom.telegram_bot_token or '').strip()),
+            'telegram_bot_username': config_ecom.telegram_bot_username or ''
         })
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_POST
+def api_verificar_bot_telegram(request):
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual or not request.user.is_staff:
+        return JsonResponse({'success': False, 'error': 'Acceso denegado.'}, status=403)
+
+    from .telegram_utils import verificar_bot_telegram
+    token = (request.POST.get('telegram_bot_token') or '').strip()
+    config_ecom, _ = ConfiguracionEcommerce.objects.get_or_create(empresa=empresa_actual)
+    if not token:
+        token = (config_ecom.telegram_bot_token or '').strip()
+    if not token:
+        return JsonResponse({'success': False, 'error': 'Ingresa un Bot Token de @BotFather para verificar.'})
+
+    ok, info, err = verificar_bot_telegram(token)
+    if not ok:
+        return JsonResponse({'success': False, 'error': f'Token inválido o sin conexión con Telegram: {err}'})
+
+    config_ecom.telegram_bot_token = token
+    config_ecom.telegram_bot_username = info.get('username') or ''
+    config_ecom.save(update_fields=['telegram_bot_token', 'telegram_bot_username'])
+
+    return JsonResponse({
+        'success': True,
+        'username': info.get('username') or '',
+        'first_name': info.get('first_name') or '',
+        'message': f"Bot conectado correctamente: @{info.get('username')} ({info.get('first_name')})."
+    })
+
+
+@login_required
+@require_POST
+def api_detectar_chats_telegram(request):
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual or not request.user.is_staff:
+        return JsonResponse({'success': False, 'error': 'Acceso denegado.'}, status=403)
+
+    config_ecom = ConfiguracionEcommerce.objects.filter(empresa=empresa_actual).first()
+    token = (config_ecom.telegram_bot_token or '').strip() if config_ecom else ''
+    if not token:
+        return JsonResponse({
+            'success': False,
+            'error': 'Primero configura y guarda el Token del Bot de Telegram en Preferencias → E-commerce.'
+        })
+
+    from .telegram_utils import obtener_chats_recientes_telegram
+    ok, chats, err = obtener_chats_recientes_telegram(token)
+    if not ok:
+        return JsonResponse({'success': False, 'error': f'No se pudo consultar Telegram: {err}'})
+
+    return JsonResponse({
+        'success': True,
+        'chats': chats,
+        'bot_username': (config_ecom.telegram_bot_username or '') if config_ecom else ''
+    })
+
+
+@login_required
+@require_POST
+def api_probar_telegram_usuario(request):
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual or not request.user.is_staff:
+        return JsonResponse({'success': False, 'error': 'Acceso denegado.'}, status=403)
+
+    chat_id = (request.POST.get('telegram_chat_id') or '').strip()
+    if not chat_id:
+        return JsonResponse({'success': False, 'error': 'Ingresa el Chat ID de Telegram antes de enviar la prueba.'})
+
+    config_ecom = ConfiguracionEcommerce.objects.filter(empresa=empresa_actual).first()
+    token = (config_ecom.telegram_bot_token or '').strip() if config_ecom else ''
+    if not token:
+        return JsonResponse({
+            'success': False,
+            'error': 'Primero configura el Token del Bot de Telegram en Preferencias → E-commerce.'
+        })
+
+    import html as html_lib
+    from .telegram_utils import enviar_mensaje_telegram
+    texto = (
+        f"✅ <b>Prueba de conexión exitosa</b>\n"
+        f"🏢 <b>Empresa:</b> {html_lib.escape(empresa_actual.nombre)}\n\n"
+        f"Este chat está vinculado correctamente para recibir notificaciones automáticas de pedidos del E-commerce."
+    )
+    ok, err = enviar_mensaje_telegram(token, chat_id, texto)
+    if not ok:
+        return JsonResponse({'success': False, 'error': f'No se pudo enviar el mensaje: {err}'})
+
+    return JsonResponse({'success': True, 'message': 'Mensaje de prueba enviado correctamente a Telegram.'})
 

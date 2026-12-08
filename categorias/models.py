@@ -56,6 +56,7 @@ class ListaPrecioCosto(models.Model):
     dias_semana = models.CharField(max_length=50, blank=True, null=True, default="", verbose_name="Días de la semana")
     hora_inicio = models.TimeField(null=True, blank=True, verbose_name="Hora de Inicio")
     hora_fin = models.TimeField(null=True, blank=True, verbose_name="Hora de Fin")
+    activo = models.BooleanField(default=True, verbose_name="Activo")
 
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Empresa")
     fecha_creacion = models.DateTimeField(auto_now_add=True)
@@ -76,37 +77,88 @@ class ListaPrecioCosto(models.Model):
         parts = [mapa_dias.get(d.strip()) for d in self.dias_semana.split(',') if d.strip() in mapa_dias]
         return ", ".join(parts)
 
-    def esta_activa_ahora(self):
-        """Verifica si la lista de precios está activa en la hora y día actual."""
-        if not self.dias_semana or self.hora_inicio is None or self.hora_fin is None:
+    def esta_activa_ahora(self, ahora=None):
+        """
+        Verifica si la lista de precios está activa en el día y/u horario actual.
+        - Si la lista está desactivada (activo=False): False.
+        - Sin días ni horario configurados: False (lista de uso manual).
+        - Solo días configurados: activa todo el día en los días seleccionados.
+        - Solo horario (hora_inicio y hora_fin): activa todos los días en ese rango horario.
+        - Ambos configurados: valida día y rango horario (incluyendo cruce de medianoche).
+        """
+        if not self.activo:
             return False
-            
-        from django.utils import timezone
-        # Obtener el tiempo actual local al servidor/tenant
-        ahora = timezone.localtime(timezone.now())
-        dia_semana_actual = ahora.weekday() # 0 = Lunes, 6 = Domingo
-        
-        # Validar si el día de hoy está en los días permitidos
+
         dias_permitidos = []
-        for d in self.dias_semana.split(','):
-            if d.strip().isdigit():
-                dias_permitidos.append(int(d))
-        
-        # Caso 1: Rango de horas en el mismo día (e.g. 08:00 a 18:00)
+        if self.dias_semana:
+            for d in self.dias_semana.split(','):
+                if d.strip().isdigit():
+                    dias_permitidos.append(int(d.strip()))
+
+        tiene_dias = len(dias_permitidos) > 0
+        tiene_horario = self.hora_inicio is not None and self.hora_fin is not None
+
+        if not tiene_dias and not tiene_horario:
+            return False
+
+        from django.utils import timezone
+        if ahora is None:
+            ahora = timezone.localtime(timezone.now())
+        dia_semana_actual = ahora.weekday()  # 0 = Lunes, 6 = Domingo
+        hora_actual = ahora.time()
+
+        # Caso A: Solo días configurados (aplica todo el día)
+        if tiene_dias and not tiene_horario:
+            return dia_semana_actual in dias_permitidos
+
+        # Caso B: Solo horario configurado (aplica todos los días)
+        if tiene_horario and not tiene_dias:
+            if self.hora_inicio <= self.hora_fin:
+                return self.hora_inicio <= hora_actual <= self.hora_fin
+            return hora_actual >= self.hora_inicio or hora_actual <= self.hora_fin
+
+        # Caso C: Días y horario configurados
         if self.hora_inicio <= self.hora_fin:
             if dia_semana_actual in dias_permitidos:
-                return self.hora_inicio <= ahora.time() <= self.hora_fin
+                return self.hora_inicio <= hora_actual <= self.hora_fin
             return False
-        # Caso 2: El rango cruza la medianoche (e.g. 23:00 a 05:00)
         else:
-            # Opción A: Comenzó hoy más tarde por la noche (e.g. son las 23:30, límite fin es mañana 05:00)
-            if dia_semana_actual in dias_permitidos and ahora.time() >= self.hora_inicio:
+            # El rango cruza la medianoche (e.g. 23:00 a 05:00)
+            if dia_semana_actual in dias_permitidos and hora_actual >= self.hora_inicio:
                 return True
-            # Opción B: Comenzó ayer por la noche y expira hoy más tarde (e.g. hoy a las 02:00, límite fin es hoy 05:00)
             dia_ayer = (dia_semana_actual - 1) % 7
-            if dia_ayer in dias_permitidos and ahora.time() <= self.hora_fin:
+            if dia_ayer in dias_permitidos and hora_actual <= self.hora_fin:
                 return True
             return False
+
+    def calcular_precio_producto(self, producto):
+        """
+        Calcula el precio de venta efectivo de un producto bajo esta lista de precios.
+        1. Si el artículo tiene un precio específico guardado en `producto.precios_lista`
+           con el mismo nombre de esta lista, usa ese monto.
+        2. De lo contrario, calcula automáticamente:
+           precio_base + (precio_base * porcentaje_extra / 100) + monto_extra.
+        """
+        from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+        precio_base = Decimal(str(producto.precio_venta or 0))
+        nombre_lista_norm = (self.nombre or '').strip().lower()
+
+        precios_articulo = getattr(producto, 'precios_lista', None) or []
+        if isinstance(precios_articulo, list) and nombre_lista_norm:
+            for item in precios_articulo:
+                if isinstance(item, dict) and 'nombre' in item and 'monto' in item:
+                    if str(item.get('nombre', '')).strip().lower() == nombre_lista_norm:
+                        try:
+                            monto_esp = Decimal(str(item['monto']))
+                            return max(Decimal('0.00'), monto_esp.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+                        except (InvalidOperation, ValueError, TypeError):
+                            break
+
+        porc = Decimal(str(self.porcentaje_extra or 0))
+        monto_fijo = Decimal(str(self.monto_extra or 0))
+        calculado = precio_base + (precio_base * porc / Decimal('100')) + monto_fijo
+        return max(Decimal('0.00'), calculado.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
     def __str__(self):
         return f"{self.nombre} ({self.get_tipo_display()})"

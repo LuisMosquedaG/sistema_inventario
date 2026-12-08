@@ -173,6 +173,22 @@ class UsuarioCorreoSMTP(models.Model):
         return f"SMTP: {self.usuario.username} ({self.smtp_user})"
 
 
+class UsuarioTelegram(models.Model):
+    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name='config_telegram', verbose_name="Usuario")
+    chat_id = models.CharField(max_length=100, blank=True, null=True, verbose_name="Chat ID de Telegram")
+    activo = models.BooleanField(default=False, verbose_name="Recibir notificaciones de E-commerce")
+
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Configuración Telegram de Usuario"
+        verbose_name_plural = "Configuraciones Telegram de Usuarios"
+
+    def __str__(self):
+        return f"Telegram: {self.usuario.username} ({self.chat_id or 'sin chat_id'})"
+
+
 class ConfiguracionEcommerce(models.Model):
     empresa = models.OneToOneField(Empresa, on_delete=models.CASCADE, related_name='config_ecommerce', verbose_name="Empresa")
     activo = models.BooleanField(default=True, verbose_name="Ecommerce Habilitado")
@@ -180,6 +196,8 @@ class ConfiguracionEcommerce(models.Model):
     mostrar_solo_con_stock = models.BooleanField(default=False, verbose_name="Ocultar productos sin existencias")
     whatsapp_contacto = models.CharField(max_length=20, blank=True, null=True, verbose_name="WhatsApp para Notificaciones")
     mensaje_bienvenida = models.CharField(max_length=255, blank=True, null=True, default="¡Bienvenido a nuestro catálogo en línea!", verbose_name="Mensaje de Bienvenida")
+    telegram_bot_token = models.CharField(max_length=255, blank=True, null=True, verbose_name="Token del Bot de Telegram")
+    telegram_bot_username = models.CharField(max_length=150, blank=True, null=True, verbose_name="Usuario del Bot de Telegram")
     
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
