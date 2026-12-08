@@ -42,32 +42,41 @@
 </style>
 
 <!-- CONTENEDOR PRINCIPAL -->
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
 
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-0">Almacenes</h4>
-            <span class="section-subtitle">Gestión de ubicaciones físicas</span>
+            <span class="section-subtitle d-none d-lg-block">Gestión de ubicaciones físicas</span>
         </div>
         
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
+            <!-- Botón Filtros Móvil -->
+            <button type="button"
+                    class="btn {% if filtros.sucursal or filtros.centro_costo %}btn-brand{% else %}btn-light border text-secondary{% endif %} btn-pro shadow-sm mobile-icon-btn d-lg-none"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalFiltrosAlmacenesMovil"
+                    title="Filtros">
+                <i class="bi bi-sliders"></i>
+            </button>
+
             <!-- Botón Descargar (Placeholder) -->
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm">
-                <i class="bi bi-download me-1"></i> Exportar
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" title="Exportar">
+                <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportar</span>
             </button>
             
             {% if granular_inventory_perms.almacenes.crear %}
             <!-- Botón Nuevo Almacén -->
-            <button class="btn btn-brand text-white btn-pro shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCrearAlmacen" onclick="prepararNuevoAlmacen('{{ filtros.sucursal }}')">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Almacén
+            <button class="btn btn-brand text-white btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalCrearAlmacen" onclick="prepararNuevoAlmacen('{{ filtros.sucursal }}')" title="Nuevo Almacén">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Almacén</span>
             </button>
             {% endif %}
         </div>
     </div>
 
-    <!-- FILTROS -->
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- FILTROS (ESCRITORIO) -->
+    <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
         <div class="card-body p-3">
             <form method="get" id="formFiltrosAlmacenes" class="row g-2 align-items-end">
                 <div class="col-12 col-md-4">
@@ -91,6 +100,50 @@
                 </div>
                 {% endif %}
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS MÓVIL (ALMACENES) -->
+    <div class="modal fade" id="modalFiltrosAlmacenesMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Filtrar por Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas las sucursales...</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% if empresa.modulo_centros_costos %}
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Filtrar por Centro de Costos</label>
+                                <select name="centro_costo" class="form-select form-select-sm">
+                                    <option value="">Todos los centros de costo...</option>
+                                    {% for cc in centros_costos %}
+                                    <option value="{{ cc.id }}" {% if filtros.centro_costo == cc.id|stringformat:"s" %}selected{% endif %}>[{{ cc.codigo }}] {{ cc.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                        <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 

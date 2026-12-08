@@ -6,39 +6,41 @@
     <link rel="stylesheet" href="{% static 'css/cotizaciones.css' %}?v={% now 'U' %}">
 
     <!-- CONTENEDOR -->
-    <div class="container-fluid py-2 px-4">
+    <div class="container-fluid py-2 px-3 px-lg-4">
 
         <!-- HEADER -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-            <div>
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+            <div class="min-w-0">
                 <h4 class="section-title mb-0">Cotizaciones</h4>
-                <span class="section-subtitle">Gestión de propuestas y presupuestos</span>
+                <span class="section-subtitle d-none d-lg-block">Gestión de propuestas y presupuestos</span>
             </div>
             
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="exportarCotizaciones()">
-                    <i class="bi bi-download me-1"></i> Exportador
+            <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarCotizaciones()" title="Exportador">
+                    <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
                 </button>
 
                 {% if granular_sales_perms.cotizaciones.crear %}
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" 
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" 
                         data-bs-toggle="modal" 
-                        data-bs-target="#modalImportarCotizaciones">
-                    <i class="bi bi-upload me-1"></i> Importador
+                        data-bs-target="#modalImportarCotizaciones"
+                        title="Importador">
+                    <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
                 </button>
                 
-                <button class="btn btn-brand text-white btn-pro shadow-sm" 
+                <button class="btn btn-brand text-white btn-pro shadow-sm mobile-icon-btn" 
                         data-bs-toggle="modal" 
                         data-bs-target="#modalNuevaCotizacion"
-                        onclick="prepararNuevaCotizacion()">
-                    <i class="bi bi-plus-lg me-1"></i> Nueva Cotización
+                        onclick="prepararNuevaCotizacion()"
+                        title="Nueva Cotización">
+                    <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nueva Cotización</span>
                 </button>
                 {% endif %}
             </div>
             </div>
 
-            <!-- FILTROS DE COTIZACIONES -->
-            <div class="card border-0 shadow-sm mb-3">
+            <!-- FILTROS DE COTIZACIONES (ESCRITORIO) -->
+            <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
             <div class="card-body p-3">
             <form method="get" id="formFiltrosCotizaciones" class="row g-2 align-items-end">
                 <!-- 1. Búsqueda General -->
@@ -118,6 +120,92 @@
                 </div>
             </form>
             </div>
+            </div>
+
+            <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+            <div class="card border-0 shadow-sm mb-3 d-lg-none">
+                <div class="card-body p-2">
+                    <form method="get" class="d-flex align-items-center gap-2">
+                        {% if filtros.folio %}<input type="hidden" name="folio" value="{{ filtros.folio }}">{% endif %}
+                        {% if filtros.cliente_id %}<input type="hidden" name="cliente_id" value="{{ filtros.cliente_id }}">{% endif %}
+                        {% if filtros.fecha %}<input type="hidden" name="fecha" value="{{ filtros.fecha }}">{% endif %}
+                        {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                        {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                        <div class="input-group input-group-sm flex-grow-1">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <input type="text" name="q" id="inputBuscarCotizacionesMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                        </div>
+                        <button type="button"
+                                class="btn btn-sm {% if filtros.folio or filtros.cliente_id and filtros.cliente_id != 'all' or filtros.fecha or filtros.estado or filtros.sucursal %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                style="width: 34px; height: 31px; padding: 0;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#modalFiltrosCotizacionesMovil"
+                                title="Filtros">
+                            <i class="bi bi-sliders"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- MODAL DE FILTROS MÓVIL (COTIZACIONES) -->
+            <div class="modal fade" id="modalFiltrosCotizacionesMovil" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sheet">
+                    <div class="modal-content">
+                        <div class="modal-header border-bottom bg-light">
+                            <h6 class="modal-title fw-bold text-dark mb-0">
+                                <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                            </h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <form method="get" onsubmit="const qm = document.getElementById('inputBuscarCotizacionesMovil'); const qh = document.getElementById('hiddenQCotizacionesMovil'); if (qm && qh) qh.value = qm.value;">
+                            <input type="hidden" name="q" id="hiddenQCotizacionesMovil" value="{{ filtros.q|default:'' }}">
+                            <div class="modal-body p-3">
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">Folio</label>
+                                        <input type="text" name="folio" class="form-control form-control-sm" placeholder="Ej: 001" value="{{ filtros.folio|default:'' }}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">Fecha</label>
+                                        <input type="date" name="fecha" class="form-control form-control-sm" value="{{ filtros.fecha|default:'' }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small fw-bold text-secondary mb-1">Cliente</label>
+                                        <select name="cliente_id" class="form-select form-select-sm">
+                                            <option value="">Todos los clientes...</option>
+                                            {% for c in clientes %}
+                                            <option value="{{ c.id }}" {% if filtros.cliente_id|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>{% if c.razon_social %}{{ c.razon_social }}{% else %}{{ c.nombre }} {{ c.apellidos }}{% endif %}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">Estado</label>
+                                        <select name="estado" class="form-select form-select-sm">
+                                            <option value="">Todos...</option>
+                                            <option value="borrador" {% if filtros.estado == 'borrador' %}selected{% endif %}>Borrador</option>
+                                            <option value="aprobada" {% if filtros.estado == 'aprobada' %}selected{% endif %}>Aprobada</option>
+                                            <option value="ganada" {% if filtros.estado == 'ganada' %}selected{% endif %}>Ganada</option>
+                                            <option value="cancelada" {% if filtros.estado == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                        <select name="sucursal" class="form-select form-select-sm">
+                                            <option value="">Todas...</option>
+                                            {% for suc in sucursales %}
+                                            <option value="{{ suc.id }}" {% if filtros.sucursal|stringformat:"s" == suc.id|stringformat:"s" %}selected{% endif %}>{{ suc.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                                <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                                <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             </div>
 
             <!-- TARJETA TABLA -->

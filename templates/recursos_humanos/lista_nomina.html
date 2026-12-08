@@ -170,39 +170,39 @@
     }
 </style>
 
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-0">Nóminas</h4>
-            <span class="section-subtitle">Módulo de Recursos Humanos</span>
+            <span class="section-subtitle d-none d-lg-block">Módulo de Recursos Humanos</span>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             {% if granular_hr_perms.nomina.importador %}
-            <button class="btn btn-light text-secondary btn-pro shadow-sm border" data-bs-toggle="modal" data-bs-target="#modalImportarNomina">
-                <i class="bi bi-upload me-1"></i> Importador
+            <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalImportarNomina" title="Importador">
+                <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.exportador %}
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="exportarNominas()" title="Exportar a Excel">
-                <i class="bi bi-download me-1"></i> Exportador
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarNominas()" title="Exportador">
+                <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.xml_sat %}
-            <button class="btn btn-light text-secondary btn-pro shadow-sm border" data-bs-toggle="modal" data-bs-target="#modalDescargaXML" title="Descarga Masiva SAT">
-                <i class="bi bi-file-earmark-code me-1"></i> XML (SAT)
+            <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalDescargaXML" title="XML (SAT)">
+                <i class="bi bi-file-earmark-code me-lg-1"></i><span class="d-none d-lg-inline">XML (SAT)</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.crear %}
-            <button class="btn btn-brand text-white btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNuevaNomina" onclick="prepararNuevaNomina()">
-                <i class="bi bi-plus-lg me-1"></i> Nueva Nómina
+            <button class="btn btn-brand text-white btn-sm px-lg-3 shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalNuevaNomina" onclick="prepararNuevaNomina()" title="Nueva Nómina">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nueva Nómina</span>
             </button>
             {% endif %}
         </div>
     </div>
 
-    <!-- FILTROS -->
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- FILTROS (ESCRITORIO) -->
+    <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
         <div class="card-body p-2">
             <form method="get" id="formFiltrosNomina" class="row gx-2 gy-2 align-items-end">
                 <div class="col-md-3">
@@ -248,6 +248,91 @@
                 </div>
 
             </form>
+        </div>
+    </div>
+
+    <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+    <div class="card border-0 shadow-sm mb-3 d-lg-none">
+        <div class="card-body p-2">
+            <form method="get" class="d-flex align-items-center gap-2">
+                {% if filtros.folio %}<input type="hidden" name="folio" value="{{ filtros.folio }}">{% endif %}
+                {% if filtros.uuid %}<input type="hidden" name="uuid" value="{{ filtros.uuid }}">{% endif %}
+                {% if filtros.colaborador %}<input type="hidden" name="colaborador" value="{{ filtros.colaborador }}">{% endif %}
+                {% if filtros.rfc_contratista %}<input type="hidden" name="rfc_contratista" value="{{ filtros.rfc_contratista }}">{% endif %}
+                {% if filtros.fecha_pago %}<input type="hidden" name="fecha_pago" value="{{ filtros.fecha_pago }}">{% endif %}
+                {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="inputBuscarNominaMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                </div>
+                <button type="button"
+                        class="btn btn-sm {% if filtros.folio or filtros.uuid or filtros.colaborador or filtros.rfc_contratista or filtros.fecha_pago or filtros.sucursal %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 34px; height: 31px; padding: 0;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalFiltrosNominaMovil"
+                        title="Filtros">
+                    <i class="bi bi-sliders"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS MÓVIL (NÓMINAS) -->
+    <div class="modal fade" id="modalFiltrosNominaMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get" onsubmit="const qm = document.getElementById('inputBuscarNominaMovil'); const qh = document.getElementById('hiddenQNominaMovil'); if (qm && qh) qh.value = qm.value;">
+                    <input type="hidden" name="q" id="hiddenQNominaMovil" value="{{ filtros.q|default:'' }}">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Folio</label>
+                                <input type="text" name="folio" class="form-control form-control-sm" placeholder="Folio" value="{{ filtros.folio|default:'' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">UUID</label>
+                                <input type="text" name="uuid" class="form-control form-control-sm" placeholder="UUID" value="{{ filtros.uuid|default:'' }}">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Colaborador</label>
+                                <input type="text" name="colaborador" class="form-control form-control-sm" placeholder="Nombre" value="{{ filtros.colaborador|default:'' }}">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">RFC Contratista</label>
+                                <select name="rfc_contratista" class="form-select form-select-sm">
+                                    <option value="">Todos los contratistas</option>
+                                    {% for c in contratistas %}
+                                    <option value="{{ c.rfc }}" {% if filtros.rfc_contratista == c.rfc %}selected{% endif %}>{{ c.nombre_razon_social }} ({{ c.rfc }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Fecha Pago</label>
+                                <input type="date" name="fecha_pago" class="form-control form-control-sm" value="{{ filtros.fecha_pago|default:'' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas...</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                        <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 

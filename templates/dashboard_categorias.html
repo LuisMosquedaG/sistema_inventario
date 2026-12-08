@@ -68,17 +68,17 @@
 </style>
 
 <!-- CONTENEDOR -->
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-0">Categorías</h4>
-            <span class="section-subtitle">Gestión de familias de productos</span>
+            <span class="section-subtitle d-none d-lg-block">Gestión de familias de productos</span>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             {% if granular_inventory_perms.categorias.crear %}
-            <button class="btn btn-brand text-white btn-pro shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria">
-                <i class="bi bi-plus-lg me-1"></i> Nueva Categoría
+            <button class="btn btn-brand text-white btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria" title="Nueva Categoría">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nueva Categoría</span>
             </button>
             {% endif %}
         </div>

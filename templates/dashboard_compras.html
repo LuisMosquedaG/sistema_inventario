@@ -92,47 +92,48 @@
         .aplica-iva-switch-custom:focus { border-color: #00b8b9 !important; box-shadow: 0 0 0 0.25rem rgba(0, 184, 185, 0.25) !important; }
     </style>
 
-    <div class="container-fluid py-2 px-4">
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-            <div>
+    <div class="container-fluid py-2 px-3 px-lg-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+            <div class="min-w-0">
                 <h4 class="section-title mb-0">Compras</h4>
-                <span class="section-subtitle">Entrada de mercancía a almacén</span>
+                <span class="section-subtitle d-none d-lg-block">Entrada de mercancía a almacén</span>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="exportarCompras()">
-                    <i class="bi bi-download me-1"></i> Exportador
+            <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarCompras()" title="Exportador">
+                    <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
                 </button>
 
                 {% if granular_purchase_perms.ordenes_compra.crear %}
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" 
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" 
                         data-bs-toggle="modal" 
-                        data-bs-target="#modalImportarCompras">
-                    <i class="bi bi-upload me-1"></i> Importador
+                        data-bs-target="#modalImportarCompras"
+                        title="Importador">
+                    <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
                 </button>
                 {% endif %}
 
                 {% if granular_purchase_perms.ordenes_compra.consolidar %}
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="consolidarOrdenes('{{ filtros.sucursal }}')">
-                    <i class="bi bi-layers me-1"></i> Consolidar
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="consolidarOrdenes('{{ filtros.sucursal }}')" title="Consolidar">
+                    <i class="bi bi-layers me-lg-1"></i><span class="d-none d-lg-inline">Consolidar</span>
                 </button>
                 {% endif %}
 
                 {% if granular_purchase_perms.ordenes_compra.CargasXML %}
-                <button class="btn btn-light border text-secondary btn-pro shadow-sm" data-bs-toggle="modal" data-bs-target="#modalImportarXML">
-                    <i class="bi bi-file-earmark-code me-1"></i> XML
+                <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalImportarXML" title="XML">
+                    <i class="bi bi-file-earmark-code me-lg-1"></i><span class="d-none d-lg-inline">XML</span>
                 </button>
                 {% endif %}
 
                 {% if granular_purchase_perms.ordenes_compra.crear %}
-                <button class="btn btn-brand text-white btn-pro shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNuevaCompra" onclick="prepararNuevaCompra()">
-                    <i class="bi bi-plus-lg me-1"></i> Nueva Compra
+                <button class="btn btn-brand text-white btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalNuevaCompra" onclick="prepararNuevaCompra()" title="Nueva Compra">
+                    <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nueva Compra</span>
                 </button>
                 {% endif %}
             </div>
         </div>
 
-        <!-- FILTROS DE COMPRAS -->
-        <div class="card border-0 shadow-sm mb-3">
+        <!-- FILTROS DE COMPRAS (ESCRITORIO) -->
+        <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
             <div class="card-body p-3">
                 <form method="get" id="formFiltrosCompras" class="row g-2 align-items-end">
                     <!-- 1. Búsqueda General -->
@@ -211,6 +212,98 @@
                         </select>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+        <div class="card border-0 shadow-sm mb-3 d-lg-none">
+            <div class="card-body p-2">
+                <form method="get" class="d-flex align-items-center gap-2">
+                    {% if filtros.folio_compra %}<input type="hidden" name="folio_compra" value="{{ filtros.folio_compra }}">{% endif %}
+                    {% if filtros.folio_solicitud %}<input type="hidden" name="folio_solicitud" value="{{ filtros.folio_solicitud }}">{% endif %}
+                    {% if filtros.proveedor_id %}<input type="hidden" name="proveedor_id" value="{{ filtros.proveedor_id }}">{% endif %}
+                    {% if filtros.fecha %}<input type="hidden" name="fecha" value="{{ filtros.fecha }}">{% endif %}
+                    {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                    {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                    <div class="input-group input-group-sm flex-grow-1">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" id="inputBuscarComprasMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                    </div>
+                    <button type="button"
+                            class="btn btn-sm {% if filtros.folio_compra or filtros.folio_solicitud or filtros.proveedor_id and filtros.proveedor_id != 'all' or filtros.fecha or filtros.estado or filtros.sucursal %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                            style="width: 34px; height: 31px; padding: 0;"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalFiltrosComprasMovil"
+                            title="Filtros">
+                        <i class="bi bi-sliders"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL DE FILTROS MÓVIL (ÓRDENES DE COMPRA) -->
+        <div class="modal fade" id="modalFiltrosComprasMovil" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-sheet">
+                <div class="modal-content">
+                    <div class="modal-header border-bottom bg-light">
+                        <h6 class="modal-title fw-bold text-dark mb-0">
+                            <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="get" onsubmit="const qm = document.getElementById('inputBuscarComprasMovil'); const qh = document.getElementById('hiddenQComprasMovil'); if (qm && qh) qh.value = qm.value;">
+                        <input type="hidden" name="q" id="hiddenQComprasMovil" value="{{ filtros.q|default:'' }}">
+                        <div class="modal-body p-3">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Folio OC</label>
+                                    <input type="text" name="folio_compra" class="form-control form-control-sm" placeholder="Ej: 001" value="{{ filtros.folio_compra|default:'' }}">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Folio Sol.</label>
+                                    <input type="text" name="folio_solicitud" class="form-control form-control-sm" placeholder="Ej: 110" value="{{ filtros.folio_solicitud|default:'' }}">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Proveedor</label>
+                                    <select name="proveedor_id" class="form-select form-select-sm">
+                                        <option value="">Todos los proveedores...</option>
+                                        {% for p in todos_los_proveedores %}
+                                        <option value="{{ p.id }}" {% if filtros.proveedor_id|stringformat:"s" == p.id|stringformat:"s" %}selected{% endif %}>{{ p.razon_social }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Fecha</label>
+                                    <input type="date" name="fecha" class="form-control form-control-sm" value="{{ filtros.fecha|default:'' }}">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Estado</label>
+                                    <select name="estado" class="form-select form-select-sm">
+                                        <option value="">Todos...</option>
+                                        <option value="borrador" {% if filtros.estado == 'borrador' %}selected{% endif %}>Borrador</option>
+                                        <option value="aprobada" {% if filtros.estado == 'aprobada' %}selected{% endif %}>Aprobada</option>
+                                        <option value="parcial" {% if filtros.estado == 'parcial' %}selected{% endif %}>Parcial</option>
+                                        <option value="recibida" {% if filtros.estado == 'recibida' %}selected{% endif %}>Recibida</option>
+                                        <option value="cancelada" {% if filtros.estado == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                    <select name="sucursal" class="form-select form-select-sm">
+                                        <option value="">Todas las sucursales...</option>
+                                        {% for suc in sucursales %}
+                                        <option value="{{ suc.id }}" {% if filtros.sucursal|stringformat:"s" == suc.id|stringformat:"s" %}selected{% endif %}>{{ suc.nombre }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                            <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                            <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 

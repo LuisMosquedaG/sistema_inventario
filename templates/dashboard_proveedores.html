@@ -233,42 +233,44 @@
     </style>
 
     <!-- CONTENEDOR PRINCIPAL -->
-    <div class="container-fluid py-2 px-4">
+    <div class="container-fluid py-2 px-3 px-lg-4">
 
         <!-- HEADER DEL MÓDULO -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-            <div>
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+            <div class="min-w-0">
                 <h4 class="section-title mb-0">Proveedores</h4>
-                <span class="section-subtitle">Directorio de proveedores y contactos</span>
+                <span class="section-subtitle d-none d-lg-block">Directorio de proveedores y contactos</span>
             </div>
             
-            <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
                 <!-- Botón Exportar -->
-                <button class="btn btn-light border text-secondary btn-sm px-3" style="border-radius: 6px;" onclick="exportarProveedores()">
-                    <i class="bi bi-download me-1"></i> Exportador
+                <button class="btn btn-light border text-secondary btn-sm px-lg-3 mobile-icon-btn" style="border-radius: 6px;" onclick="exportarProveedores()" title="Exportador">
+                    <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
                 </button>
                 
                 {% if granular_purchase_perms.proveedores.crear %}
-                <button class="btn btn-light border text-secondary btn-sm px-3" style="border-radius: 6px;"
+                <button class="btn btn-light border text-secondary btn-sm px-lg-3 mobile-icon-btn" style="border-radius: 6px;"
                         data-bs-toggle="modal" 
-                        data-bs-target="#modalImportarProveedores">
-                    <i class="bi bi-upload me-1"></i> Importador
+                        data-bs-target="#modalImportarProveedores"
+                        title="Importador">
+                    <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
                 </button>
 
                 <!-- Botón Nuevo Proveedor -->
-                <button class="btn text-white btn-sm px-3 d-flex align-items-center shadow-sm" 
+                <button class="btn text-white btn-sm px-lg-3 d-inline-flex align-items-center shadow-sm mobile-icon-btn" 
                         style="background-color: #00b8b9; border-radius: 6px; box-shadow: 0 2px 6px rgba(0, 184, 185, 0.3); transition: all 0.2; border: none;"
                         onclick="prepararNuevoProveedor()"
                         data-bs-toggle="modal" 
-                        data-bs-target="#modalNuevoProveedor">
-                    <i class="bi bi-plus-lg me-1"></i> Nuevo Proveedor
+                        data-bs-target="#modalNuevoProveedor"
+                        title="Nuevo Proveedor">
+                    <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Proveedor</span>
                 </button>
                 {% endif %}
             </div>
         </div>
 
-        <!-- FILTROS DE PROVEEDORES -->
-        <div class="card border-0 shadow-sm mb-3">
+        <!-- FILTROS DE PROVEEDORES (ESCRITORIO) -->
+        <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
             <div class="card-body p-3">
                 <form method="get" id="formFiltrosProveedores" class="row g-2 align-items-end">
                     <!-- 1. Búsqueda General -->
@@ -330,6 +332,81 @@
                         </select>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+        <div class="card border-0 shadow-sm mb-3 d-lg-none">
+            <div class="card-body p-2">
+                <form method="get" class="d-flex align-items-center gap-2">
+                    {% if filtros.proveedor_id %}<input type="hidden" name="proveedor_id" value="{{ filtros.proveedor_id }}">{% endif %}
+                    {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                    {% if filtros.email %}<input type="hidden" name="email" value="{{ filtros.email }}">{% endif %}
+                    {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                    <div class="input-group input-group-sm flex-grow-1">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" id="inputBuscarProveedoresMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                    </div>
+                    <button type="button"
+                            class="btn btn-sm {% if filtros.proveedor_id and filtros.proveedor_id != 'all' or filtros.sucursal or filtros.email or filtros.estado %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                            style="width: 34px; height: 31px; padding: 0;"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalFiltrosProveedoresMovil"
+                            title="Filtros">
+                        <i class="bi bi-sliders"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL DE FILTROS MÓVIL (PROVEEDORES) -->
+        <div class="modal fade" id="modalFiltrosProveedoresMovil" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-sheet">
+                <div class="modal-content">
+                    <div class="modal-header border-bottom bg-light">
+                        <h6 class="modal-title fw-bold text-dark mb-0">
+                            <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="get" onsubmit="const qm = document.getElementById('inputBuscarProveedoresMovil'); const qh = document.getElementById('hiddenQProveedoresMovil'); if (qm && qh) qh.value = qm.value;">
+                        <input type="hidden" name="q" id="hiddenQProveedoresMovil" value="{{ filtros.q|default:'' }}">
+                        <div class="modal-body p-3">
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Proveedor</label>
+                                    <select name="proveedor_id" class="form-select form-select-sm">
+                                        <option value="">Todos los proveedores...</option>
+                                        {% for p in todos_los_proveedores %}
+                                        <option value="{{ p.id }}" {% if filtros.proveedor_id|stringformat:"s" == p.id|stringformat:"s" %}selected{% endif %}>{{ p.razon_social }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                    <input type="text" name="sucursal" class="form-control form-control-sm" placeholder="Ej: Matriz" value="{{ filtros.sucursal|default:'' }}">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Correo</label>
+                                    <input type="text" name="email" class="form-control form-control-sm" placeholder="Ej: ventas@" value="{{ filtros.email|default:'' }}">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold text-secondary mb-1">Estado</label>
+                                    <select name="estado" class="form-select form-select-sm">
+                                        <option value="">Todos...</option>
+                                        <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                                        <option value="suspendido" {% if filtros.estado == 'suspendido' %}selected{% endif %}>Suspendido</option>
+                                        <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                            <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                            <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 

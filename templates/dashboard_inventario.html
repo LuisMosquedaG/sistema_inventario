@@ -175,6 +175,26 @@
         background: transparent;
         border-bottom: 3px solid #00b8b9;
     }
+    @media (max-width: 991.98px) {
+        .nav-tabs-custom .nav-link {
+            padding: 8px 10px;
+            font-size: 0.82rem;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+        }
+        .nav-tabs-custom .nav-link i {
+            font-size: 1rem;
+            margin: 0 !important;
+        }
+        .nav-tabs-custom .nav-link .tab-label {
+            display: none;
+        }
+        .nav-tabs-custom .nav-link.active .tab-label {
+            display: inline;
+            margin-left: 5px;
+        }
+    }
 
     /* ESTILOS DE ORDENAMIENTO EN CABECERAS */
     .table-pro thead th.th-sortable {
@@ -255,54 +275,55 @@
     }
 </style>
 
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-0">Existencias</h4>
-            <span class="section-subtitle">Catálogo de productos y existencias</span>
+            <span class="section-subtitle d-none d-lg-block">Catálogo de productos y existencias</span>
         </div>
         
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="exportarExistencias()">
-                <i class="bi bi-download me-1"></i> Exportador
+        <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarExistencias()" title="Exportador">
+                <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
             </button>
 
             {% if granular_inventory_perms.inventario.crear %}
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm" 
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" 
                     data-bs-toggle="modal" 
-                    data-bs-target="#modalImportarArticulos">
-                <i class="bi bi-upload me-1"></i> Importador
+                    data-bs-target="#modalImportarArticulos"
+                    title="Importador">
+                <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
             </button>
             {% endif %}
 
             <!-- BOTÓN TRASLADO -->
             {% if granular_inventory_perms.inventario.traslado %}
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTraslado">
-                <i class="bi bi-arrow-left-right me-1"></i> Traslado
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalTraslado" title="Traslado">
+                <i class="bi bi-arrow-left-right me-lg-1"></i><span class="d-none d-lg-inline">Traslado</span>
             </button>
             {% endif %}
 
             {% if granular_inventory_perms.inventario.receta %}
-            <button class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirConfigurarReceta()">
-                <i class="bi bi-gear-fill me-1"></i> Receta
+            <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="abrirConfigurarReceta()" title="Receta">
+                <i class="bi bi-gear-fill me-lg-1"></i><span class="d-none d-lg-inline">Receta</span>
             </button>
             {% endif %}
 
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirModalSolicitudStockMinimo()" title="Generar Solicitud de Compra de materiales en Stock Mínimo">
-                <i class="bi bi-cart-plus me-1"></i> Solicitud de Compra
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="abrirModalSolicitudStockMinimo()" title="Solicitud de Compra">
+                <i class="bi bi-cart-plus me-lg-1"></i><span class="d-none d-lg-inline">Solicitud de Compra</span>
             </button>
 
             {% if granular_inventory_perms.inventario.crear %}
-            <button class="btn btn-brand text-white btn-pro shadow-sm" onclick="abrirNuevoArticulo('{{ filtros.sucursal }}')">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Artículo
+            <button class="btn btn-brand text-white btn-pro shadow-sm mobile-icon-btn" onclick="abrirNuevoArticulo('{{ filtros.sucursal }}')" title="Nuevo Artículo">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Artículo</span>
             </button>
             {% endif %}
         </div>
     </div>
 
-    <!-- FILTROS AUTOMÁTICOS -->
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- FILTROS AUTOMÁTICOS (ESCRITORIO) -->
+    <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
         <div class="card-body p-3">
             <form method="get" id="formFiltrosInventario" class="row g-2 align-items-end">
                 <input type="hidden" name="vista" id="inputFiltroVista" value="{{ filtros.vista|default:'existencias' }}">
@@ -379,43 +400,165 @@
         </div>
     </div>
 
+    <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+    <div class="card border-0 shadow-sm mb-3 d-lg-none">
+        <div class="card-body p-2">
+            <form method="get" class="d-flex align-items-center gap-2">
+                <input type="hidden" name="vista" value="{{ filtros.vista|default:'existencias' }}">
+                <input type="hidden" name="orden" value="{{ filtros.orden|default:'' }}">
+                <input type="hidden" name="dir" value="{{ filtros.dir|default:'asc' }}">
+                <input type="hidden" name="existencias" value="{{ filtros.existencias|default:'con' }}">
+                {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                {% if filtros.almacen %}<input type="hidden" name="almacen" value="{{ filtros.almacen }}">{% endif %}
+                {% if filtros.categoria %}<input type="hidden" name="categoria" value="{{ filtros.categoria }}">{% endif %}
+                {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                {% if filtros.estado_caducidad %}<input type="hidden" name="estado_caducidad" value="{{ filtros.estado_caducidad }}">{% endif %}
+                {% if filtros.estado_stock %}<input type="hidden" name="estado_stock" value="{{ filtros.estado_stock }}">{% endif %}
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="inputBuscarInventarioMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                </div>
+                <button type="button"
+                        class="btn btn-sm {% if filtros.sucursal or filtros.almacen or filtros.categoria or filtros.estado or filtros.estado_caducidad or filtros.estado_stock %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 34px; height: 31px; padding: 0;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalFiltrosInventarioMovil"
+                        title="Filtros">
+                    <i class="bi bi-sliders"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS MÓVIL (EXISTENCIAS) -->
+    <div class="modal fade" id="modalFiltrosInventarioMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get" onsubmit="const qm = document.getElementById('inputBuscarInventarioMovil'); const qh = document.getElementById('hiddenQInventarioMovil'); if (qm && qh) qh.value = qm.value;">
+                    <input type="hidden" name="q" id="hiddenQInventarioMovil" value="{{ filtros.q|default:'' }}">
+                    <input type="hidden" name="vista" value="{{ filtros.vista|default:'existencias' }}">
+                    <input type="hidden" name="orden" value="{{ filtros.orden|default:'' }}">
+                    <input type="hidden" name="dir" value="{{ filtros.dir|default:'asc' }}">
+                    <input type="hidden" name="existencias" value="{{ filtros.existencias|default:'con' }}">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas...</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Almacén</label>
+                                <select name="almacen" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    {% for a in almacenes %}
+                                    <option value="{{ a.id }}" {% if filtros.almacen == a.id|stringformat:"s" %}selected{% endif %}>{{ a.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Categoría</label>
+                                <select name="categoria" class="form-select form-select-sm">
+                                    <option value="">Todas...</option>
+                                    {% for c in categorias %}
+                                    <option value="{{ c.nombre }}" {% if filtros.categoria == c.nombre %}selected{% endif %}>{{ c.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                {% if filtros.vista == 'lotes_y_caducidades' %}
+                                <label class="form-label small fw-bold text-secondary mb-1">Estado Caducidad</label>
+                                <select name="estado_caducidad" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    <option value="vigente" {% if filtros.estado_caducidad == 'vigente' %}selected{% endif %}>Vigente</option>
+                                    <option value="por_caducar" {% if filtros.estado_caducidad == 'por_caducar' %}selected{% endif %}>Por caducar</option>
+                                    <option value="caducado" {% if filtros.estado_caducidad == 'caducado' %}selected{% endif %}>Caducado</option>
+                                </select>
+                                {% elif filtros.vista == 'minimos_y_maximos' %}
+                                <label class="form-label small fw-bold text-secondary mb-1">Estado Stock</label>
+                                <select name="estado_stock" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    <option value="agotado" {% if filtros.estado_stock == 'agotado' %}selected{% endif %}>Agotado</option>
+                                    <option value="critico" {% if filtros.estado_stock == 'critico' %}selected{% endif %}>Crítico</option>
+                                    <option value="minimo" {% if filtros.estado_stock == 'minimo' %}selected{% endif %}>Mínimo</option>
+                                    <option value="normal" {% if filtros.estado_stock == 'normal' %}selected{% endif %}>Normal</option>
+                                    <option value="maximo" {% if filtros.estado_stock == 'maximo' %}selected{% endif %}>Máximo</option>
+                                    <option value="indefinido" {% if filtros.estado_stock == 'indefinido' %}selected{% endif %}>Indefinido</option>
+                                </select>
+                                {% else %}
+                                <label class="form-label small fw-bold text-secondary mb-1">Estado</label>
+                                <select name="estado" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                                    <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                                    <option value="descontinuado" {% if filtros.estado == 'descontinuado' %}selected{% endif %}>Descontinuado</option>
+                                    <option value="revision" {% if filtros.estado == 'revision' %}selected{% endif %}>Revisión</option>
+                                </select>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                        <a href="{{ request.path }}?vista={{ filtros.vista|default:'existencias' }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- PESTAÑAS DE VISTAS Y TABLA DE ARTÍCULOS -->
     <div class="card border-0 shadow-sm overflow-hidden mb-3">
         <!-- Cabecera con Pestañas Estilo Reportes y Switch de Existencias -->
-        <div class="bg-light px-3 pt-2 border-bottom d-flex flex-wrap justify-content-between align-items-center">
-            <ul class="nav nav-tabs nav-tabs-custom border-0" id="vistasTabs" role="tablist">
+        <div class="bg-light px-2 px-lg-3 pt-2 border-bottom d-flex flex-nowrap flex-lg-wrap justify-content-between align-items-center gap-2">
+            <ul class="nav nav-tabs nav-tabs-custom border-0 flex-nowrap" id="vistasTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <a href="javascript:void(0)" onclick="cambiarVistaExistencias('existencias')" 
-                       class="nav-link {% if filtros.vista == 'existencias' or not filtros.vista %}active{% endif %}">
-                        <i class="bi bi-box-seam me-1"></i> Existencias
+                       class="nav-link {% if filtros.vista == 'existencias' or not filtros.vista %}active{% endif %}"
+                       title="Existencias">
+                        <i class="bi bi-box-seam me-lg-1"></i><span class="tab-label">Existencias</span>
                     </a>
                 </li>
                 <li class="nav-item" role="presentation">
                     <a href="javascript:void(0)" onclick="cambiarVistaExistencias('productos')" 
-                       class="nav-link {% if filtros.vista == 'productos' %}active{% endif %}">
-                        <i class="bi bi-tags me-1"></i> Productos
+                       class="nav-link {% if filtros.vista == 'productos' %}active{% endif %}"
+                       title="Productos">
+                        <i class="bi bi-tags me-lg-1"></i><span class="tab-label">Productos</span>
                     </a>
                 </li>
                 <li class="nav-item" role="presentation">
                     <a href="javascript:void(0)" onclick="cambiarVistaExistencias('lotes_y_caducidades')" 
-                       class="nav-link {% if filtros.vista == 'lotes_y_caducidades' %}active{% endif %}">
-                        <i class="bi bi-calendar-event me-1"></i> Lotes y Caducidades
+                       class="nav-link {% if filtros.vista == 'lotes_y_caducidades' %}active{% endif %}"
+                       title="Lotes y Caducidades">
+                        <i class="bi bi-calendar-event me-lg-1"></i><span class="tab-label">Lotes y Caducidades</span>
                     </a>
                 </li>
                 <li class="nav-item" role="presentation">
                     <a href="javascript:void(0)" onclick="cambiarVistaExistencias('minimos_y_maximos')" 
-                       class="nav-link {% if filtros.vista == 'minimos_y_maximos' %}active{% endif %}">
-                        <i class="bi bi-sliders2-vertical me-1"></i> Mínimos y Máximos
+                       class="nav-link {% if filtros.vista == 'minimos_y_maximos' %}active{% endif %}"
+                       title="Mínimos y Máximos">
+                        <i class="bi bi-sliders2-vertical me-lg-1"></i><span class="tab-label">Mínimos y Máximos</span>
                     </a>
                 </li>
             </ul>
             {% if filtros.vista == 'existencias' or not filtros.vista %}
-            <div class="form-check form-switch switch-existencias d-flex align-items-center gap-2 mb-2 me-2">
+            <div class="form-check form-switch switch-existencias d-flex align-items-center gap-2 mb-2 me-1 me-lg-2 flex-shrink-0">
                 <input class="form-check-input mt-0" type="checkbox" role="switch" id="switchExistencias"
                        {% if filtros.existencias != 'sin' %}checked{% endif %}
                        onchange="toggleFiltroExistencias(this)">
-                <label class="form-check-label" for="switchExistencias" id="labelSwitchExistencias">
-                    {% if filtros.existencias == 'sin' %}Sin existencias{% else %}Con existencias{% endif %}
+                <label class="form-check-label text-nowrap" for="switchExistencias" id="labelSwitchExistencias">
+                    <span class="d-none d-lg-inline" id="labelSwitchExistenciasDesktop">{% if filtros.existencias == 'sin' %}Sin existencias{% else %}Con existencias{% endif %}</span>
+                    <span class="d-lg-none" id="labelSwitchExistenciasMovil">{% if filtros.existencias == 'sin' %}s/ext{% else %}c/ext{% endif %}</span>
                 </label>
             </div>
             {% endif %}
@@ -689,22 +832,22 @@
                                     <div class="text-muted small">Tipo: {{ p.tipo }}</div>
                                 </td>
                                 {% if filtros.vista == 'existencias' %}
-                                    <td class="text-center small text-muted">
+                                    <td class="text-center small text-muted text-nowrap">
                                         <div>Exist: <span class="{% if p.stock_fisico < p.stock_minimo %}text-danger{% else %}text-success{% endif %}">{{ p.stock_fisico|floatformat:"-2"|default:0 }}</span></div>
                                         <div>Reser: <span class="text-warning">{{ p.stock_res|floatformat:"-2"|default:0 }}</span></div>
                                         <div>Dispo: <span class="text-success">{{ p.stock_disponible_anotado|floatformat:"-2"|default:0 }}</span></div>
                                     </td>
-                                    <td class="text-center small text-muted">
+                                    <td class="text-center small text-muted text-nowrap">
                                         <div>Último: {% if p.ultimo_costo_anotado and p.ultimo_costo_anotado > 0 %}${{ p.ultimo_costo_anotado|floatformat:2|intcomma }}{% elif p.ultimo_costo and p.ultimo_costo > 0 %}${{ p.ultimo_costo|floatformat:2|intcomma }}{% else %}$-{% endif %}</div>
                                         <div>Prom: {% if p.costo_promedio_anotado and p.costo_promedio_anotado > 0 %}${{ p.costo_promedio_anotado|floatformat:2|intcomma }}{% else %}$-{% endif %}</div>
                                         <div>Base: ${{ p.precio_costo|floatformat:2|intcomma|default:"-" }}</div>
                                     </td>
-                                    <td class="text-center small text-muted">
+                                    <td class="text-center small text-muted text-nowrap">
                                         <div>Último: ${{ p.ultimo_precio_venta|floatformat:2|intcomma|default:"-" }}</div>
                                         <div>Prom: ${{ p.precio_promedio_venta|floatformat:2|intcomma|default:"-" }}</div>
                                         <div>Base: ${{ p.precio_venta|floatformat:2|intcomma|default:"-" }}</div>
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center text-nowrap">
                                         <div class="text-muted small">${{ p.costo_inventario_anotado|floatformat:2|intcomma|default:"0.00" }}</div>
                                     </td>
                                 {% elif filtros.vista == 'minimos_y_maximos' %}
@@ -1066,9 +1209,13 @@
         if (input) {
             input.value = checkbox.checked ? 'con' : 'sin';
         }
-        const label = document.getElementById('labelSwitchExistencias');
-        if (label) {
-            label.textContent = checkbox.checked ? 'Con existencias' : 'Sin existencias';
+        const labelDesktop = document.getElementById('labelSwitchExistenciasDesktop');
+        if (labelDesktop) {
+            labelDesktop.textContent = checkbox.checked ? 'Con existencias' : 'Sin existencias';
+        }
+        const labelMovil = document.getElementById('labelSwitchExistenciasMovil');
+        if (labelMovil) {
+            labelMovil.textContent = checkbox.checked ? 'c/ext' : 's/ext';
         }
         const form = document.getElementById('formFiltrosInventario');
         if (form) {

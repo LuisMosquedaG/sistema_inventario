@@ -17,17 +17,17 @@
     .table-pro thead th { white-space: nowrap !important; }
 </style>
 
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-0">Kardex de Inventario</h4>
-            <span class="section-subtitle">Historial detallado de movimientos y existencias</span>
+            <span class="section-subtitle d-none d-lg-block">Historial detallado de movimientos y existencias</span>
         </div>
     </div>
 
-    <!-- FILTROS AUTOMÁTICOS -->
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- FILTROS AUTOMÁTICOS (ESCRITORIO) -->
+    <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
         <div class="card-body p-3">
             <form method="get" id="formFiltrosKardex" class="row g-2 align-items-end">
                 <!-- 1. Búsqueda General -->
@@ -97,6 +97,101 @@
         </div>
     </div>
 
+    <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+    <div class="card border-0 shadow-sm mb-3 d-lg-none">
+        <div class="card-body p-2">
+            <form method="get" class="d-flex align-items-center gap-2">
+                {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                {% if filtros.almacen %}<input type="hidden" name="almacen" value="{{ filtros.almacen }}">{% endif %}
+                {% if filtros.producto %}<input type="hidden" name="producto" value="{{ filtros.producto }}">{% endif %}
+                {% if filtros.usuario %}<input type="hidden" name="usuario" value="{{ filtros.usuario }}">{% endif %}
+                {% if filtros.tipo_movimiento %}<input type="hidden" name="tipo_movimiento" value="{{ filtros.tipo_movimiento }}">{% endif %}
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="inputBuscarKardexMovil" class="form-control border-start-0" placeholder="Buscar..." value="{{ filtros.q|default:'' }}">
+                </div>
+                <button type="button"
+                        class="btn btn-sm {% if filtros.sucursal or filtros.almacen or filtros.producto or filtros.usuario or filtros.tipo_movimiento %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 34px; height: 31px; padding: 0;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalFiltrosKardexMovil"
+                        title="Filtros">
+                    <i class="bi bi-sliders"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS MÓVIL (KARDEX) -->
+    <div class="modal fade" id="modalFiltrosKardexMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get" onsubmit="const qm = document.getElementById('inputBuscarKardexMovil'); const qh = document.getElementById('hiddenQKardexMovil'); if (qm && qh) qh.value = qm.value;">
+                    <input type="hidden" name="q" id="hiddenQKardexMovil" value="{{ filtros.q|default:'' }}">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas...</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Almacén</label>
+                                <select name="almacen" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    {% for a in almacenes %}
+                                    <option value="{{ a.id }}" {% if filtros.almacen == a.id|stringformat:"s" %}selected{% endif %}>{{ a.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Producto</label>
+                                <select name="producto" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    {% for p in productos %}
+                                    <option value="{{ p.id }}" {% if filtros.producto == p.id|stringformat:"s" %}selected{% endif %}>{{ p.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Usuario</label>
+                                <select name="usuario" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    {% for u in usuarios %}
+                                    <option value="{{ u.id }}" {% if filtros.usuario == u.id|stringformat:"s" %}selected{% endif %}>{{ u.clean_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Movimiento</label>
+                                <select name="tipo_movimiento" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    <option value="entrada" {% if filtros.tipo_movimiento == 'entrada' %}selected{% endif %}>Entrada</option>
+                                    <option value="salida" {% if filtros.tipo_movimiento == 'salida' %}selected{% endif %}>Salida</option>
+                                    <option value="ajuste" {% if filtros.tipo_movimiento == 'ajuste' %}selected{% endif %}>Ajuste</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                        <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- TABLA DE MOVIMIENTOS -->
     <div class="card border-0 shadow-sm">
         <div class="card-body p-0">
@@ -129,16 +224,16 @@
                                 </div>
                                 <div class="text-muted small" style="font-size: 0.7rem;">ID: {{ m.producto.id }}</div>
                             </td>
-                            <td class="text-center small">{{ m.almacen.nombre }}</td>
-                            <td class="text-center">
+                            <td class="text-center small text-nowrap">{{ m.almacen.nombre }}</td>
+                            <td class="text-center text-nowrap">
                                 <span class="status-pill status-{{ m.tipo_movimiento }}">
                                     {{ m.get_tipo_movimiento_display }}
                                 </span>
                             </td>
-                            <td class="text-center small">
+                            <td class="text-center small text-nowrap">
                                 <div class="text-dark">{{ m.display_user }}</div>
                             </td>
-                            <td class="text-center small">
+                            <td class="text-center small text-nowrap">
                                 {% if m.lote %}
                                     <div class="text-dark"><span class="text-muted">L:</span> {{ m.lote }}</div>
                                 {% endif %}
@@ -149,7 +244,7 @@
                                     <span class="text-muted">--</span>
                                 {% endif %}
                             </td>
-                            <td class="text-center small text-muted">{{ m.referencia|default:"--" }}</td>
+                            <td class="text-center small text-muted text-nowrap">{{ m.referencia|default:"--" }}</td>
                             
                             <td class="text-center text-muted small">{{ m.stock_anterior|floatformat:"-2" }}</td>
                             

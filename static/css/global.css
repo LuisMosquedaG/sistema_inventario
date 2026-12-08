@@ -282,4 +282,38 @@ body {
     opacity: 1 !important;
 }
 
+/* ============================================
+   VISTA MÓVIL COMPACTA (ENCABEZADO + BOTONES SOLO ICONO)
+   ============================================ */
+@media (max-width: 991.98px) {
+    .mobile-header-bar {
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 0.5rem !important;
+        margin-bottom: 0.75rem !important;
+    }
+    .mobile-header-bar .section-title {
+        font-size: 1.05rem !important;
+        margin-bottom: 0 !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .mobile-icon-btn {
+        width: 34px !important;
+        height: 34px !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-shrink: 0;
+    }
+    .mobile-icon-btn i {
+        margin: 0 !important;
+        font-size: 0.95rem !important;
+    }
+}
+
+
 

@@ -303,47 +303,78 @@
         color: #1a252f !important;
         font-weight: 700 !important;
     }
+
+    /* VISTA MÓVIL LIMPIA: ENCABEZADO EN UNA LÍNEA + BOTONES SOLO ICONO */
+    @media (max-width: 991.98px) {
+        .cc-header-bar {
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 0.5rem !important;
+            margin-bottom: 0.85rem !important;
+        }
+        .cc-header-bar .section-title {
+            font-size: 1.05rem !important;
+            margin-bottom: 0 !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cc-mobile-icon-btn {
+            width: 34px !important;
+            height: 34px !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0;
+        }
+        .cc-mobile-icon-btn i {
+            margin: 0 !important;
+            font-size: 0.95rem !important;
+        }
+    }
 </style>
 
-<div class="container-fluid py-3 px-4">
+<div class="container-fluid py-2 py-lg-3 px-3 px-lg-4">
     <!-- ENCABEZADO PRINCIPAL -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4 cc-header-bar">
+        <div class="min-w-0">
             <h4 class="section-title mb-1 fw-bold text-dark" id="headerTituloPrincipal">
                 Centros de Costo
             </h4>
-            <span class="section-subtitle text-muted small" id="headerSubtituloPrincipal">
+            <span class="section-subtitle text-muted small d-none d-lg-block" id="headerSubtituloPrincipal">
                 Gestión presupuestal, clasificación financiera y trazabilidad de gastos ({{ mes_nombre }} {{ anio_actual }})
             </span>
         </div>
         <!-- BOTONES VISTA: CENTROS DE COSTOS -->
-        <div class="d-flex gap-2 flex-wrap" id="headerBotonesCentros">
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirModalCierrePeriodos()">
-                <i class="bi bi-calendar-check me-1"></i> Cierre de Periodo
+        <div class="d-flex align-items-center gap-1 gap-lg-2 flex-nowrap flex-lg-wrap flex-shrink-0" id="headerBotonesCentros">
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm cc-mobile-icon-btn" onclick="abrirModalCierrePeriodos()" title="Cierre de Periodo">
+                <i class="bi bi-calendar-check me-lg-1"></i><span class="d-none d-lg-inline">Cierre de Periodo</span>
             </button>
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="mostrarVistaDistribucion()">
-                <i class="bi bi-diagram-3 me-1"></i> Prorrateos y Distribución
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm cc-mobile-icon-btn" onclick="mostrarVistaDistribucion()" title="Prorrateos y Distribución">
+                <i class="bi bi-diagram-3 me-lg-1"></i><span class="d-none d-lg-inline">Prorrateos y Distribución</span>
             </button>
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirModalClasesCostos()">
-                <i class="bi bi-tags me-1"></i> Clases de Costo
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm cc-mobile-icon-btn" onclick="abrirModalClasesCostos()" title="Clases de Costo">
+                <i class="bi bi-tags me-lg-1"></i><span class="d-none d-lg-inline">Clases de Costo</span>
             </button>
             {% if granular_centros_costos_perms.centros_costos.crear %}
-            <button type="button" class="btn btn-brand btn-sm px-3 shadow-sm d-flex align-items-center" onclick="abrirModalCrearCentro()">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Centro de Costo
+            <button type="button" class="btn btn-brand btn-sm px-lg-3 shadow-sm d-inline-flex align-items-center cc-mobile-icon-btn" onclick="abrirModalCrearCentro()" title="Nuevo Centro de Costo">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Centro de Costo</span>
             </button>
             {% endif %}
         </div>
         <!-- BOTONES VISTA: PRORRATEOS Y DISTRIBUCIÓN -->
-        <div class="d-flex gap-2 flex-wrap d-none" id="headerBotonesDistribucion">
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="mostrarVistaCentros()">
-                <i class="bi bi-arrow-left me-1"></i> Volver a Centros de Costo
+        <div class="d-flex align-items-center gap-1 gap-lg-2 flex-nowrap flex-lg-wrap flex-shrink-0 d-none" id="headerBotonesDistribucion">
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm cc-mobile-icon-btn" onclick="mostrarVistaCentros()" title="Volver a Centros de Costo">
+                <i class="bi bi-arrow-left me-lg-1"></i><span class="d-none d-lg-inline">Volver a Centros de Costo</span>
             </button>
-            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm" onclick="abrirModalCierrePeriodos()">
-                <i class="bi bi-calendar-check me-1"></i> Cierre de Periodo
+            <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm cc-mobile-icon-btn" onclick="abrirModalCierrePeriodos()" title="Cierre de Periodo">
+                <i class="bi bi-calendar-check me-lg-1"></i><span class="d-none d-lg-inline">Cierre de Periodo</span>
             </button>
             {% if granular_centros_costos_perms.centros_costos.crear %}
-            <button type="button" class="btn btn-brand btn-sm px-3 shadow-sm d-flex align-items-center" onclick="abrirModalCrearCiclo()">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Ciclo
+            <button type="button" class="btn btn-brand btn-sm px-lg-3 shadow-sm d-inline-flex align-items-center cc-mobile-icon-btn" onclick="abrirModalCrearCiclo()" title="Nuevo Ciclo">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Ciclo</span>
             </button>
             {% endif %}
         </div>
@@ -353,8 +384,8 @@
     <!-- VISTA PRINCIPAL: CENTROS DE COSTO          -->
     <!-- ========================================== -->
     <div id="seccionCentrosCostos">
-    <!-- BARRA DE FILTROS -->
-    <div class="card border-0 shadow-sm mb-4">
+    <!-- BARRA DE FILTROS ESCRITORIO -->
+    <div class="card border-0 shadow-sm mb-4 d-none d-lg-block">
         <div class="card-body p-3">
             <form method="get" class="row g-2 align-items-end" id="formFiltrosCentros">
                 <div class="col-12 col-md-3">
@@ -417,6 +448,103 @@
                 </div>
                 {% endif %}
             </form>
+        </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA MÓVIL + BOTÓN MODAL FILTROS -->
+    <div class="card border-0 shadow-sm mb-3 d-lg-none">
+        <div class="card-body p-2">
+            <form method="get" id="formBusquedaCentrosMovil" class="d-flex align-items-center gap-2">
+                {% if filtros.tipo %}<input type="hidden" name="tipo" value="{{ filtros.tipo }}">{% endif %}
+                {% if filtros.almacen %}<input type="hidden" name="almacen" value="{{ filtros.almacen }}">{% endif %}
+                {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text"
+                           name="q"
+                           id="inputBuscarCentrosMovil"
+                           class="form-control border-start-0"
+                           placeholder="Buscar código, nombre, descripción..."
+                           value="{{ filtros.q }}">
+                </div>
+                <button type="button"
+                        class="btn btn-sm {% if filtros.tipo or filtros.almacen or filtros.estado or filtros.sucursal %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 34px; height: 31px; padding: 0;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalFiltrosCentrosMovil"
+                        title="Filtros">
+                    <i class="bi bi-sliders"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS (VISTA MÓVIL) -->
+    <div class="modal fade" id="modalFiltrosCentrosMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get" id="formFiltrosCentrosMovil" class="form-clean" onsubmit="const qMov = document.getElementById('inputBuscarCentrosMovil'); const qHid = document.getElementById('hiddenQModalFiltrosMovil'); if (qMov && qHid) qHid.value = qMov.value;">
+                    <input type="hidden" name="q" id="hiddenQModalFiltrosMovil" value="{{ filtros.q }}">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label">Tipo</label>
+                                <select name="tipo" class="form-select form-select-sm">
+                                    <option value="">Todos los tipos</option>
+                                    <option value="departamento" {% if filtros.tipo == 'departamento' %}selected{% endif %}>Departamento</option>
+                                    <option value="proyecto" {% if filtros.tipo == 'proyecto' %}selected{% endif %}>Proyecto</option>
+                                    <option value="sucursal" {% if filtros.tipo == 'sucursal' %}selected{% endif %}>Sucursal</option>
+                                    <option value="linea_negocio" {% if filtros.tipo == 'linea_negocio' %}selected{% endif %}>Línea de Negocio</option>
+                                    <option value="administrativo" {% if filtros.tipo == 'administrativo' %}selected{% endif %}>Administrativo</option>
+                                    <option value="operacion" {% if filtros.tipo == 'operacion' %}selected{% endif %}>Operación</option>
+                                    <option value="otro" {% if filtros.tipo == 'otro' %}selected{% endif %}>Otro</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Almacén</label>
+                                <select name="almacen" class="form-select form-select-sm">
+                                    <option value="">Todos los almacenes</option>
+                                    {% for alm in almacenes %}
+                                    <option value="{{ alm.id }}" {% if filtros.almacen == alm.id|stringformat:"s" %}selected{% endif %}>{{ alm.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Estado</label>
+                                <select name="estado" class="form-select form-select-sm">
+                                    <option value="">Todos</option>
+                                    <option value="activos" {% if filtros.estado == 'activos' %}selected{% endif %}>Activos</option>
+                                    <option value="inactivos" {% if filtros.estado == 'inactivos' %}selected{% endif %}>Inactivos</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas las sucursales</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer d-flex justify-content-between">
+                        <a href="{% url 'centros_costos:dashboard' %}" class="btn btn-light border text-secondary btn-sm">
+                            Limpiar
+                        </a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">
+                            Aplicar Filtros
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 

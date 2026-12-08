@@ -153,40 +153,40 @@
     }
 </style>
 
-<div class="container-fluid py-2 px-4">
+<div class="container-fluid py-2 px-3 px-lg-4">
     <!-- HEADER -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
             {% if vista == 'turnos' %}
-            <h4 class="section-title mb-0"><i class="bi bi-clock-history me-2 text-brand"></i>Tipos de Turno</h4>
-            <span class="section-subtitle">Módulo de Recursos Humanos / Gestión de Jornadas Laborales</span>
+            <h4 class="section-title mb-0"><i class="bi bi-clock-history me-2 text-brand d-none d-lg-inline"></i>Tipos de Turno</h4>
+            <span class="section-subtitle d-none d-lg-block">Módulo de Recursos Humanos / Gestión de Jornadas Laborales</span>
             {% else %}
             <h4 class="section-title mb-0">Empleados</h4>
-            <span class="section-subtitle">Módulo de Recursos Humanos</span>
+            <span class="section-subtitle d-none d-lg-block">Módulo de Recursos Humanos</span>
             {% endif %}
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             {% if vista == 'turnos' %}
-            <a href="{% url 'lista_empleados' %}" class="btn btn-light text-secondary btn-pro shadow-sm border">
-                <i class="bi bi-people me-1"></i> Ver Empleados
+            <a href="{% url 'lista_empleados' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Ver Empleados">
+                <i class="bi bi-people me-lg-1"></i><span class="d-none d-lg-inline">Ver Empleados</span>
             </a>
             {% if granular_hr_perms.empleados.crear %}
-            <button class="btn btn-brand text-white btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTipoTurno" onclick="prepararNuevoTurno()">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Turno
+            <button class="btn btn-brand text-white btn-sm px-lg-3 shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalTipoTurno" onclick="prepararNuevoTurno()" title="Nuevo Turno">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Turno</span>
             </button>
             {% endif %}
             {% else %}
             {% if granular_hr_perms.empleados.exportar_excel_asistencias %}
-            <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista">
-                <i class="bi bi-file-earmark-excel me-1"></i> Asistencias
+            <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista" title="Asistencias">
+                <i class="bi bi-file-earmark-excel me-lg-1"></i><span class="d-none d-lg-inline">Asistencias</span>
             </button>
             {% endif %}
-            <a href="?vista=turnos" class="btn btn-light text-secondary btn-pro shadow-sm border" title="Configurar Tipos de Turno por Empresa">
-                <i class="bi bi-clock-history me-1"></i> Tipos de Turno
+            <a href="?vista=turnos" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Tipos de Turno">
+                <i class="bi bi-clock-history me-lg-1"></i><span class="d-none d-lg-inline">Tipos de Turno</span>
             </a>
             {% if granular_hr_perms.empleados.crear %}
-            <button class="btn btn-brand text-white btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoEmpleado" onclick="prepararNuevoEmpleado('{{ filtros.sucursal }}')">
-                <i class="bi bi-plus-lg me-1"></i> Nuevo Empleado
+            <button class="btn btn-brand text-white btn-sm px-lg-3 shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalNuevoEmpleado" onclick="prepararNuevoEmpleado('{{ filtros.sucursal }}')" title="Nuevo Empleado">
+                <i class="bi bi-plus-lg me-lg-1"></i><span class="d-none d-lg-inline">Nuevo Empleado</span>
             </button>
             {% endif %}
             {% endif %}
@@ -322,8 +322,8 @@
         </div>
     </div>
     {% else %}
-    <!-- FILTROS -->
-    <div class="card border-0 shadow-sm mb-3">
+    <!-- FILTROS (ESCRITORIO) -->
+    <div class="card border-0 shadow-sm mb-3 d-none d-lg-block">
         <div class="card-body p-2">
             <form method="get" id="formFiltrosEmpleados" class="row gx-2 gy-0 align-items-end">
                 <div class="col-md-2">
@@ -381,6 +381,102 @@
                 <!-- Botón de envío oculto para habilitar el submit con Enter en los inputs de texto -->
                 <button type="submit" style="display:none;"></button>
             </form>
+        </div>
+    </div>
+
+    <!-- BÚSQUEDA GENERAL MÓVIL + BOTÓN FILTROS -->
+    <div class="card border-0 shadow-sm mb-3 d-lg-none">
+        <div class="card-body p-2">
+            <form method="get" class="d-flex align-items-center gap-2">
+                {% if filtros.nss %}<input type="hidden" name="nss" value="{{ filtros.nss }}">{% endif %}
+                {% if filtros.empleado %}<input type="hidden" name="empleado" value="{{ filtros.empleado }}">{% endif %}
+                {% if filtros.contratista %}<input type="hidden" name="contratista" value="{{ filtros.contratista }}">{% endif %}
+                {% if filtros.beneficiario %}<input type="hidden" name="beneficiario" value="{{ filtros.beneficiario }}">{% endif %}
+                {% if filtros.sucursal %}<input type="hidden" name="sucursal" value="{{ filtros.sucursal }}">{% endif %}
+                {% if filtros.estado %}<input type="hidden" name="estado" value="{{ filtros.estado }}">{% endif %}
+                <div class="input-group input-group-sm flex-grow-1">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" id="inputBuscarEmpleadosMovil" class="form-control border-start-0" placeholder="General..." value="{{ filtros.q|default:'' }}">
+                </div>
+                <button type="button"
+                        class="btn btn-sm {% if filtros.nss or filtros.empleado or filtros.contratista or filtros.beneficiario or filtros.sucursal or filtros.estado %}btn-brand{% else %}btn-light border text-secondary{% endif %} d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 34px; height: 31px; padding: 0;"
+                        data-bs-toggle="modal"
+                        data-bs-target="#modalFiltrosEmpleadosMovil"
+                        title="Filtros">
+                    <i class="bi bi-sliders"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE FILTROS MÓVIL (EMPLEADOS) -->
+    <div class="modal fade" id="modalFiltrosEmpleadosMovil" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sheet">
+            <div class="modal-content">
+                <div class="modal-header border-bottom bg-light">
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-sliders me-2" style="color: #00b8b9;"></i>Filtros
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="get" onsubmit="const qm = document.getElementById('inputBuscarEmpleadosMovil'); const qh = document.getElementById('hiddenQEmpleadosMovil'); if (qm && qh) qh.value = qm.value;">
+                    <input type="hidden" name="q" id="hiddenQEmpleadosMovil" value="{{ filtros.q|default:'' }}">
+                    <div class="modal-body p-3">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">NSS</label>
+                                <input type="text" name="nss" class="form-control form-control-sm" placeholder="NSS..." value="{{ filtros.nss|default:'' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Empleado</label>
+                                <input type="text" name="empleado" class="form-control form-control-sm" placeholder="Nombre..." value="{{ filtros.empleado|default:'' }}">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Contratista</label>
+                                <select name="contratista" class="form-select form-select-sm">
+                                    <option value="">Todos los contratistas...</option>
+                                    {% for ct in contratistas %}
+                                    <option value="{{ ct.id }}" {% if filtros.contratista == ct.id|stringformat:"s" %}selected{% endif %}>{{ ct.nombre_razon_social }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary mb-1">Beneficiario</label>
+                                <select name="beneficiario" class="form-select form-select-sm">
+                                    <option value="">Todos los beneficiarios...</option>
+                                    {% for ben in beneficiarios %}
+                                    <option value="{{ ben.id }}" {% if filtros.beneficiario == ben.id|stringformat:"s" %}selected{% endif %}>{{ ben.nombre_razon_social }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Sucursal</label>
+                                <select name="sucursal" class="form-select form-select-sm">
+                                    <option value="">Todas...</option>
+                                    {% for s in sucursales %}
+                                    <option value="{{ s.id }}" {% if filtros.sucursal == s.id|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold text-secondary mb-1">Estado</label>
+                                <select name="estado" class="form-select form-select-sm">
+                                    <option value="">Todos...</option>
+                                    <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                                    <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                                    <option value="suspendido" {% if filtros.estado == 'suspendido' %}selected{% endif %}>Suspendido</option>
+                                    <option value="baja" {% if filtros.estado == 'baja' %}selected{% endif %}>Baja</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light d-flex justify-content-between py-2">
+                        <a href="{{ request.path }}" class="btn btn-light border text-secondary btn-sm">Limpiar</a>
+                        <button type="submit" class="btn btn-brand btn-sm px-4">Aplicar Filtros</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
