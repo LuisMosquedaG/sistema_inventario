@@ -362,7 +362,19 @@
             </button>
             <span class="fw-bold">Crossover<span class="brand-suite">Suite</span></span>
         </div>
-        <a href="/logout/" class="text-white"><i class="bi bi-door-open fs-4"></i></a>
+        <div class="d-flex align-items-center gap-3">
+            {% if not request.user.beneficiario and not request.user.proveedor_rh and not request.user.empleado %}
+                {% if user.username != 'madmin@crossoversuite' %}
+                <a href="/notificaciones/historial/" class="text-white" title="Notificaciones"><i class="bi bi-bell fs-5"></i></a>
+                {% endif %}
+                {% if user.username != 'madmin@crossoversuite' %}
+                    {% if user.is_superuser or user.is_staff %}
+                    <a href="/preferencias/" class="text-white" title="Preferencias"><i class="bi bi-gear fs-5"></i></a>
+                    {% endif %}
+                {% endif %}
+            {% endif %}
+            <a href="/logout/" class="text-white" title="Cerrar Sesión"><i class="bi bi-door-open fs-4"></i></a>
+        </div>
     </div>
 
     <!-- OVERLAY MÓVIL -->
