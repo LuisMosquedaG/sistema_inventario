@@ -113,13 +113,19 @@
                         function toggleTestCalidad() {
                             const val = document.getElementById('selectAbastecimiento').value;
                             const selectTest = document.getElementById('selectTestCalidad');
+                            const wrapperProdSwitch = document.getElementById('wrapperSwitchRequiereProduccion');
+                            const checkProd = document.getElementById('checkRequiereProduccion');
                             if (val === 'produccion') {
                                 selectTest.disabled = false;
-                                selectTest.classList.remove('bg-light'); // Le quitamos el sombreado
+                                selectTest.classList.remove('bg-light');
+                                if (wrapperProdSwitch) wrapperProdSwitch.classList.remove('d-none');
+                                if (checkProd) checkProd.disabled = false;
                             } else {
                                 selectTest.disabled = true;
                                 selectTest.value = "";
-                                selectTest.classList.add('bg-light'); // Lo sombreamos como la subcategoría
+                                selectTest.classList.add('bg-light');
+                                if (wrapperProdSwitch) wrapperProdSwitch.classList.add('d-none');
+                                if (checkProd) checkProd.disabled = true;
                             }
                         }
                     </script>
@@ -319,6 +325,10 @@
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="permitir_modificadores" id="checkPermitirModificadores">
                                         <label class="form-check-label small text-muted fw-bold" for="checkPermitirModificadores">Modif.</label>
+                                    </div>
+                                    <div class="form-check form-switch d-none" id="wrapperSwitchRequiereProduccion" title="Prendido: pasa por el módulo de Producción. Apagado: descuenta insumos de la receta directo al vender/entregar.">
+                                        <input class="form-check-input" type="checkbox" name="requiere_produccion" id="checkRequiereProduccion" checked disabled>
+                                        <label class="form-check-label small text-muted fw-bold" for="checkRequiereProduccion">Producción</label>
                                     </div>
                                 </div>
                             </div>

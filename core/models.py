@@ -111,6 +111,7 @@ class Producto(models.Model):
     maneja_fefo = models.BooleanField(default=False, verbose_name="Maneja FEFO (PCPS)")
     mostrar_en_pos = models.BooleanField(default=True, verbose_name="Mostrar en POS")
     permitir_modificadores = models.BooleanField(default=False, verbose_name="Permitir Modificadores")
+    requiere_produccion = models.BooleanField(default=True, verbose_name="Requiere Proceso de Producción")
     
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     empresa = models.ForeignKey('panel.Empresa', on_delete=models.CASCADE, null=True, blank=True, verbose_name="Empresa")
@@ -210,6 +211,60 @@ class Producto(models.Model):
             parents = [r.producto_padre for r in self.usado_en.all()]
             for parent in parents:
                 parent.recalcular_costo_desde_receta()
+
+    @property
+    def es_descuento_directo_receta(self):
+        """
+        Retorna True cuando el artículo es de tipo Producción, tiene el switch 'Producción'
+        apagado (requiere_produccion=False) y cuenta con receta configurada.
+        En este modo no pasa por el módulo de Producción: sus insumos se descuentan
+        directamente del inventario y se registran en el Kárdex al vender/entregar.
+        """
+        return (
+            self.tipo_abastecimiento == 'produccion'
+            and not self.requiere_produccion
+            and self.receta.exists()
+        )
+
+    def calcular_stock_disponible_receta(self, almacenes=None):
+        """
+        Calcula cuántas unidades de este artículo pueden surtirse directamente
+        según el stock disponible actual de los componentes de su receta.
+        Si se pasa `almacenes` (queryset o lista), evalúa solo en esos almacenes.
+        """
+        import math
+        from decimal import Decimal
+        from almacenes.models import Inventario
+
+        receta_items = list(self.receta.select_related('componente').all())
+        if not receta_items:
+            return Decimal('0')
+
+        max_posible = None
+        for r in receta_items:
+            comp = r.componente
+            if comp.tipo == 'servicio':
+                continue
+            cant_req = Decimal(str(r.cantidad or 0))
+            if cant_req <= 0:
+                continue
+
+            if almacenes is not None:
+                invs = Inventario.objects.filter(producto=comp, almacen__in=almacenes)
+                disp_comp = sum((Decimal(str(i.cantidad)) - Decimal(str(i.reservado))) for i in invs)
+            else:
+                disp_comp = Decimal(str(comp.stock_disponible))
+
+            disp_comp = max(Decimal('0'), disp_comp)
+            posibles = math.floor(float(disp_comp / cant_req))
+            if max_posible is None or posibles < max_posible:
+                max_posible = posibles
+
+        return Decimal(str(max_posible if max_posible is not None else 0))
+
+    @property
+    def stock_disponible_por_receta(self):
+        return self.calcular_stock_disponible_receta()
 
     def recalcular_costo_desde_receta(self):
         """ Recalcula el costo del producto padre en base a los componentes de su receta """

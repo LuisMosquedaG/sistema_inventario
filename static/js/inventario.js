@@ -112,6 +112,10 @@ window.abrirNuevoArticulo = function(sucursalId = '') {
     const selectClaseCosto = document.getElementById('selectClaseCostoArticulo');
     if (selectClaseCosto) selectClaseCosto.value = '';
 
+    const checkProdNew = document.getElementById('checkRequiereProduccion');
+    if (checkProdNew) checkProdNew.checked = true;
+    if (typeof toggleTestCalidad === 'function') toggleTestCalidad();
+
     actualizarCalculosPrecios();
     mostrarModal('modalCrearArticulo');
 }
@@ -173,6 +177,9 @@ window.cargarProductoEdicion = function(id) {
             form.querySelector('[name="tiene_iva"]').checked = data.tiene_iva ?? true;
             form.querySelector('[name="mostrar_en_pos"]').checked = data.mostrar_en_pos ?? true;
             form.querySelector('[name="permitir_modificadores"]').checked = data.permitir_modificadores || false;
+            const chkReqProd = form.querySelector('[name="requiere_produccion"]');
+            if (chkReqProd) chkReqProd.checked = (data.requiere_produccion !== false);
+            if (typeof toggleTestCalidad === 'function') toggleTestCalidad();
             toggleIVA();
             
             const hidSuc = document.getElementById('hiddenSucursalArticulo');

@@ -548,12 +548,16 @@ def api_preparar_entrega_pedido(request, pedido_id):
             continue
 
         prod = linea.producto
-        req_traz = (prod.maneja_lote or prod.maneja_serie or prod.maneja_caducidad) and prod.tipo != 'servicio'
-        if req_traz:
-            tiene_trazabilidad = True
+        if prod.es_descuento_directo_receta:
+            req_traz = False
+            disponible = float(prod.calcular_stock_disponible_receta())
+        else:
+            req_traz = (prod.maneja_lote or prod.maneja_serie or prod.maneja_caducidad) and prod.tipo != 'servicio'
+            if req_traz:
+                tiene_trazabilidad = True
 
-        inv = Inventario.objects.filter(producto=prod, almacen=almacen_seleccionado).first()
-        disponible = float(inv.cantidad if inv else 0)
+            inv = Inventario.objects.filter(producto=prod, almacen=almacen_seleccionado).first()
+            disponible = float(inv.cantidad if inv else 0)
 
         extras = []
         if req_traz and almacen_seleccionado:
@@ -609,8 +613,115 @@ def api_preparar_entrega_pedido(request, pedido_id):
         'almacen_id': almacen_seleccionado.id if almacen_seleccionado else None,
         'almacenes': almacenes_list,
         'tiene_trazabilidad': tiene_trazabilidad,
+        'saldo_pendiente': float(pedido.saldo_pendiente),
+        'pago_estado': pedido.pago_estado,
         'articulos': articulos
     })
+
+
+def descontar_receta_directa_y_kardex(
+    producto,
+    cantidad_vendida,
+    almacen_defecto,
+    empresa_actual,
+    usuario,
+    referencia,
+    sucursal=None,
+    liberar_reserva=False
+):
+    """
+    Descuenta directamente del inventario y registra en el Kárdex cada componente
+    de la receta de `producto` cuando su switch `requiere_produccion` está apagado.
+    """
+    from core.models import DetalleReceta
+    from decimal import Decimal, ROUND_HALF_UP
+
+    receta = list(DetalleReceta.objects.filter(producto_padre=producto).select_related('componente'))
+    if not receta:
+        raise ValueError(f'El artículo "{producto.nombre}" no tiene receta configurada para descuento directo.')
+
+    cant_vend = Decimal(str(cantidad_vendida))
+    for item_r in receta:
+        comp = item_r.componente
+        if comp.tipo == 'servicio':
+            continue
+
+        cant_necesaria = (Decimal(str(item_r.cantidad or 0)) * cant_vend).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        if cant_necesaria <= 0:
+            continue
+
+        invs_candidatos = []
+        vistos_alm = set()
+
+        def _agregar_inv(inv_obj):
+            if inv_obj and inv_obj.almacen_id not in vistos_alm and inv_obj.cantidad > 0:
+                vistos_alm.add(inv_obj.almacen_id)
+                invs_candidatos.append(inv_obj)
+
+        if liberar_reserva:
+            for i_res in Inventario.objects.filter(
+                producto=comp, almacen__empresa=empresa_actual, reservado__gt=0
+            ).select_related('almacen').order_by('-reservado'):
+                _agregar_inv(i_res)
+
+        if almacen_defecto:
+            _agregar_inv(
+                Inventario.objects.filter(producto=comp, almacen=almacen_defecto).select_related('almacen').first()
+            )
+
+        if sucursal:
+            for i_suc in Inventario.objects.filter(
+                producto=comp, almacen__empresa=empresa_actual, almacen__sucursal=sucursal, cantidad__gt=0
+            ).select_related('almacen').order_by('-cantidad'):
+                _agregar_inv(i_suc)
+
+        for i_emp in Inventario.objects.filter(
+            producto=comp, almacen__empresa=empresa_actual, cantidad__gt=0
+        ).select_related('almacen').order_by('-cantidad'):
+            _agregar_inv(i_emp)
+
+        total_disponible_fisico = sum((Decimal(str(i.cantidad)) for i in invs_candidatos), Decimal('0'))
+        if total_disponible_fisico < cant_necesaria:
+            raise ValueError(
+                f'Stock insuficiente del insumo "{comp.nombre}" (receta de "{producto.nombre}"). '
+                f'Disponible: {total_disponible_fisico}, Requerido: {cant_necesaria}.'
+            )
+
+        pendiente = cant_necesaria
+        for inv_comp in invs_candidatos:
+            if pendiente <= 0:
+                break
+            disp_aqui = Decimal(str(inv_comp.cantidad))
+            if disp_aqui <= 0:
+                continue
+            a_descontar = min(disp_aqui, pendiente)
+
+            q_res_entero = 0
+            q_res_decimal_extra = Decimal('0')
+            if liberar_reserva and inv_comp.reservado > 0:
+                real_quitar = min(Decimal(str(inv_comp.reservado)), a_descontar)
+                q_res_entero = int(real_quitar)
+                q_res_decimal_extra = real_quitar - Decimal(q_res_entero)
+
+            Transaccion.objects.create(
+                producto=comp,
+                almacen=inv_comp.almacen,
+                tipo='produccion',
+                cantidad=-a_descontar,
+                total=(a_descontar * Decimal(str(comp.precio_costo or 0))).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
+                empresa=empresa_actual,
+                usuario=usuario,
+                referencia=f"Consumo Receta ({producto.nombre}) - {referencia}",
+                quitar_reserva=q_res_entero,
+                estado='recibida'
+            )
+
+            if q_res_decimal_extra > 0:
+                inv_comp.refresh_from_db()
+                inv_comp.reservado = max(Decimal('0'), Decimal(str(inv_comp.reservado)) - q_res_decimal_extra)
+                inv_comp.save(update_fields=['reservado'])
+
+            pendiente -= a_descontar
 
 
 @login_required(login_url='/login/')
@@ -708,75 +819,90 @@ def entregar_pedido_directo(request, pedido_id):
             for linea in lineas_pedido:
                 cant = linea.cantidad_solicitada - linea.cantidad_entregada
                 if cant > 0 and linea.producto.tipo != 'servicio':
-                    almacen_target = almacen_defecto
-                    if not almacen_id_post:
-                        inv_res = Inventario.objects.filter(
+                    if linea.producto.es_descuento_directo_receta:
+                        descontar_receta_directa_y_kardex(
                             producto=linea.producto,
-                            almacen__empresa=empresa_actual,
-                            reservado__gt=0
-                        ).first()
-                        if inv_res:
-                            almacen_target = inv_res.almacen
-                        elif pedido.sucursal:
-                            inv_suc = Inventario.objects.filter(
+                            cantidad_vendida=cant,
+                            almacen_defecto=almacen_defecto,
+                            empresa_actual=empresa_actual,
+                            usuario=request.user,
+                            referencia=ov.folio_display,
+                            sucursal=pedido.sucursal,
+                            liberar_reserva=(linea.estado_linea == 'reservado')
+                        )
+                        if not ov.almacen and almacen_defecto:
+                            ov.almacen = almacen_defecto
+                            ov.save(update_fields=['almacen'])
+                    else:
+                        almacen_target = almacen_defecto
+                        if not almacen_id_post:
+                            inv_res = Inventario.objects.filter(
                                 producto=linea.producto,
                                 almacen__empresa=empresa_actual,
-                                almacen__sucursal=pedido.sucursal,
-                                cantidad__gt=0
+                                reservado__gt=0
                             ).first()
-                            if inv_suc:
-                                almacen_target = inv_suc.almacen
+                            if inv_res:
+                                almacen_target = inv_res.almacen
+                            elif pedido.sucursal:
+                                inv_suc = Inventario.objects.filter(
+                                    producto=linea.producto,
+                                    almacen__empresa=empresa_actual,
+                                    almacen__sucursal=pedido.sucursal,
+                                    cantidad__gt=0
+                                ).first()
+                                if inv_suc:
+                                    almacen_target = inv_suc.almacen
 
-                    # Obtener los extras para esta línea
-                    raw_extras = extras_data_post.get(str(linea.id)) or extras_data_post.get(str(linea.producto_id)) or []
-                    linea_extras = []
-                    for it in raw_extras:
-                        try:
-                            linea_extras.append({
-                                'id': int(it.get('id')),
-                                'qty': float(it.get('qty', 1)),
-                                'tipo': it.get('tipo', ''),
-                                'lote': it.get('lote', ''),
-                                'serie': it.get('serie', '')
-                            })
-                        except Exception:
-                            pass
+                        # Obtener los extras para esta línea
+                        raw_extras = extras_data_post.get(str(linea.id)) or extras_data_post.get(str(linea.producto_id)) or []
+                        linea_extras = []
+                        for it in raw_extras:
+                            try:
+                                linea_extras.append({
+                                    'id': int(it.get('id')),
+                                    'qty': float(it.get('qty', 1)),
+                                    'tipo': it.get('tipo', ''),
+                                    'lote': it.get('lote', ''),
+                                    'serie': it.get('serie', '')
+                                })
+                            except Exception:
+                                pass
 
-                    # Validación de trazabilidad
-                    req_traz = (linea.producto.maneja_lote or linea.producto.maneja_serie or linea.producto.maneja_caducidad)
-                    if req_traz and not linea_extras:
-                        if not (getattr(linea.producto, 'maneja_fifo', False) or getattr(linea.producto, 'maneja_lifo', False) or getattr(linea.producto, 'maneja_fefo', False)):
-                            raise ValueError(f"El artículo '{linea.producto.nombre}' requiere selección de lote o serie para su entrega.")
+                        # Validación de trazabilidad
+                        req_traz = (linea.producto.maneja_lote or linea.producto.maneja_serie or linea.producto.maneja_caducidad)
+                        if req_traz and not linea_extras:
+                            if not (getattr(linea.producto, 'maneja_fifo', False) or getattr(linea.producto, 'maneja_lifo', False) or getattr(linea.producto, 'maneja_fefo', False)):
+                                raise ValueError(f"El artículo '{linea.producto.nombre}' requiere selección de lote o serie para su entrega.")
 
-                    inv, _ = Inventario.objects.get_or_create(
-                        producto=linea.producto,
-                        almacen=almacen_target,
-                        defaults={'cantidad': Decimal('0'), 'reservado': Decimal('0')}
-                    )
+                        inv, _ = Inventario.objects.get_or_create(
+                            producto=linea.producto,
+                            almacen=almacen_target,
+                            defaults={'cantidad': Decimal('0'), 'reservado': Decimal('0')}
+                        )
 
-                    if inv.cantidad < Decimal(str(cant)):
-                        inv.cantidad = Decimal(str(cant))
-                        inv.save(update_fields=['cantidad'])
+                        if inv.cantidad < Decimal(str(cant)):
+                            inv.cantidad = Decimal(str(cant))
+                            inv.save(update_fields=['cantidad'])
 
-                    reserva_a_quitar = min(Decimal(str(inv.reservado)), Decimal(str(cant))) if linea.estado_linea == 'reservado' else 0
+                        reserva_a_quitar = min(Decimal(str(inv.reservado)), Decimal(str(cant))) if linea.estado_linea == 'reservado' else 0
 
-                    Transaccion.objects.create(
-                        producto=linea.producto,
-                        almacen=almacen_target,
-                        tipo='venta',
-                        cantidad=cant,
-                        total=Decimal(str(cant)) * (linea.precio_unitario or Decimal('0')),
-                        empresa=empresa_actual,
-                        usuario=request.user,
-                        referencia=ov.folio_display,
-                        extras_data=linea_extras,
-                        quitar_reserva=reserva_a_quitar,
-                        estado='recibida'
-                    )
+                        Transaccion.objects.create(
+                            producto=linea.producto,
+                            almacen=almacen_target,
+                            tipo='venta',
+                            cantidad=cant,
+                            total=Decimal(str(cant)) * (linea.precio_unitario or Decimal('0')),
+                            empresa=empresa_actual,
+                            usuario=request.user,
+                            referencia=ov.folio_display,
+                            extras_data=linea_extras,
+                            quitar_reserva=reserva_a_quitar,
+                            estado='recibida'
+                        )
 
-                    if not ov.almacen:
-                        ov.almacen = almacen_target
-                        ov.save(update_fields=['almacen'])
+                        if not ov.almacen:
+                            ov.almacen = almacen_target
+                            ov.save(update_fields=['almacen'])
 
                 linea.cantidad_entregada = linea.cantidad_solicitada
                 linea.estado_linea = 'completo'
@@ -1050,52 +1176,67 @@ def ejecutar_surtido(request, ov_id):
 
                 # 2. Procesar Salida de Almacén (Solo si se entrega algo)
                 if cant_a_entregar > 0 and producto.tipo != 'servicio':
-                    extra_ids = request.POST.getlist(f'extra_id_{det.id}[]')
-                    
-                    # Preparar datos de trazabilidad (Lotes/Series)
-                    extras_data = []
-                    if extra_ids:
-                        piezas_pendientes = cant_a_entregar
-                        for eid in extra_ids:
-                            if piezas_pendientes <= 0: break
-                            
-                            extra_obj = DetalleRecepcionExtra.objects.get(id=eid, almacen=almacen)
-                            qty_descontar = 0
-                            
-                            if extra_obj.tipo == 'serie':
-                                qty_descontar = 1
-                            else:
-                                qty_manual = request.POST.get(f'extra_qty_{det.id}_{eid}')
-                                if qty_manual:
-                                    qty_descontar = int(qty_manual)
+                    if producto.es_descuento_directo_receta:
+                        lib_res = False
+                        if ov.pedido_origen:
+                            lib_res = ov.pedido_origen.detalles.filter(producto=producto, estado_linea='reservado').exists()
+                        descontar_receta_directa_y_kardex(
+                            producto=producto,
+                            cantidad_vendida=cant_a_entregar,
+                            almacen_defecto=almacen,
+                            empresa_actual=empresa_actual,
+                            usuario=request.user,
+                            referencia=ov.folio_display,
+                            sucursal=ov.sucursal,
+                            liberar_reserva=lib_res
+                        )
+                    else:
+                        extra_ids = request.POST.getlist(f'extra_id_{det.id}[]')
+                        
+                        # Preparar datos de trazabilidad (Lotes/Series)
+                        extras_data = []
+                        if extra_ids:
+                            piezas_pendientes = cant_a_entregar
+                            for eid in extra_ids:
+                                if piezas_pendientes <= 0: break
+                                
+                                extra_obj = DetalleRecepcionExtra.objects.get(id=eid, almacen=almacen)
+                                qty_descontar = 0
+                                
+                                if extra_obj.tipo == 'serie':
+                                    qty_descontar = 1
                                 else:
-                                    qty_descontar = min(piezas_pendientes, extra_obj.cantidad_lote)
-                            
-                            if qty_descontar > 0:
-                                extras_data.append({'id': eid, 'qty': qty_descontar})
-                                piezas_pendientes -= qty_descontar
+                                    qty_manual = request.POST.get(f'extra_qty_{det.id}_{eid}')
+                                    if qty_manual:
+                                        qty_descontar = int(qty_manual)
+                                    else:
+                                        qty_descontar = min(piezas_pendientes, extra_obj.cantidad_lote)
+                                
+                                if qty_descontar > 0:
+                                    extras_data.append({'id': eid, 'qty': qty_descontar})
+                                    piezas_pendientes -= qty_descontar
 
-                    # Calcular cuánta reserva liberar (solo si proviene de un pedido con partida reservada)
-                    reserva_a_quitar = 0
-                    if ov.pedido_origen:
-                        det_ped_res = ov.pedido_origen.detalles.filter(producto=producto, estado_linea='reservado').first()
-                        if det_ped_res:
-                            reserva_a_quitar = cant_a_entregar
+                        # Calcular cuánta reserva liberar (solo si proviene de un pedido con partida reservada)
+                        reserva_a_quitar = 0
+                        if ov.pedido_origen:
+                            det_ped_res = ov.pedido_origen.detalles.filter(producto=producto, estado_linea='reservado').first()
+                            if det_ped_res:
+                                reserva_a_quitar = cant_a_entregar
 
-                    # USAR MÉTODO CENTRALIZADO (Vía Transacción para log centralizado)
-                    Transaccion.objects.create(
-                        producto=producto,
-                        almacen=almacen,
-                        tipo='venta',
-                        cantidad=cant_a_entregar,
-                        total=Decimal(cant_a_entregar) * (det.precio_unitario or 0),
-                        empresa=empresa_actual,
-                        usuario=request.user,
-                        referencia=ov.folio_display,
-                        extras_data=extras_data,
-                        quitar_reserva=reserva_a_quitar,
-                        estado='recibida' # Marcamos como procesada
-                    )
+                        # USAR MÉTODO CENTRALIZADO (Vía Transacción para log centralizado)
+                        Transaccion.objects.create(
+                            producto=producto,
+                            almacen=almacen,
+                            tipo='venta',
+                            cantidad=cant_a_entregar,
+                            total=Decimal(cant_a_entregar) * (det.precio_unitario or 0),
+                            empresa=empresa_actual,
+                            usuario=request.user,
+                            referencia=ov.folio_display,
+                            extras_data=extras_data,
+                            quitar_reserva=reserva_a_quitar,
+                            estado='recibida' # Marcamos como procesada
+                        )
 
                     # --- PUNTO B: Sincronización con Pedido Original ---
                     if ov.pedido_origen:

@@ -403,7 +403,7 @@ def dashboard_produccion(request):
                     })
 
     # PRODUCTOS QUE SE PUEDEN PRODUCIR
-    productos_finales = Producto.objects.filter(empresa=empresa_actual, tipo_abastecimiento='produccion')
+    productos_finales = Producto.objects.filter(empresa=empresa_actual, tipo_abastecimiento='produccion', requiere_produccion=True)
     
     # --- FILTRADO DE ALMACENES POR SUCURSAL ---
     almacenes = Almacen.objects.filter(empresa=empresa_actual)

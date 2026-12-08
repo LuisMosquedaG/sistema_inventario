@@ -602,16 +602,25 @@ def validar_pedido(request, pedido_id):
         
         # --- LÓGICA PARA PRODUCCIÓN ---
         if detalle.producto.tipo_abastecimiento == 'produccion':
-            
-            if stock_libre >= solicitado:
-                # Hay producto terminado, se puede reservar directo
-                detalle.estado_linea = 'pendiente'
-                detalle.save()
+            if detalle.producto.es_descuento_directo_receta:
+                # Switch "Producción" apagado: se valida disponibilidad directa de insumos de su receta
+                stock_directo = max(stock_libre, detalle.producto.stock_disponible_por_receta)
+                if stock_directo >= solicitado:
+                    detalle.estado_linea = 'pendiente'
+                    detalle.save()
+                else:
+                    detalle.estado_linea = 'compra'
+                    detalle.save()
             else:
-                # No hay producto terminado. Lo marcamos como COMPRA.
-                # El botón "Solicitar" se encargará de pedir los componentes.
-                detalle.estado_linea = 'compra'
-                detalle.save()
+                if stock_libre >= solicitado:
+                    # Hay producto terminado, se puede reservar directo
+                    detalle.estado_linea = 'pendiente'
+                    detalle.save()
+                else:
+                    # No hay producto terminado. Lo marcamos como COMPRA.
+                    # El botón "Solicitar" se encargará de pedir los componentes.
+                    detalle.estado_linea = 'compra'
+                    detalle.save()
 
         # --- LÓGICA NORMAL (STOCK / COMPRA) ---
         elif detalle.producto.tipo_abastecimiento in ['stock', 'compra']:
@@ -697,6 +706,11 @@ def api_detalle_pedido(request, pedido_id):
         stock_total = det.producto.stock_total
         stock_disponible = det.producto.stock_disponible
         stock_reservado = stock_total - stock_disponible
+        if det.producto.es_descuento_directo_receta and stock_disponible < det.cantidad_solicitada:
+            stock_receta = det.producto.stock_disponible_por_receta
+            if stock_receta > stock_disponible:
+                stock_disponible = stock_receta
+                stock_total = max(stock_total, stock_receta)
         
         # Lógica de etiqueta de parte de...
         texto_parte_de = ""
@@ -805,7 +819,67 @@ def ejecutar_reserva(request, detalle_id):
 
     # 1. Verificar que todavía haya stock libre (por si acaso alguien más compró mientras tanto)
     stock_libre = detalle.producto.stock_disponible
-    
+
+    # --- DESCUENTO DIRECTO POR RECETA (Switch "Producción" apagado) ---
+    if detalle.producto.es_descuento_directo_receta and stock_libre < detalle.cantidad_solicitada:
+        receta_items = list(DetalleReceta.objects.filter(producto_padre=detalle.producto).select_related('componente'))
+        # Validar disponibilidad de todos los componentes de la receta
+        for item_r in receta_items:
+            comp = item_r.componente
+            if comp.tipo == 'servicio':
+                continue
+            cant_comp_req = Decimal(str(item_r.cantidad or 0)) * Decimal(str(detalle.cantidad_solicitada))
+            if comp.stock_disponible < cant_comp_req:
+                detalle.estado_linea = 'compra'
+                detalle.save()
+                return JsonResponse({
+                    'success': False,
+                    'error': f'Stock insuficiente del insumo "{comp.nombre}" (receta de {detalle.producto.nombre}). Disponible: {comp.stock_disponible}, Requerido: {cant_comp_req}.',
+                    'reverted': True
+                })
+
+        # Reservar físicamente cada componente de la receta en Inventario
+        for item_r in receta_items:
+            comp = item_r.componente
+            if comp.tipo == 'servicio':
+                continue
+            faltante_comp = Decimal(str(item_r.cantidad or 0)) * Decimal(str(detalle.cantidad_solicitada))
+            invs_comp = Inventario.objects.filter(
+                producto=comp,
+                almacen__empresa=empresa_actual
+            ).annotate(
+                disponible_calc=F('cantidad') - F('reservado')
+            ).order_by('-disponible_calc')
+
+            for inv_c in invs_comp:
+                if faltante_comp <= 0:
+                    break
+                disp_c = Decimal(str(inv_c.disponible_calc))
+                if disp_c > 0:
+                    tomar = min(disp_c, faltante_comp)
+                    inv_c.reservado = Decimal(str(inv_c.reservado)) + tomar
+                    inv_c.save(update_fields=['reservado'])
+                    faltante_comp -= tomar
+
+        detalle.estado_linea = 'reservado'
+        detalle.save()
+
+        crear_notificacion(
+            empresa=empresa_actual,
+            actor=request.user,
+            mensaje=f'reservó insumos de receta para {detalle.cantidad_solicitada} pz de {detalle.producto.nombre} en Pedido #{pedido.id:04d}',
+            propietario=pedido.vendedor
+        )
+
+        lineas_pendientes = pedido.detalles.filter(
+            estado_linea__in=['pendiente', 'compra', 'en_proceso', 'produccion', 'comprado']
+        ).count()
+        if lineas_pendientes == 0:
+            pedido.estado = 'completo'
+            pedido.save()
+
+        return JsonResponse({'success': True, 'message': 'Insumos de receta reservados correctamente.'})
+
     if stock_libre < detalle.cantidad_solicitada:
         # SI YA NO HAY STOCK: Regresamos el estado a 'compra' para que el usuario pueda solicitarlo
         detalle.estado_linea = 'compra'
@@ -941,37 +1015,38 @@ def generar_solicitud_global(request, pedido_id):
         # --- CASO A: PRODUCCIÓN ---
         if producto.tipo_abastecimiento == 'produccion':
             if not almacen_def:
-                messages.error(request, f'No se pudo generar la orden de producción para "{producto.nombre}" porque no hay almacenes registrados.')
+                messages.error(request, f'No se pudo procesar "{producto.nombre}" porque no hay almacenes registrados.')
                 continue
 
-            # 1. Crear la Orden de Producción vinculada al pedido (En Borrador)
-            op = OrdenProduccion.objects.create(
-                empresa=empresa_actual,
-                producto=producto,
-                cantidad=linea_pedido.cantidad_solicitada,
-                pedido_origen=pedido,
-                solicitante=request.user,
-                almacen=almacen_def,
-                estado='borrador',
-                notas=f"Generada automáticamente desde Pedido #{pedido.id}",
-                sucursal=pedido.sucursal
-            )
-
-            # 2. Explorar receta y COPIAR a DetalleOrdenProduccion
             receta = DetalleReceta.objects.filter(producto_padre=producto)
-            
             if not receta.exists():
                 messages.error(request, f'El producto "{producto.nombre}" es de producción pero NO TIENE RECETA asignada.')
                 continue
 
+            # Solo crear Orden de Producción si el switch "Producción" está encendido
+            op = None
+            if producto.requiere_produccion:
+                op = OrdenProduccion.objects.create(
+                    empresa=empresa_actual,
+                    producto=producto,
+                    cantidad=linea_pedido.cantidad_solicitada,
+                    pedido_origen=pedido,
+                    solicitante=request.user,
+                    almacen=almacen_def,
+                    estado='borrador',
+                    notas=f"Generada automáticamente desde Pedido #{pedido.id}",
+                    sucursal=pedido.sucursal
+                )
+
             componentes_agregados = False
             for item_receta in receta:
-                from produccion.models import DetalleOrdenProduccion
-                DetalleOrdenProduccion.objects.create(
-                    orden_produccion=op,
-                    producto=item_receta.componente,
-                    cantidad=item_receta.cantidad * linea_pedido.cantidad_solicitada
-                )
+                if op is not None:
+                    from produccion.models import DetalleOrdenProduccion
+                    DetalleOrdenProduccion.objects.create(
+                        orden_produccion=op,
+                        producto=item_receta.componente,
+                        cantidad=item_receta.cantidad * linea_pedido.cantidad_solicitada
+                    )
 
                 componente = item_receta.componente
                 cantidad_necesaria = item_receta.cantidad * linea_pedido.cantidad_solicitada
@@ -1421,15 +1496,18 @@ def portal_ecommerce(request, slug_empresa):
 
     # Mapeo de stock físico disponible por producto según almacenes de la sucursal seleccionada
     stock_map = {}
+    almacenes_eval = None
     if sucursal_seleccionada:
         almacenes_suc = Almacen.objects.filter(empresa=empresa, sucursal=sucursal_seleccionada)
         if almacenes_suc.exists():
+            almacenes_eval = almacenes_suc
             invs = Inventario.objects.filter(empresa=empresa, almacen__in=almacenes_suc).values('producto_id').annotate(
                 total_disp=Sum('cantidad') - Sum('reservado')
             )
         else:
             almacenes_gen = Almacen.objects.filter(empresa=empresa, sucursal__isnull=True)
             if almacenes_gen.exists():
+                almacenes_eval = almacenes_gen
                 invs = Inventario.objects.filter(empresa=empresa, almacen__in=almacenes_gen).values('producto_id').annotate(
                     total_disp=Sum('cantidad') - Sum('reservado')
                 )
@@ -1457,7 +1535,13 @@ def portal_ecommerce(request, slug_empresa):
     ocultar_sin_stock = bool(config_ecom.solo_con_stock or config_ecom.mostrar_solo_con_stock)
 
     for p in productos_qs:
-        disp = stock_map.get(p.id, 0) if p.tipo != 'servicio' else 9999
+        if p.tipo == 'servicio':
+            disp = 9999
+        else:
+            disp = stock_map.get(p.id, 0)
+            if p.es_descuento_directo_receta:
+                disp_receta = float(p.calcular_stock_disponible_receta(almacenes=almacenes_eval))
+                disp = max(disp, disp_receta)
 
         # Si la configuración oculta productos sin existencias
         if ocultar_sin_stock and disp <= 0:
@@ -1711,6 +1795,11 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
                     )['disp'] or 0
 
                 stock_disp = max(0, inv_cant)
+                if producto.es_descuento_directo_receta:
+                    stock_rec = producto.calcular_stock_disponible_receta(
+                        almacenes=almacenes_suc if almacenes_suc.exists() else None
+                    )
+                    stock_disp = max(Decimal(str(stock_disp)), stock_rec)
                 if cant > stock_disp:
                     return JsonResponse({
                         'success': False, 

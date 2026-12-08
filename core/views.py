@@ -1018,6 +1018,10 @@ def crear_producto_ajax(request):
                 producto.tiene_iva = request.POST.get('tiene_iva') == 'on'
                 producto.mostrar_en_pos = request.POST.get('mostrar_en_pos') == 'on'
                 producto.permitir_modificadores = request.POST.get('permitir_modificadores') == 'on'
+                if producto.tipo_abastecimiento == 'produccion':
+                    producto.requiere_produccion = request.POST.get('requiere_produccion') == 'on'
+                else:
+                    producto.requiere_produccion = True
 
                 if not producto.tiene_iva:
                     producto.iva = 0.00
@@ -1652,6 +1656,7 @@ def obtener_producto_json(request, producto_id):
             'tiene_iva': producto.tiene_iva,
             'mostrar_en_pos': producto.mostrar_en_pos,
             'permitir_modificadores': producto.permitir_modificadores,
+            'requiere_produccion': producto.requiere_produccion,
             'test_calidad_id': producto.test_calidad.id if producto.test_calidad else "",
             'clase_costo_predeterminada_id': producto.clase_costo_predeterminada_id or "",
             'imagen_url': producto.imagen.url if producto.imagen else '',
@@ -1710,6 +1715,10 @@ def actualizar_producto_ajax(request, producto_id):
                 producto.tiene_iva = request.POST.get('tiene_iva') == 'on'
                 producto.mostrar_en_pos = request.POST.get('mostrar_en_pos') == 'on'
                 producto.permitir_modificadores = request.POST.get('permitir_modificadores') == 'on'
+                if producto.tipo_abastecimiento == 'produccion':
+                    producto.requiere_produccion = request.POST.get('requiere_produccion') == 'on'
+                else:
+                    producto.requiere_produccion = True
                 
                 if not producto.tiene_iva:
                     producto.iva = 0.00

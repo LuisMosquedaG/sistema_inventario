@@ -951,7 +951,7 @@
                 <div class="modal-header border-bottom bg-light">
                     <h5 class="modal-title fw-bold text-dark">
                         <i class="bi bi-cash-coin me-2" style="color: #00b8b9;"></i>
-                        Registrar Pago de Pedido
+                        <span id="modalPagoTitulo">Registrar Pago de Pedido</span>
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -1098,9 +1098,16 @@
                         </div>
                     </div>
 
-                    <div class="modal-footer border-top bg-white py-2">
-                        <button type="button" class="btn btn-light text-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-brand btn-sm px-4 shadow-sm text-white">Confirmar Pago</button>
+                    <div class="modal-footer border-top bg-white py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnSoloEntregarSinPago" onclick="entregarPedidoSinPago()">
+                                <i class="bi bi-check2-circle me-1"></i>Solo Entregar
+                            </button>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-light text-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-brand btn-sm px-4 shadow-sm text-white" id="btnConfirmarPagoModal">Confirmar Pago</button>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -1121,7 +1128,8 @@
         reservar: {% if granular_sales_perms.pedidos.reservar %}true{% else %}false{% endif %},
         solicitar: {% if granular_sales_perms.pedidos.solicitar %}true{% else %}false{% endif %},
         generar_solicitud_global: {% if granular_sales_perms.pedidos.generar_solicitud_global %}true{% else %}false{% endif %},
-        validar_stock: {% if granular_sales_perms.pedidos.validar_stock %}true{% else %}false{% endif %}
+        validar_stock: {% if granular_sales_perms.pedidos.validar_stock %}true{% else %}false{% endif %},
+        registrar_pago: {% if granular_sales_perms.pedidos.registrar_pago %}true{% else %}false{% endif %}
     };
 
     // Variables globales para el modal de pago
@@ -1129,9 +1137,32 @@
     let saldoActualPedidoMxn = 0;
     let tipoCambioPedido = 1;
     let monedaPedido = 'MXN';
+    let entregaPendienteConPago = null;
 
     // --- LÓGICA PARA REGISTRAR PAGO ---
-    function abrirModalPago(pedidoId) {
+    function abrirModalPago(pedidoId, entregaContext = null) {
+        entregaPendienteConPago = entregaContext;
+
+        const tituloEl = document.getElementById('modalPagoTitulo');
+        const btnConfirmar = document.getElementById('btnConfirmarPagoModal');
+        const btnSoloEntregar = document.getElementById('btnSoloEntregarSinPago');
+
+        if (entregaPendienteConPago) {
+            if (tituloEl) tituloEl.innerText = 'Entregar Pedido y Registrar Pago';
+            if (btnConfirmar) {
+                btnConfirmar.disabled = false;
+                btnConfirmar.innerText = 'Confirmar Pago y Entregar';
+            }
+            if (btnSoloEntregar) btnSoloEntregar.classList.remove('d-none');
+        } else {
+            if (tituloEl) tituloEl.innerText = 'Registrar Pago de Pedido';
+            if (btnConfirmar) {
+                btnConfirmar.disabled = false;
+                btnConfirmar.innerText = 'Confirmar Pago';
+            }
+            if (btnSoloEntregar) btnSoloEntregar.classList.add('d-none');
+        }
+
         fetch(`/pedidos/api/info-pago/${pedidoId}/`)
             .then(r => r.json())
             .then(data => {
@@ -1218,10 +1249,24 @@
                     document.getElementById('pago_fecha').setAttribute('required', '');
                 }
 
-                const modal = new bootstrap.Modal(document.getElementById('modalRegistrarPago'));
+                const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRegistrarPago'));
                 modal.show();
                 actualizarConversion();
             });
+    }
+
+    function entregarPedidoSinPago() {
+        if (!entregaPendienteConPago) return;
+        if (!confirm('¿Confirmas entregar este pedido sin registrar un pago en este momento?')) {
+            return;
+        }
+        const ctx = entregaPendienteConPago;
+        const btn = document.getElementById('btnSoloEntregarSinPago');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Entregando...';
+        }
+        procesarEntregaPedidoDirecta(ctx.pedidoId, ctx.almacenId, ctx.extrasData, btn, false);
     }
 
     function alCambiarMonedaPago() {
@@ -1345,9 +1390,23 @@
 
     document.getElementById('formRegistrarPago').addEventListener('submit', function(e) {
         e.preventDefault();
+        const formaPago = document.getElementById('pago_forma_pago').value;
+        const cajaBanco = document.getElementById('pago_caja_banco').value;
+        const montoVal = parseFloat(document.getElementById('pago_monto').value) || 0;
+
+        if (montoVal <= 0) {
+            alert('Por favor ingresa un abono mayor a $0.00.');
+            return;
+        }
+        if (formaPago !== 'credito' && !cajaBanco) {
+            alert('Por favor selecciona el Tipo (Caja/Banco) y la Cuenta de Destino.');
+            return;
+        }
+
         const btn = this.querySelector('button[type="submit"]');
         const originalText = btn.innerText;
-        btn.disabled = true; btn.innerText = "Registrando...";
+        btn.disabled = true;
+        btn.innerText = entregaPendienteConPago ? "Registrando pago y entregando..." : "Registrando...";
 
         fetch(this.action, {
             method: 'POST',
@@ -1357,8 +1416,13 @@
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                alert(data.message);
-                location.reload();
+                if (entregaPendienteConPago) {
+                    const ctx = entregaPendienteConPago;
+                    procesarEntregaPedidoDirecta(ctx.pedidoId, ctx.almacenId, ctx.extrasData, btn, true);
+                } else {
+                    alert(data.message);
+                    location.reload();
+                }
             } else {
                 alert('Error: ' + data.error);
                 btn.disabled = false;
@@ -1371,6 +1435,13 @@
             btn.innerText = originalText;
         });
     });
+
+    const modalRegistrarPagoEl = document.getElementById('modalRegistrarPago');
+    if (modalRegistrarPagoEl) {
+        modalRegistrarPagoEl.addEventListener('hidden.bs.modal', function() {
+            entregaPendienteConPago = null;
+        });
+    }
 
     // --- LÓGICA PARA NUEVO PEDIDO MANUAL ---
 
@@ -2403,7 +2474,14 @@
                 }
 
                 if (!data.tiene_trazabilidad) {
-                    if (confirm('¿Entregar este pedido directamente? Se creará la salida y pasará a entregado en automático.')) {
+                    const tieneSaldoPendiente = (parseFloat(data.saldo_pendiente || 0) > 0.009) && (data.pago_estado !== 'pagado');
+                    if (permsPedidos.registrar_pago && tieneSaldoPendiente) {
+                        abrirModalPago(pedidoId, {
+                            pedidoId: pedidoId,
+                            almacenId: data.almacen_id,
+                            extrasData: {}
+                        });
+                    } else if (confirm('¿Entregar este pedido directamente? Se creará la salida y pasará a entregado en automático.')) {
                         procesarEntregaPedidoDirecta(pedidoId, data.almacen_id, {});
                     }
                     return;
@@ -2680,6 +2758,21 @@
         }
 
         const almacenId = document.getElementById('entrega_almacen_select').value;
+        const tieneSaldoPendiente = (parseFloat(datosEntregaActual.saldo_pendiente || 0) > 0.009) && (datosEntregaActual.pago_estado !== 'pagado');
+
+        if (permsPedidos.registrar_pago && tieneSaldoPendiente) {
+            const ctxEntrega = {
+                pedidoId: datosEntregaActual.pedido_id,
+                almacenId: almacenId,
+                extrasData: asignacionesTrazabilidad
+            };
+            if (modalEntregaTrazabilidadBS) {
+                modalEntregaTrazabilidadBS.hide();
+            }
+            abrirModalPago(datosEntregaActual.pedido_id, ctxEntrega);
+            return;
+        }
+
         const btn = document.getElementById('btnConfirmarEntregaPedido');
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Entregando...';
@@ -2687,7 +2780,7 @@
         procesarEntregaPedidoDirecta(datosEntregaActual.pedido_id, almacenId, asignacionesTrazabilidad, btn);
     }
 
-    function procesarEntregaPedidoDirecta(pedidoId, almacenId, extrasData, btn = null) {
+    function procesarEntregaPedidoDirecta(pedidoId, almacenId, extrasData, btn = null, pagoYaRegistrado = false) {
         fetch(`/ventas/entregar-desde-pedido/${pedidoId}/`, {
             method: 'POST',
             headers: {
@@ -2706,8 +2799,20 @@
                 if (modalEntregaTrazabilidadBS) {
                     modalEntregaTrazabilidadBS.hide();
                 }
+                const modalPagoInst = bootstrap.Modal.getInstance(document.getElementById('modalRegistrarPago'));
+                if (modalPagoInst) {
+                    modalPagoInst.hide();
+                }
+                if (pagoYaRegistrado) {
+                    alert('Pago registrado y pedido entregado correctamente.');
+                }
                 window.location.reload();
             } else {
+                if (pagoYaRegistrado) {
+                    alert('El pago se registró correctamente, pero ocurrió un error al entregar el pedido: ' + (data.error || 'Error desconocido'));
+                    window.location.reload();
+                    return;
+                }
                 alert(data.error || 'Ocurrió un error al entregar el pedido.');
                 if (btn) {
                     btn.disabled = false;
@@ -2717,6 +2822,11 @@
         })
         .catch(err => {
             console.error('Error:', err);
+            if (pagoYaRegistrado) {
+                alert('El pago se registró, pero ocurrió un error de conexión al entregar el pedido.');
+                window.location.reload();
+                return;
+            }
             alert('Error de conexión al procesar la entrega.');
             if (btn) {
                 btn.disabled = false;
