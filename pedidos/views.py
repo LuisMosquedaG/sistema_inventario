@@ -1432,7 +1432,7 @@ def portal_ecommerce(request, slug_empresa):
         )
 
     for inv in invs:
-        stock_map[inv['producto_id']] = max(0, inv['total_disp'] or 0)
+        stock_map[inv['producto_id']] = float(max(0, inv['total_disp'] or 0))
 
     productos_list = []
     categorias_dict_counts = {}
@@ -1463,7 +1463,7 @@ def portal_ecommerce(request, slug_empresa):
             'precio_venta': float(p.precio_venta or 0),
             'imagen_url': p.imagen.url if p.imagen else '',
             'unidad_medida': p.get_unidad_medida_display() if hasattr(p, 'get_unidad_medida_display') else (p.unidad_medida or 'Pza'),
-            'stock_disponible': disp,
+            'stock_disponible': float(disp),
             'tiene_stock': disp > 0,
         }
         productos_list.append(p_data)
@@ -1753,7 +1753,7 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
                 u_med = det.producto.unidad_medida.codigo if hasattr(det.producto.unidad_medida, 'codigo') else str(det.producto.unidad_medida)
             items_ticket.append({
                 'nombre': det.producto.nombre,
-                'cantidad': det.cantidad_solicitada,
+                'cantidad': float(det.cantidad_solicitada),
                 'unidad_medida': u_med,
                 'precio_unitario': float(det.precio_unitario),
                 'subtotal': float(det.subtotal)
