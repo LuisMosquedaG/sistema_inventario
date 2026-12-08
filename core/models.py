@@ -110,6 +110,7 @@ class Producto(models.Model):
     maneja_lifo = models.BooleanField(default=False, verbose_name="Maneja LIFO (UEPS)")
     maneja_fefo = models.BooleanField(default=False, verbose_name="Maneja FEFO (PCPS)")
     mostrar_en_pos = models.BooleanField(default=True, verbose_name="Mostrar en POS")
+    permite_documentos = models.BooleanField(default=False, verbose_name="Permite Documentos")
     permitir_modificadores = models.BooleanField(default=False, verbose_name="Permitir Modificadores")
     requiere_produccion = models.BooleanField(default=True, verbose_name="Requiere Proceso de Producción")
     

@@ -114,6 +114,8 @@ window.abrirNuevoArticulo = function(sucursalId = '') {
 
     const checkProdNew = document.getElementById('checkRequiereProduccion');
     if (checkProdNew) checkProdNew.checked = true;
+    const checkDocsNew = document.getElementById('checkPermiteDocumentos');
+    if (checkDocsNew) checkDocsNew.checked = false;
     if (typeof toggleTestCalidad === 'function') toggleTestCalidad();
 
     actualizarCalculosPrecios();
@@ -175,6 +177,8 @@ window.cargarProductoEdicion = function(id) {
             if (chkLifo) chkLifo.checked = (data.maneja_lifo && !data.maneja_fifo) || false;
             if (chkFefo) chkFefo.checked = (data.maneja_fefo && !data.maneja_fifo && !data.maneja_lifo) || false;
             form.querySelector('[name="tiene_iva"]').checked = data.tiene_iva ?? true;
+            const chkDocs = form.querySelector('[name="permite_documentos"]');
+            if (chkDocs) chkDocs.checked = data.permite_documentos || false;
             form.querySelector('[name="mostrar_en_pos"]').checked = data.mostrar_en_pos ?? true;
             form.querySelector('[name="permitir_modificadores"]').checked = data.permitir_modificadores || false;
             const chkReqProd = form.querySelector('[name="requiere_produccion"]');

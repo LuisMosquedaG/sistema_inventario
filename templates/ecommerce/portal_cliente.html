@@ -405,6 +405,109 @@
             padding: 0 4px;
         }
 
+        /* BOTÓN "+" ADJUNTAR DOCUMENTOS EN PRODUCTO Y CARRITO */
+        .action-row-with-doc {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .action-row-with-doc > .btn-add-cart,
+        .action-row-with-doc > .qty-stepper {
+            flex: 1;
+            min-width: 0;
+        }
+        .btn-doc-plus {
+            width: 34px;
+            height: 34px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            background-color: #ffffff;
+            color: var(--brand-dark);
+            border: 1.5px dashed var(--brand-color);
+            font-weight: 800;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            padding: 0;
+        }
+        .btn-doc-plus:hover,
+        .btn-doc-plus.has-docs {
+            background-color: var(--brand-color);
+            color: #ffffff;
+            border-style: solid;
+        }
+        .doc-count-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background-color: #ef4444;
+            color: #ffffff;
+            font-size: 0.62rem;
+            font-weight: 800;
+            min-width: 17px;
+            height: 17px;
+            border-radius: 9px;
+            padding: 0 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #ffffff;
+            line-height: 1;
+        }
+        .doc-badge-corner {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background-color: rgba(0, 184, 185, 0.92);
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        }
+        .cart-doc-box {
+            width: 100%;
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px dashed #e2e8f0;
+        }
+        .cart-doc-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            color: #334155;
+            max-width: 100%;
+        }
+        .cart-doc-chip .doc-name {
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .cart-doc-chip .btn-rm-doc {
+            border: none;
+            background: transparent;
+            color: #ef4444;
+            padding: 0;
+            line-height: 1;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
         /* SECCIONES Y ENCABEZADOS */
         .section-header {
             display: flex;
@@ -741,6 +844,9 @@
                         {% else %}
                             <span class="stock-badge-pill badge-outstock">Bajo pedido</span>
                         {% endif %}
+                        {% if p.permite_documentos %}
+                            <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
+                        {% endif %}
                     </div>
                     <div class="product-body">
                         <div>
@@ -756,9 +862,20 @@
                                 {% endif %}
                             </div>
                             <div class="action-btn-container" id="actionBtn_top_{{ p.id }}">
+                                {% if p.permite_documentos %}
+                                <div class="action-row-with-doc">
+                                    <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
+                                        <i class="bi bi-plus-lg"></i> Agregar
+                                    </button>
+                                    <button type="button" class="btn-doc-plus" onclick="abrirSelectorDocumentos({{ p.id }})" title="Adjuntar documentos (PDF, Word o Imagen)">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                                {% else %}
                                 <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
                                     <i class="bi bi-plus-lg"></i> Agregar
                                 </button>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
@@ -791,6 +908,9 @@
                         {% else %}
                             <span class="stock-badge-pill badge-outstock">Bajo pedido</span>
                         {% endif %}
+                        {% if p.permite_documentos %}
+                            <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
+                        {% endif %}
                     </div>
                     <div class="product-body">
                         <div>
@@ -806,9 +926,20 @@
                                 {% endif %}
                             </div>
                             <div class="action-btn-container" id="actionBtn_cat_{{ cat.nombre|slugify }}_{{ p.id }}">
+                                {% if p.permite_documentos %}
+                                <div class="action-row-with-doc">
+                                    <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
+                                        <i class="bi bi-plus-lg"></i> Agregar
+                                    </button>
+                                    <button type="button" class="btn-doc-plus" onclick="abrirSelectorDocumentos({{ p.id }})" title="Adjuntar documentos (PDF, Word o Imagen)">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                                {% else %}
                                 <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
                                     <i class="bi bi-plus-lg"></i> Agregar
                                 </button>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
@@ -824,6 +955,9 @@
         </div>
         {% endfor %}
     </div>
+
+    <!-- INPUT OCULTO PARA ADJUNTAR DOCUMENTOS (PDF, WORD, IMAGEN) -->
+    <input type="file" id="inputDocsEcommerce" class="d-none" multiple accept=".pdf,.doc,.docx,image/*">
 
     <!-- BARRA INFERIOR FLOTANTE DE RESUMEN DEL CARRITO (MÓVIL) -->
     <div class="bottom-cart-bar d-none" id="bottomCartBar" onclick="abrirModalCarrito()">
@@ -1206,6 +1340,77 @@
 
         // Estado del Carrito: { [prodId]: cantidad }
         let carrito = {};
+        // Documentos adjuntos en memoria por producto: { [prodId]: File[] }
+        let documentosPorProducto = {};
+        let docTargetProdId = null;
+        const DOC_EXTS_PERMITIDAS = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+        const DOC_MAX_BYTES = 15 * 1024 * 1024; // 15 MB
+
+        function escaparHtmlDoc(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+        }
+
+        function iconoPorNombreArchivo(nombre) {
+            const lower = (nombre || '').toLowerCase();
+            if (lower.endsWith('.pdf')) return '<i class="bi bi-file-earmark-pdf-fill text-danger"></i>';
+            if (lower.endsWith('.doc') || lower.endsWith('.docx')) return '<i class="bi bi-file-earmark-word-fill text-primary"></i>';
+            return '<i class="bi bi-file-earmark-image-fill text-success"></i>';
+        }
+
+        function abrirSelectorDocumentos(prodId) {
+            const p = PRODUCTOS_CATALOGO.find(x => x.id === prodId);
+            if (!p || !p.permite_documentos) return;
+            docTargetProdId = prodId;
+            const input = document.getElementById('inputDocsEcommerce');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function eliminarDocumentoProducto(prodId, idx) {
+            if (!documentosPorProducto[prodId]) return;
+            documentosPorProducto[prodId].splice(idx, 1);
+            if (documentosPorProducto[prodId].length === 0) {
+                delete documentosPorProducto[prodId];
+            }
+            actualizarUI();
+        }
+
+        function construirControlesProductoHtml(p, cant) {
+            const docs = documentosPorProducto[p.id] || [];
+            const docsCount = docs.length;
+            let mainBtnHtml = '';
+            if (cant === 0) {
+                mainBtnHtml = `
+                    <button class="btn-add-cart" onclick="agregarAlCarrito(${p.id})">
+                        <i class="bi bi-plus-lg"></i> Agregar
+                    </button>
+                `;
+            } else {
+                mainBtnHtml = `
+                    <div class="qty-stepper">
+                        <button class="qty-btn" onclick="modificarCantidad(${p.id}, -1)">-</button>
+                        <span class="qty-display">${cant}</span>
+                        <button class="qty-btn" onclick="modificarCantidad(${p.id}, 1)">+</button>
+                    </div>
+                `;
+            }
+
+            if (p.permite_documentos) {
+                const badgeHtml = docsCount > 0 ? `<span class="doc-count-badge">${docsCount}</span>` : '';
+                return `
+                    <div class="action-row-with-doc">
+                        ${mainBtnHtml}
+                        <button type="button" class="btn-doc-plus ${docsCount > 0 ? 'has-docs' : ''}" onclick="abrirSelectorDocumentos(${p.id})" title="Adjuntar documentos (PDF, Word o Imagen)">
+                            <i class="bi bi-plus-lg"></i>
+                            ${badgeHtml}
+                        </button>
+                    </div>
+                `;
+            }
+            return mainBtnHtml;
+        }
 
         // Cargar carrito de localStorage si existe para esta tienda
         try {
@@ -1338,22 +1543,7 @@
             let html = '';
             lista.forEach(p => {
                 const cantEnCarrito = carrito[p.id] || 0;
-                let btnHtml = '';
-                if (cantEnCarrito === 0) {
-                    btnHtml = `
-                        <button class="btn-add-cart" onclick="agregarAlCarrito(${p.id})">
-                            <i class="bi bi-plus-lg"></i> Agregar
-                        </button>
-                    `;
-                } else {
-                    btnHtml = `
-                        <div class="qty-stepper">
-                            <button class="qty-btn" onclick="modificarCantidad(${p.id}, -1)">-</button>
-                            <span class="qty-display">${cantEnCarrito}</span>
-                            <button class="qty-btn" onclick="modificarCantidad(${p.id}, 1)">+</button>
-                        </div>
-                    `;
-                }
+                const btnHtml = construirControlesProductoHtml(p, cantEnCarrito);
 
                 const imgHtml = p.imagen_url 
                     ? `<img src="${p.imagen_url}" alt="${p.nombre}" class="product-img" loading="lazy">` 
@@ -1362,6 +1552,10 @@
                 const stockBadge = p.tiene_stock 
                     ? `<span class="stock-badge-pill badge-instock">Stock</span>` 
                     : `<span class="stock-badge-pill badge-outstock">Bajo pedido</span>`;
+
+                const docCorner = p.permite_documentos
+                    ? `<span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>`
+                    : '';
 
                 const precioAnteriorHtml = p.tiene_descuento_lista
                     ? `<span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">$${p.precio_base.toFixed(2)}</span>`
@@ -1372,6 +1566,7 @@
                         <div class="product-img-wrapper">
                             ${imgHtml}
                             ${stockBadge}
+                            ${docCorner}
                         </div>
                         <div class="product-body">
                             <div>
@@ -1434,6 +1629,7 @@
 
             if (nuevo <= 0) {
                 delete carrito[prodId];
+                delete documentosPorProducto[prodId];
             } else {
                 carrito[prodId] = nuevo;
             }
@@ -1443,6 +1639,7 @@
         function vaciarCarrito() {
             if (confirm('¿Deseas vaciar todos los productos de tu pedido?')) {
                 carrito = {};
+                documentosPorProducto = {};
                 guardarCarritoLocal();
             }
         }
@@ -1491,21 +1688,7 @@
                 const containers = document.querySelectorAll(`[id$="_${p.id}"]`);
                 containers.forEach(box => {
                     if (box.id.startsWith('actionBtn_')) {
-                        if (cant === 0) {
-                            box.innerHTML = `
-                                <button class="btn-add-cart" onclick="agregarAlCarrito(${p.id})">
-                                    <i class="bi bi-plus-lg"></i> Agregar
-                                </button>
-                            `;
-                        } else {
-                            box.innerHTML = `
-                                <div class="qty-stepper">
-                                    <button class="qty-btn" onclick="modificarCantidad(${p.id}, -1)">-</button>
-                                    <span class="qty-display">${cant}</span>
-                                    <button class="qty-btn" onclick="modificarCantidad(${p.id}, 1)">+</button>
-                                </div>
-                            `;
-                        }
+                        box.innerHTML = construirControlesProductoHtml(p, cant);
                     }
                 });
             });
@@ -1562,24 +1745,51 @@
                     ? `<img src="${p.imagen_url}" alt="${p.nombre}" class="cart-item-img">`
                     : `<div class="cart-item-img d-flex align-items-center justify-content-center text-muted"><i class="bi bi-box-seam"></i></div>`;
 
-                html += `
-                    <div class="cart-item-row">
-                        ${imgTag}
-                        <div class="flex-grow-1 overflow-hidden">
-                            <div class="fw-bold small text-dark text-truncate">${p.nombre}</div>
-                            <div class="small text-muted">$${p.precio_venta.toFixed(2)} / ${p.unidad_medida}</div>
-                            <div class="fw-bold text-brand small">$${subtotal.toFixed(2)}</div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="qty-stepper" style="height: 30px;">
-                                <button class="qty-btn" style="width: 24px; height: 24px;" onclick="modificarCantidad(${p.id}, -1)">-</button>
-                                <span class="qty-display" style="font-size: 0.8rem;">${cant}</span>
-                                <button class="qty-btn" style="width: 24px; height: 24px;" onclick="modificarCantidad(${p.id}, 1)">+</button>
+                let docsSectionHtml = '';
+                if (p.permite_documentos) {
+                    const docsList = documentosPorProducto[p.id] || [];
+                    const chipsHtml = docsList.map((f, idx) => `
+                        <span class="cart-doc-chip" title="${escaparHtmlDoc(f.name)}">
+                            ${iconoPorNombreArchivo(f.name)}
+                            <span class="doc-name">${escaparHtmlDoc(f.name)}</span>
+                            <button type="button" class="btn-rm-doc" onclick="eliminarDocumentoProducto(${p.id}, ${idx})" title="Quitar archivo">&times;</button>
+                        </span>
+                    `).join('');
+
+                    docsSectionHtml = `
+                        <div class="cart-doc-box">
+                            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                <button type="button" class="btn btn-sm rounded-pill py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.72rem; border: 1px dashed var(--brand-color); color: var(--brand-dark); background: var(--brand-light);" onclick="abrirSelectorDocumentos(${p.id})">
+                                    <i class="bi bi-plus-lg"></i> Adjuntar documento (PDF, Word, Imagen)
+                                </button>
+                                ${docsList.length > 0 ? `<span class="badge rounded-pill" style="background: var(--brand-color); font-size: 0.66rem;">${docsList.length} archivo(s)</span>` : ''}
                             </div>
-                            <button class="btn-trash" onclick="modificarCantidad(${p.id}, -${cant})" title="Eliminar">
-                                <i class="bi bi-trash3"></i>
-                            </button>
+                            ${chipsHtml ? `<div class="d-flex flex-wrap gap-1 mt-2">${chipsHtml}</div>` : ''}
                         </div>
+                    `;
+                }
+
+                html += `
+                    <div class="cart-item-row flex-wrap">
+                        <div class="d-flex align-items-center gap-2 w-100">
+                            ${imgTag}
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="fw-bold small text-dark text-truncate">${p.nombre}</div>
+                                <div class="small text-muted">$${p.precio_venta.toFixed(2)} / ${p.unidad_medida}</div>
+                                <div class="fw-bold text-brand small">$${subtotal.toFixed(2)}</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="qty-stepper" style="height: 30px;">
+                                    <button class="qty-btn" style="width: 24px; height: 24px;" onclick="modificarCantidad(${p.id}, -1)">-</button>
+                                    <span class="qty-display" style="font-size: 0.8rem;">${cant}</span>
+                                    <button class="qty-btn" style="width: 24px; height: 24px;" onclick="modificarCantidad(${p.id}, 1)">+</button>
+                                </div>
+                                <button class="btn-trash" onclick="modificarCantidad(${p.id}, -${cant})" title="Eliminar">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${docsSectionHtml}
                     </div>
                 `;
             });
@@ -1680,19 +1890,27 @@
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Registrando pedido...';
 
+            const formData = new FormData();
+            formData.append('payload', JSON.stringify({
+                nombre: nombre,
+                telefono: telefono,
+                fecha_recoleccion: fechaRecoleccion,
+                sucursal_id: SUCURSAL_ACTIVA_ID,
+                notas: notas,
+                items: items
+            }));
+
+            for (const [prodIdStr, files] of Object.entries(documentosPorProducto)) {
+                if ((carrito[prodIdStr] || 0) > 0 && Array.isArray(files)) {
+                    files.forEach(file => {
+                        formData.append(`doc_prod_${prodIdStr}`, file);
+                    });
+                }
+            }
+
             fetch(`/ecommerce/${SLUG_EMPRESA}/crear-pedido/`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    nombre: nombre,
-                    telefono: telefono,
-                    fecha_recoleccion: fechaRecoleccion,
-                    sucursal_id: SUCURSAL_ACTIVA_ID,
-                    notas: notas,
-                    items: items
-                })
+                body: formData
             })
             .then(async r => {
                 let data = null;
@@ -1712,8 +1930,9 @@
                 btn.innerHTML = '<span>Confirmar Pedido</span> <i class="bi bi-arrow-right"></i>';
 
                 if (res && res.success) {
-                    // Limpiar carrito local
+                    // Limpiar carrito local y documentos adjuntos
                     carrito = {};
+                    documentosPorProducto = {};
                     guardarCarritoLocal();
 
                     const ticket = res.ticket || {};
@@ -1822,6 +2041,52 @@
 
         // Inicialización
         document.addEventListener('DOMContentLoaded', function() {
+            const inputDocs = document.getElementById('inputDocsEcommerce');
+            if (inputDocs) {
+                inputDocs.addEventListener('change', function() {
+                    if (!docTargetProdId || !this.files || this.files.length === 0) return;
+                    const p = PRODUCTOS_CATALOGO.find(x => x.id === docTargetProdId);
+                    if (!p) return;
+
+                    const errores = [];
+                    const validos = [];
+                    Array.from(this.files).forEach(file => {
+                        const dotIdx = file.name.lastIndexOf('.');
+                        const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
+                        if (!DOC_EXTS_PERMITIDAS.includes(ext)) {
+                            errores.push(`"${file.name}": formato no permitido (solo PDF, Word o Imagen).`);
+                            return;
+                        }
+                        if (file.size > DOC_MAX_BYTES) {
+                            errores.push(`"${file.name}": excede el límite de 15 MB.`);
+                            return;
+                        }
+                        validos.push(file);
+                    });
+
+                    if (errores.length > 0) {
+                        alert(errores.join('\n'));
+                    }
+
+                    if (validos.length > 0) {
+                        // Si el producto aún no está en el carrito, agregar 1 unidad automáticamente
+                        if (!carrito[docTargetProdId]) {
+                            if (SOLO_CON_STOCK && !p.tiene_stock) {
+                                alert('Este producto está agotado actualmente.');
+                                return;
+                            }
+                            carrito[docTargetProdId] = 1;
+                        }
+                        if (!documentosPorProducto[docTargetProdId]) {
+                            documentosPorProducto[docTargetProdId] = [];
+                        }
+                        validos.forEach(f => documentosPorProducto[docTargetProdId].push(f));
+                        guardarCarritoLocal();
+                    }
+                    this.value = '';
+                });
+            }
+
             actualizarUI();
             verificarSucursalInicial();
             const inputRec = document.getElementById('inputFechaRecoleccion');

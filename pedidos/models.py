@@ -1,10 +1,30 @@
+import os
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.models import User
 from django.utils import timezone
 from decimal import Decimal
 from panel.models import Empresa
 from clientes.models import Cliente, ContactoCliente
 from core.models import Producto
+
+
+def get_pedido_doc_storage():
+    return FileSystemStorage(location=str(settings.BASE_DIR / 'protected_media'))
+
+
+def upload_to_pedido_documento(instance, filename):
+    subdominio = 'default'
+    if instance.empresa and instance.empresa.subdominio:
+        subdominio = instance.empresa.subdominio
+    elif instance.pedido and instance.pedido.empresa and instance.pedido.empresa.subdominio:
+        subdominio = instance.pedido.empresa.subdominio
+    pedido_id = instance.pedido_id or 'general'
+    safe_name = os.path.basename(filename)
+    return f'tenants/{subdominio}/pedidos/pedido_{pedido_id}/{safe_name}'
 
 # Create your models here.
 
@@ -286,3 +306,72 @@ class DetallePedido(models.Model):
     @property
     def pendiente_entrega(self):
         return self.cantidad_solicitada - self.cantidad_entregada
+
+
+# ==========================================
+# 3. MODELO: DOCUMENTOS ADJUNTOS AL PEDIDO
+# ==========================================
+class DocumentoPedido(models.Model):
+    """Documentos adjuntos (PDF, Word o Imagen) a un pedido, aislados por empresa (multi-tenant)."""
+    ORIGEN_CHOICES = (
+        ('ecommerce', 'E-commerce'),
+        ('interno', 'Interno'),
+    )
+
+    pedido = models.ForeignKey(
+        'Pedido',
+        on_delete=models.CASCADE,
+        related_name='documentos',
+        verbose_name="Pedido"
+    )
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.CASCADE,
+        related_name='documentos_pedidos',
+        verbose_name="Empresa (Tenant)"
+    )
+    producto = models.ForeignKey(
+        Producto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Artículo Relacionado"
+    )
+    archivo = models.FileField(
+        storage=get_pedido_doc_storage,
+        upload_to=upload_to_pedido_documento,
+        verbose_name="Archivo"
+    )
+    nombre_original = models.CharField(max_length=255, verbose_name="Nombre Original")
+    extension = models.CharField(max_length=15, blank=True, verbose_name="Extensión")
+    tamano = models.PositiveIntegerField(default=0, verbose_name="Tamaño (bytes)")
+    origen = models.CharField(max_length=20, choices=ORIGEN_CHOICES, default='interno', verbose_name="Origen")
+    subido_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="Subido por"
+    )
+    fecha_subida = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Subida")
+
+    class Meta:
+        verbose_name = "Documento de Pedido"
+        verbose_name_plural = "Documentos de Pedidos"
+        ordering = ['-fecha_subida', '-id']
+
+    def __str__(self):
+        return f"Pedido #{self.pedido_id} - {self.nombre_original}"
+
+
+@receiver(post_delete, sender=DocumentoPedido)
+def eliminar_archivo_fisico_documento_pedido(sender, instance, **kwargs):
+    """Elimina el archivo físico del disco al borrar el documento del pedido."""
+    if instance.archivo:
+        try:
+            path = instance.archivo.path
+            if os.path.isfile(path):
+                os.remove(path)
+        except Exception:
+            pass
+

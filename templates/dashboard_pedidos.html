@@ -344,6 +344,12 @@
                                         </span>
                                         {% endif %}
 
+                                        {% if granular_sales_perms.pedidos.ver %}
+                                        <span onclick="abrirModalDocumentosPedido({{ p.id }})" class="icon-action" title="Documentos">
+                                            <i class="bi bi-folder2-open"></i>
+                                        </span>
+                                        {% endif %}
+
                                         <!-- BOTÓN PAGAR: Solo para revisión y completo si no está pagado totalmente -->
                                         {% if p.estado == 'revision' or p.estado == 'completo' %}
                                             {% if p.pago_estado != 'pagado' %}
@@ -567,6 +573,7 @@
     </div>
 
     {% include "pedidos/modals/modal_ver_pedido.html" %}
+    {% include "pedidos/modals/modal_documentos_pedido.html" %}
 
     <!-- MODAL: IMPORTAR PEDIDOS -->
     <div class="modal fade" id="modalImportarPedidos" tabindex="-1" aria-hidden="true">
@@ -2834,9 +2841,209 @@
             }
         });
     }
+
+    // =====================================================
+    // GESTIÓN DE DOCUMENTOS DEL PEDIDO (MODAL DOCUMENTOS)
+    // =====================================================
+    let modalDocumentosPedidoBS = null;
+
+    function _escHtmlDocPedido(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function _formatearTamanoArchivo(bytes) {
+        if (!bytes || bytes <= 0) return '0 KB';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function _mostrarAlertaDocsPedido(tipo, mensaje) {
+        const alerta = document.getElementById('doc_pedido_alerta');
+        if (!alerta) return;
+        alerta.className = `alert alert-${tipo} py-2 px-3 small mt-2 mb-0`;
+        alerta.textContent = mensaje;
+        alerta.classList.remove('d-none');
+    }
+
+    function _ocultarAlertaDocsPedido() {
+        const alerta = document.getElementById('doc_pedido_alerta');
+        if (alerta) alerta.classList.add('d-none');
+    }
+
+    function abrirModalDocumentosPedido(pedidoId) {
+        const modalEl = document.getElementById('modalDocumentosPedido');
+        if (!modalEl) return;
+        if (!modalDocumentosPedidoBS) {
+            modalDocumentosPedidoBS = new bootstrap.Modal(modalEl);
+        }
+        document.getElementById('doc_pedido_id_actual').value = pedidoId;
+        document.getElementById('doc_pedido_folio').textContent = `PED-${String(pedidoId).padStart(5, '0')}`;
+        document.getElementById('doc_pedido_cliente').textContent = '';
+        const inputFiles = document.getElementById('doc_pedido_input_files');
+        if (inputFiles) inputFiles.value = '';
+        _ocultarAlertaDocsPedido();
+
+        const tbody = document.getElementById('doc_pedido_tabla_cuerpo');
+        tbody.innerHTML = '<tr><td colspan="2" class="text-center text-muted py-4 small"><span class="spinner-border spinner-border-sm me-2"></span>Cargando documentos...</td></tr>';
+
+        modalDocumentosPedidoBS.show();
+        cargarDocumentosPedido(pedidoId);
+    }
+
+    function cargarDocumentosPedido(pedidoId) {
+        fetch(`/pedidos/api/documentos/${pedidoId}/`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                _mostrarAlertaDocsPedido('danger', data.error || 'No se pudieron cargar los documentos.');
+                return;
+            }
+            document.getElementById('doc_pedido_folio').textContent = data.folio || `PED-${String(pedidoId).padStart(5, '0')}`;
+            document.getElementById('doc_pedido_cliente').textContent = data.cliente ? `Cliente: ${data.cliente}` : '';
+
+            renderizarTablaDocumentosPedido(pedidoId, data.documentos || []);
+        })
+        .catch(() => {
+            _mostrarAlertaDocsPedido('danger', 'Error de conexión al consultar los documentos.');
+        });
+    }
+
+    function renderizarTablaDocumentosPedido(pedidoId, docs) {
+        const tbody = document.getElementById('doc_pedido_tabla_cuerpo');
+        const badgeTotal = document.getElementById('doc_pedido_total_badge');
+        if (badgeTotal) {
+            badgeTotal.textContent = `${docs.length} ${docs.length === 1 ? 'archivo' : 'archivos'}`;
+        }
+
+        if (!docs || docs.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="2" class="text-center text-muted py-4 small">
+                        <i class="bi bi-folder2-open fs-4 d-block mb-1 opacity-50"></i>
+                        No hay documentos adjuntos en este pedido todavía.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        let html = '';
+        docs.forEach(doc => {
+            const btnVer = doc.puede_previsualizar
+                ? `<a href="${doc.url_ver}" target="_blank" rel="noopener" class="icon-action" title="Ver archivo"><i class="bi bi-eye"></i></a>`
+                : '';
+
+            html += `
+                <tr>
+                    <td class="ps-3">
+                        <div class="overflow-hidden">
+                            <div class="fw-semibold small text-dark text-truncate" style="max-width: 460px;" title="${_escHtmlDocPedido(doc.nombre_original)}">
+                                ${_escHtmlDocPedido(doc.nombre_original)}
+                            </div>
+                            <div class="text-muted" style="font-size: 0.72rem;">
+                                ${(doc.extension || '').toUpperCase()} &middot; ${_formatearTamanoArchivo(doc.tamano)}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-center pe-3">
+                        <div class="d-flex justify-content-center align-items-center gap-1">
+                            ${btnVer}
+                            <a href="${doc.url_descargar}" class="icon-action" title="Descargar">
+                                <i class="bi bi-download"></i>
+                            </a>
+                            <span onclick="eliminarDocumentoPedido(${doc.id}, '${_escHtmlDocPedido(doc.nombre_original).replace(/'/g, "\\'")}')" class="icon-action icon-action-delete-doc" title="Eliminar">
+                                <i class="bi bi-x-circle"></i>
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        tbody.innerHTML = html;
+    }
+
+    function subirDocumentosPedido() {
+        const pedidoId = document.getElementById('doc_pedido_id_actual').value;
+        const inputFiles = document.getElementById('doc_pedido_input_files');
+        const btn = document.getElementById('btnSubirDocsPedido');
+
+        _ocultarAlertaDocsPedido();
+        if (!pedidoId || !inputFiles || !inputFiles.files || inputFiles.files.length === 0) {
+            _mostrarAlertaDocsPedido('warning', 'Selecciona al menos un archivo (PDF, Word o Imagen) para cargar.');
+            return;
+        }
+
+        const formData = new FormData();
+        Array.from(inputFiles.files).forEach(file => {
+            formData.append('archivos', file);
+        });
+
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Subiendo...';
+
+        fetch(`/pedidos/api/documentos/${pedidoId}/subir/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: formData
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            if (data.success) {
+                inputFiles.value = '';
+                _mostrarAlertaDocsPedido('success', 'Archivo(s) cargado(s) correctamente.');
+                cargarDocumentosPedido(pedidoId);
+            } else {
+                _mostrarAlertaDocsPedido('danger', data.error || 'No se pudo cargar el archivo.');
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            _mostrarAlertaDocsPedido('danger', 'Error de conexión al subir el archivo.');
+        });
+    }
+
+    function eliminarDocumentoPedido(docId, nombreArchivo) {
+        if (!confirm(`¿Seguro que deseas eliminar el documento "${nombreArchivo}"? Esta acción no se puede deshacer.`)) {
+            return;
+        }
+        const pedidoId = document.getElementById('doc_pedido_id_actual').value;
+        _ocultarAlertaDocsPedido();
+
+        fetch(`/pedidos/api/documentos/${docId}/eliminar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                _mostrarAlertaDocsPedido('success', 'Documento eliminado correctamente.');
+                cargarDocumentosPedido(pedidoId);
+            } else {
+                _mostrarAlertaDocsPedido('danger', data.error || 'No se pudo eliminar el documento.');
+            }
+        })
+        .catch(() => {
+            _mostrarAlertaDocsPedido('danger', 'Error de conexión al eliminar el documento.');
+        });
+    }
 </script>
 <style>
     .spin { animation: spin-icon 1s linear infinite; display: inline-block; }
     @keyframes spin-icon { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .icon-action-delete-doc { color: #6c757d !important; transition: color 0.15s ease; }
+    .icon-action-delete-doc:hover { color: #dc3545 !important; }
 </style>
 {% endblock %}

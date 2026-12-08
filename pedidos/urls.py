@@ -19,5 +19,9 @@ urlpatterns = [
     path('generar-solicitud-global/<int:pedido_id>/', views.generar_solicitud_global, name='generar_solicitud_global'),
     path('api/ver/<int:pedido_id>/', views.obtener_pedido_json, name='obtener_pedido_json'),
     path('api/info-pago/<int:pedido_id>/', views.api_info_pago_pedido, name='api_info_pago_pedido'),
+    path('api/documentos/<int:pedido_id>/', views.api_documentos_pedido, name='api_documentos_pedido'),
+    path('api/documentos/<int:pedido_id>/subir/', views.subir_documento_pedido_ajax, name='subir_documento_pedido_ajax'),
+    path('documentos/<int:doc_id>/descargar/', views.descargar_documento_pedido, name='descargar_documento_pedido'),
+    path('api/documentos/<int:doc_id>/eliminar/', views.eliminar_documento_pedido_ajax, name='eliminar_documento_pedido_ajax'),
     path('imprimir/<int:pk>/', views.imprimir_pedido, name='imprimir_pedido'),
 ]

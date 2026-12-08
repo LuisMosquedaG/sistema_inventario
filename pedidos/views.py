@@ -1,6 +1,8 @@
+import os
+import mimetypes
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse, HttpResponse
-from .models import Pedido, DetallePedido
+from django.http import JsonResponse, HttpResponse, FileResponse, Http404
+from .models import Pedido, DetallePedido, DocumentoPedido
 from django.contrib import messages
 from django.core.paginator import Paginator
 from clientes.models import Cliente, ContactoCliente
@@ -13,7 +15,7 @@ from django.utils import timezone
 from decimal import Decimal
 import json
 import openpyxl
-from django.db.models import F, Sum, Q
+from django.db.models import F, Sum, Q, Count
 from django.db import transaction
 from collections import defaultdict
 from solicitudcompras.models import SolicitudCompra, DetalleSolicitudCompra
@@ -390,7 +392,9 @@ def dashboard_pedidos(request):
     estado = request.GET.get('estado', '')
     sucursal_id_filtro = request.GET.get('sucursal', '')
 
-    lista_pedidos = Pedido.objects.filter(empresa=empresa_actual).select_related('cliente', 'vendedor', 'sucursal', 'sesion_caja').order_by('-fecha_creacion')
+    lista_pedidos = Pedido.objects.filter(empresa=empresa_actual).select_related('cliente', 'vendedor', 'sucursal', 'sesion_caja').annotate(
+        num_documentos=Count('documentos', distinct=True)
+    ).order_by('-fecha_creacion')
 
     if q:
         lista_pedidos = lista_pedidos.filter(
@@ -1573,6 +1577,7 @@ def portal_ecommerce(request, slug_empresa):
             'unidad_medida': p.get_unidad_medida_display() if hasattr(p, 'get_unidad_medida_display') else (p.unidad_medida or 'Pza'),
             'stock_disponible': float(disp),
             'tiene_stock': disp > 0,
+            'permite_documentos': bool(p.permite_documentos),
         }
         productos_list.append(p_data)
 
@@ -1664,7 +1669,11 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
         return JsonResponse({'success': False, 'error': 'El portal de pedidos está temporalmente desactivado.'}, status=403)
 
     try:
-        data = json.loads(request.body)
+        if request.content_type and 'multipart/form-data' in request.content_type:
+            payload_raw = request.POST.get('payload', '')
+            data = json.loads(payload_raw) if payload_raw else {}
+        else:
+            data = json.loads(request.body)
     except Exception:
         return JsonResponse({'success': False, 'error': 'Datos de pedido inválidos.'}, status=400)
 
@@ -1772,6 +1781,7 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
         total_items_creados = 0
         total_monto = Decimal('0.00')
         resumen_texto_whatsapp = []
+        productos_en_pedido = {}
 
         for item in items:
             prod_id = item.get('id')
@@ -1820,12 +1830,48 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
                 precio_unitario=precio_unit,
                 estado_linea='pendiente'
             )
+            productos_en_pedido[producto.id] = producto
             total_items_creados += 1
             resumen_texto_whatsapp.append(f"• {cant}x {producto.nombre} - ${subtotal_linea:,.2f}")
 
         if total_items_creados == 0:
             transaction.set_rollback(True)
             return JsonResponse({'success': False, 'error': 'No se pudo agregar ningún producto válido.'}, status=400)
+
+        # Guardar documentos adjuntos enviados desde E-commerce (aislados por carpeta del tenant)
+        documentos_guardados = 0
+        if request.FILES:
+            for field_key in request.FILES.keys():
+                prod_doc = None
+                if field_key.startswith('doc_prod_'):
+                    try:
+                        pid_doc = int(field_key.replace('doc_prod_', '').strip())
+                        prod_doc = productos_en_pedido.get(pid_doc)
+                    except (ValueError, TypeError):
+                        prod_doc = None
+                # Validar que el producto permita documentos (o que algún producto del pedido los permita)
+                if prod_doc and not prod_doc.permite_documentos:
+                    continue
+                if not prod_doc and not any(p_obj.permite_documentos for p_obj in productos_en_pedido.values()):
+                    continue
+
+                for up_file in request.FILES.getlist(field_key):
+                    doc_obj, err_doc = _validar_y_guardar_documento_pedido(
+                        pedido=pedido,
+                        empresa=empresa,
+                        uploaded_file=up_file,
+                        producto=prod_doc,
+                        origen='ecommerce',
+                        usuario=None,
+                    )
+                    if err_doc:
+                        transaction.set_rollback(True)
+                        return JsonResponse({'success': False, 'error': err_doc}, status=400)
+                    documentos_guardados += 1
+
+            if documentos_guardados > 0:
+                pedido.notas = (pedido.notas or '') + f"\n📎 Documentos adjuntos: {documentos_guardados}"
+                pedido.save(update_fields=['notas'])
 
         telefono_negocio = empresa.telefono_contacto or ''
         telefono_negocio_limpio = re.sub(r'[^\d]', '', telefono_negocio)
@@ -1940,6 +1986,7 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
             'total': total_calc,
             'whatsapp_url': whatsapp_url,
             'cliente_nombre': cliente_nombre,
+            'documentos_count': documentos_guardados,
             'ticket': ticket_data
         })
 
@@ -1987,5 +2034,206 @@ def ticket_pedido_ecommerce(request, slug_empresa, pedido_id):
         'items': items_preparados,
     }
     return render(request, 'ecommerce/ticket_pedido.html', context)
+
+
+# ==========================================
+# DOCUMENTOS DE PEDIDOS (MULTI-TENANT)
+# ==========================================
+ALLOWED_PEDIDO_DOC_EXTS = {'.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
+MAX_PEDIDO_DOC_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
+
+
+def _validar_y_guardar_documento_pedido(pedido, empresa, uploaded_file, producto=None, origen='interno', usuario=None):
+    """
+    Valida extensión (PDF, Word o Imagen), tamaño máximo y cuota de disco del tenant,
+    y guarda el DocumentoPedido dentro de protected_media/tenants/<subdominio>/pedidos/pedido_<id>/.
+    """
+    if not uploaded_file:
+        return None, 'No se recibió ningún archivo.'
+
+    nombre_orig = os.path.basename(uploaded_file.name or 'documento')
+    _, ext = os.path.splitext(nombre_orig)
+    ext_lower = ext.lower()
+
+    if ext_lower not in ALLOWED_PEDIDO_DOC_EXTS:
+        return None, f'Formato no permitido ({nombre_orig}). Solo se aceptan PDF, Word (.doc, .docx) o imágenes.'
+
+    if uploaded_file.size > MAX_PEDIDO_DOC_SIZE_BYTES:
+        return None, f'El archivo "{nombre_orig}" excede el tamaño máximo permitido de 15 MB.'
+
+    # Validar cuota de disco del tenant
+    try:
+        from panel.views import calcular_uso_disco_mb
+        uso_actual = calcular_uso_disco_mb(empresa)
+        size_mb = uploaded_file.size / (1024 * 1024)
+        limite_mb = getattr(empresa, 'limite_espacio_disco', 0) or 0
+        if limite_mb > 0 and (uso_actual + size_mb) > limite_mb:
+            return None, f'Límite de espacio en disco excedido ({limite_mb} MB). No es posible subir "{nombre_orig}".'
+    except Exception:
+        pass
+
+    doc = DocumentoPedido.objects.create(
+        pedido=pedido,
+        empresa=empresa,
+        producto=producto,
+        archivo=uploaded_file,
+        nombre_original=nombre_orig,
+        extension=ext_lower.lstrip('.'),
+        tamano=uploaded_file.size or 0,
+        origen=origen,
+        subido_por=usuario,
+    )
+    return doc, None
+
+
+def _serializar_documento_pedido(doc):
+    ext = (doc.extension or '').lower()
+    if ext == 'pdf':
+        tipo_archivo = 'pdf'
+    elif ext in ('doc', 'docx'):
+        tipo_archivo = 'word'
+    elif ext in ('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'):
+        tipo_archivo = 'imagen'
+    else:
+        tipo_archivo = 'otro'
+
+    puede_previsualizar = tipo_archivo in ('pdf', 'imagen')
+    return {
+        'id': doc.id,
+        'nombre_original': doc.nombre_original,
+        'extension': ext,
+        'tipo_archivo': tipo_archivo,
+        'tamano': doc.tamano,
+        'origen': doc.origen,
+        'origen_display': doc.get_origen_display(),
+        'producto_id': doc.producto_id,
+        'producto_nombre': doc.producto.nombre if doc.producto else '',
+        'subido_por': (doc.subido_por.get_full_name() or doc.subido_por.username) if doc.subido_por else 'Cliente E-commerce',
+        'fecha_subida': timezone.localtime(doc.fecha_subida).strftime('%d/%m/%Y %H:%M') if doc.fecha_subida else '',
+        'puede_previsualizar': puede_previsualizar,
+        'url_descargar': f'/pedidos/documentos/{doc.id}/descargar/',
+        'url_ver': f'/pedidos/documentos/{doc.id}/descargar/?inline=1',
+    }
+
+
+@login_required(login_url='/login/')
+@require_sales_permission('pedidos', 'ver', json_response=True)
+def api_documentos_pedido(request, pedido_id):
+    """Lista los documentos adjuntos de un pedido perteneciente a la empresa activa."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'error': 'Empresa no identificada.'}, status=403)
+
+    pedido = get_object_or_404(Pedido, id=pedido_id, empresa=empresa_actual)
+    docs = DocumentoPedido.objects.filter(pedido=pedido, empresa=empresa_actual).select_related('producto', 'subido_por')
+
+    # Artículos del pedido para permitir vincular un documento al subirlo manualmente
+    articulos_pedido = []
+    seen_prods = set()
+    for det in pedido.detalles.select_related('producto').all():
+        if det.producto_id and det.producto_id not in seen_prods:
+            seen_prods.add(det.producto_id)
+            articulos_pedido.append({
+                'id': det.producto_id,
+                'nombre': det.producto.nombre,
+            })
+
+    return JsonResponse({
+        'success': True,
+        'pedido_id': pedido.id,
+        'folio': f'PED-{pedido.id:05d}',
+        'cliente': pedido.cliente.razon_social if (pedido.cliente and pedido.cliente.razon_social) else (f'{pedido.cliente.nombre} {pedido.cliente.apellidos}'.strip() if pedido.cliente else ''),
+        'articulos': articulos_pedido,
+        'documentos': [_serializar_documento_pedido(d) for d in docs],
+    })
+
+
+@login_required(login_url='/login/')
+@require_sales_permission('pedidos', 'ver', json_response=True)
+@require_POST
+def subir_documento_pedido_ajax(request, pedido_id):
+    """Sube uno o varios documentos (PDF, Word, Imagen) a un pedido dentro de la carpeta del tenant."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'error': 'Empresa no identificada.'}, status=403)
+
+    pedido = get_object_or_404(Pedido, id=pedido_id, empresa=empresa_actual)
+    archivos = request.FILES.getlist('archivos') or request.FILES.getlist('archivo')
+    if not archivos:
+        return JsonResponse({'success': False, 'error': 'Selecciona al menos un archivo para subir.'}, status=400)
+
+    producto_obj = None
+    producto_id = request.POST.get('producto_id', '').strip()
+    if producto_id:
+        producto_obj = Producto.objects.filter(id=producto_id, empresa=empresa_actual).first()
+
+    creados = []
+    with transaction.atomic():
+        for f in archivos:
+            doc, err = _validar_y_guardar_documento_pedido(
+                pedido=pedido,
+                empresa=empresa_actual,
+                uploaded_file=f,
+                producto=producto_obj,
+                origen='interno',
+                usuario=request.user,
+            )
+            if err:
+                transaction.set_rollback(True)
+                return JsonResponse({'success': False, 'error': err}, status=400)
+            creados.append(_serializar_documento_pedido(doc))
+
+    total_docs = DocumentoPedido.objects.filter(pedido=pedido, empresa=empresa_actual).count()
+    return JsonResponse({
+        'success': True,
+        'documentos_agregados': creados,
+        'total_documentos': total_docs,
+    })
+
+
+@login_required(login_url='/login/')
+@require_sales_permission('pedidos', 'ver')
+def descargar_documento_pedido(request, doc_id):
+    """Descarga o previsualiza (?inline=1) un documento de pedido validando aislamiento multi-tenant."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        raise Http404('Empresa no encontrada.')
+
+    doc = get_object_or_404(DocumentoPedido, id=doc_id, empresa=empresa_actual)
+    if not doc.archivo or not os.path.isfile(doc.archivo.path):
+        raise Http404('El archivo físico no existe en el servidor.')
+
+    inline = request.GET.get('inline') == '1'
+    content_type, _ = mimetypes.guess_type(doc.nombre_original or doc.archivo.path)
+    content_type = content_type or 'application/octet-stream'
+
+    response = FileResponse(
+        open(doc.archivo.path, 'rb'),
+        as_attachment=not inline,
+        filename=doc.nombre_original,
+        content_type=content_type,
+    )
+    return response
+
+
+@login_required(login_url='/login/')
+@require_sales_permission('pedidos', 'ver', json_response=True)
+@require_POST
+def eliminar_documento_pedido_ajax(request, doc_id):
+    """Elimina un documento adjunto de un pedido (BD y archivo físico en carpeta del tenant)."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'error': 'Empresa no identificada.'}, status=403)
+
+    doc = get_object_or_404(DocumentoPedido, id=doc_id, empresa=empresa_actual)
+    pedido_id = doc.pedido_id
+    doc.delete()
+    total_docs = DocumentoPedido.objects.filter(pedido_id=pedido_id, empresa=empresa_actual).count()
+    return JsonResponse({
+        'success': True,
+        'pedido_id': pedido_id,
+        'total_documentos': total_docs,
+    })
+
 
 

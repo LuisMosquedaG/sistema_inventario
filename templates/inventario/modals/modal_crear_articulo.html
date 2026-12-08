@@ -275,15 +275,55 @@
                                 </div>
                             </div>
 
-                            <!-- LINEA 2: STOCK -->
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-6">
+                            <!-- LINEA 2: STOCK Y CONTROL DE INVENTARIO (FIFO/LIFO/FEFO + LOTE/SERIE/CADUCIDAD) -->
+                            <div class="row g-2 mb-2 align-items-center">
+                                <div class="col-md-3">
                                     <label class="form-label small text-muted mb-1">Stock Mínimo</label>
                                     <input type="number" name="stock_minimo" class="form-control form-control-sm" value="0">
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-3">
                                     <label class="form-label small text-muted mb-1">Stock Máximo</label>
                                     <input type="number" name="stock_maximo" class="form-control form-control-sm" value="1000">
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="row row-cols-3 g-1 ps-md-2">
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_fifo" id="checkFIFO" onchange="toggleFifoLifo('fifo')">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkFIFO" title="Primeras Entradas, Primeras Salidas">FIFO</label>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_lifo" id="checkLIFO" onchange="toggleFifoLifo('lifo')">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkLIFO" title="Últimas Entradas, Primeras Salidas">LIFO</label>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_fefo" id="checkFEFO" onchange="toggleFifoLifo('fefo')">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkFEFO" title="Primero que Caduca, Primero que Sale">FEFO</label>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_lote" id="checkLote">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkLote">Lote</label>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_serie" id="checkSerie">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkSerie">Serie</label>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" name="maneja_caducidad" id="checkCaducidad">
+                                                <label class="form-check-label small text-muted fw-bold" for="checkCaducidad">Caducidad</label>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -291,32 +331,12 @@
                             <div class="row g-2 pt-1">
                                 <div class="col-12 d-flex justify-content-around flex-wrap gap-2 py-1">
                                     <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_lote" id="checkLote">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkLote">Lote</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_serie" id="checkSerie">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkSerie">Serie</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_caducidad" id="checkCaducidad">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkCaducidad">Caducidad</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_fifo" id="checkFIFO" onchange="toggleFifoLifo('fifo')">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkFIFO" title="Primeras Entradas, Primeras Salidas">FIFO</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_lifo" id="checkLIFO" onchange="toggleFifoLifo('lifo')">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkLIFO" title="Últimas Entradas, Primeras Salidas">LIFO</label>
-                                    </div>
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" name="maneja_fefo" id="checkFEFO" onchange="toggleFifoLifo('fefo')">
-                                        <label class="form-check-label small text-muted fw-bold" for="checkFEFO" title="Primero que Caduca, Primero que Sale">FEFO</label>
-                                    </div>
-                                    <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="tiene_iva" id="checkIVA" checked onchange="toggleIVA(); actualizarCalculosPrecios();">
                                         <label class="form-check-label small text-muted fw-bold" for="checkIVA">IVA</label>
+                                    </div>
+                                    <div class="form-check form-switch" title="Permite adjuntar documentos (PDF, Word o Imagen) desde el E-commerce para este artículo.">
+                                        <input class="form-check-input" type="checkbox" name="permite_documentos" id="checkPermiteDocumentos">
+                                        <label class="form-check-label small text-muted fw-bold" for="checkPermiteDocumentos">Documentos</label>
                                     </div>
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="mostrar_en_pos" id="checkMostrarPOS" checked>

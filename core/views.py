@@ -54,9 +54,9 @@ def descargar_plantilla_articulos(request):
     groups = [
         {'title': 'Identificación', 'start_col': 1, 'end_col': 6},
         {'title': 'Clasificación', 'start_col': 7, 'end_col': 14},
-        {'title': 'Inventario y precios', 'start_col': 15, 'end_col': 27},
-        {'title': 'Códigos de barras', 'start_col': 28, 'end_col': 28},
-        {'title': 'Existencias', 'start_col': 29, 'end_col': 33},
+        {'title': 'Inventario y precios', 'start_col': 15, 'end_col': 28},
+        {'title': 'Códigos de barras', 'start_col': 29, 'end_col': 29},
+        {'title': 'Existencias', 'start_col': 30, 'end_col': 34},
     ]
 
     # Encabezados de columnas (Fila 2)
@@ -65,11 +65,11 @@ def descargar_plantilla_articulos(request):
         'Clave', 'Nombre*', 'Tipo', 'Descripción', 'Estado', 'Tipo de abastecimiento',
         # Clasificación (7-14)
         'Categoría', 'Subcategoría', 'Marca', 'Modelo', 'Línea', 'Unidad de medida', 'IVA (%)', 'IEPS (%)',
-        # Inventario y precios (15-27)
-        'Costo base*', 'Venta base*', 'Stock mínimo', 'Stock máximo', 'Lote', 'Serie', 'Caducidad', 'FIFO', 'LIFO', 'FEFO', 'IVA incluido', 'POS', 'Modificadores',
-        # Códigos de barras (28)
+        # Inventario y precios (15-28)
+        'Costo base*', 'Precio base*', 'Stock mínimo', 'Stock máximo', 'Lote', 'Serie', 'Caducidad', 'FIFO', 'LIFO', 'FEFO', 'IVA incluido', 'POS', 'Modificadores', 'Producción',
+        # Códigos de barras (29)
         'Código de barras (separar con ",")',
-        # Existencias (29-33)
+        # Existencias (30-34)
         'Existencias', 'Lote', 'Fecha de caducidad (YYYY-MM-DD)', 'Almacén', 'Sucursal'
     ]
 
@@ -80,7 +80,7 @@ def descargar_plantilla_articulos(request):
         # Clasificación
         'General', 'Subgeneral', 'Genérica', 'STD-100', 'Línea A', 'H87', 16, 0,
         # Inventario y precios
-        100.00, 150.00, 5, 100, 'si', 'no', 'si', 'si', 'no', 'no', 'si', 'si', 'no',
+        100.00, 150.00, 5, 100, 'si', 'no', 'si', 'si', 'no', 'no', 'si', 'si', 'no', 'si',
         # Códigos de barras
         '7501000123456, 7501000123457',
         # Existencias
@@ -136,13 +136,13 @@ def descargar_plantilla_articulos(request):
         elif col_idx in [13, 14]:  # IVA y IEPS
             cell.number_format = '0.00'
             cell.alignment = Alignment(horizontal='right', vertical='center')
-        elif col_idx in [17, 18, 29]:  # Stocks y Existencias
+        elif col_idx in [17, 18, 30]:  # Stocks y Existencias
             cell.number_format = '#,##0'
             cell.alignment = Alignment(horizontal='right', vertical='center')
-        elif col_idx in [1, 28, 30]:  # Clave, Códigos de barras, Lote
+        elif col_idx in [1, 29, 31]:  # Clave, Códigos de barras, Lote
             cell.number_format = '@'
             cell.alignment = Alignment(horizontal='center', vertical='center')
-        elif col_idx == 31:  # Fecha de caducidad
+        elif col_idx == 32:  # Fecha de caducidad
             cell.number_format = 'yyyy-mm-dd'
             cell.alignment = Alignment(horizontal='center', vertical='center')
         elif str(val).lower() in ['si', 'no', 'activo', 'compra', 'producto', 'stock', 'produccion', 'h87', 'e48']:
@@ -233,13 +233,13 @@ def descargar_plantilla_articulos(request):
     ws.add_data_validation(dv_abast)
     dv_abast.add('F3:F1000')
 
-    # Indicadores Booleanos Sí / No (Cols S a AA: S3:AA1000)
-    # Lote, Serie, Caducidad, FIFO, LIFO, FEFO, IVA incluido, POS, Modificadores
+    # Indicadores Booleanos Sí / No (Cols S a AB: S3:AB1000)
+    # Lote, Serie, Caducidad, FIFO, LIFO, FEFO, IVA incluido, POS, Modificadores, Producción
     dv_sino = DataValidation(type="list", formula1='"si,no"', allow_blank=True)
     dv_sino.error = 'Seleccione "si" o "no"'
     dv_sino.errorTitle = 'Opción inválida'
     ws.add_data_validation(dv_sino)
-    dv_sino.add('S3:AA1000')
+    dv_sino.add('S3:AB1000')
 
     # B) Catálogos dinámicos basados en la base de datos (con showErrorMessage=False para permitir altas manuales si se requiere)
     # Categoría (Col G: G3:G1000)
@@ -277,17 +277,17 @@ def descargar_plantilla_articulos(request):
     ws.add_data_validation(dv_udm)
     dv_udm.add('L3:L1000')
 
-    # Almacén (Col AF: AF3:AF1000)
+    # Almacén (Col AG: AG3:AG1000)
     dv_alm = DataValidation(type="list", formula1=f"Catalogos!$G$2:$G${len(almacenes_list)+1}", allow_blank=True)
     dv_alm.showErrorMessage = False
     ws.add_data_validation(dv_alm)
-    dv_alm.add('AF3:AF1000')
+    dv_alm.add('AG3:AG1000')
 
-    # Sucursal (Col AG: AG3:AG1000)
+    # Sucursal (Col AH: AH3:AH1000)
     dv_suc = DataValidation(type="list", formula1=f"Catalogos!$H$2:$H${len(sucursales_list)+1}", allow_blank=True)
     dv_suc.showErrorMessage = False
     ws.add_data_validation(dv_suc)
-    dv_suc.add('AG3:AG1000')
+    dv_suc.add('AH3:AH1000')
 
     # Asegurar que la hoja principal sea la que aparezca activa al abrir el archivo
     wb.active = ws
@@ -315,11 +315,19 @@ def importar_articulos_ajax(request):
             # Detectar si la fila 1 contiene nombres de grupos ("identificacion"...)
             first_row_txt = " ".join([str(c or '').lower() for c in rows[0][:8]])
             if 'identific' in first_row_txt:
+                header_row = rows[1] if len(rows) > 1 else rows[0]
                 data_rows = rows[2:]
                 start_excel_idx = 3
             else:
+                header_row = rows[0]
                 data_rows = rows[1:]
                 start_excel_idx = 2
+
+            non_empty_headers = [h for h in header_row if h is not None and str(h).strip() != '']
+            header_col_27 = str(header_row[27] or '').strip().lower() if len(header_row) > 27 else ''
+            has_produccion_col = ('producc' in header_col_27) or (
+                'barra' not in header_col_27 and len(non_empty_headers) >= 34
+            )
 
             def to_bool_val(val, default=False):
                 if val is None:
@@ -409,16 +417,26 @@ def importar_articulos_ajax(request):
                             val_fifo = to_bool_val(row[21]) if len(row) > 21 and row[21] is not None else None
                             val_lifo = to_bool_val(row[22]) if len(row) > 22 and row[22] is not None else None
                             val_fefo = to_bool_val(row[23]) if len(row) > 23 and row[23] is not None else None
-                            val_tiene_iva = to_bool_val(row[24]) if len(row) > 24 and row[24] is not None else None
-                            val_pos = to_bool_val(row[25]) if len(row) > 25 and row[25] is not None else None
-                            val_modificadores = to_bool_val(row[26]) if len(row) > 26 and row[26] is not None else None
+                            val_tiene_iva = to_bool_val(row[24], default=None) if len(row) > 24 and row[24] is not None else None
+                            val_pos = to_bool_val(row[25], default=None) if len(row) > 25 and row[25] is not None else None
+                            val_modificadores = to_bool_val(row[26], default=None) if len(row) > 26 and row[26] is not None else None
 
-                            val_barcodes = str(row[27] or '').strip() if len(row) > 27 else ''
-                            val_existencias = to_int_val(row[28]) if len(row) > 28 and row[28] is not None else 0
-                            val_lote_stock = str(row[29] or '').strip() if len(row) > 29 else ''
-                            val_caducidad_stock = parse_date_val(row[30]) if len(row) > 30 and row[30] is not None else None
-                            val_almacen_stock = str(row[31] or '').strip() if len(row) > 31 else ''
-                            val_sucursal_stock = str(row[32] or '').strip() if len(row) > 32 else ''
+                            if has_produccion_col:
+                                val_requiere_produccion = to_bool_val(row[27], default=None) if len(row) > 27 and row[27] is not None else None
+                                val_barcodes = str(row[28] or '').strip() if len(row) > 28 else ''
+                                val_existencias = to_int_val(row[29]) if len(row) > 29 and row[29] is not None else 0
+                                val_lote_stock = str(row[30] or '').strip() if len(row) > 30 else ''
+                                val_caducidad_stock = parse_date_val(row[31]) if len(row) > 31 and row[31] is not None else None
+                                val_almacen_stock = str(row[32] or '').strip() if len(row) > 32 else ''
+                                val_sucursal_stock = str(row[33] or '').strip() if len(row) > 33 else ''
+                            else:
+                                val_requiere_produccion = None
+                                val_barcodes = str(row[27] or '').strip() if len(row) > 27 else ''
+                                val_existencias = to_int_val(row[28]) if len(row) > 28 and row[28] is not None else 0
+                                val_lote_stock = str(row[29] or '').strip() if len(row) > 29 else ''
+                                val_caducidad_stock = parse_date_val(row[30]) if len(row) > 30 and row[30] is not None else None
+                                val_almacen_stock = str(row[31] or '').strip() if len(row) > 31 else ''
+                                val_sucursal_stock = str(row[32] or '').strip() if len(row) > 32 else ''
                         else:
                             # Formato anterior (17 columnas)
                             val_tipo = str(row[2] or '').strip().lower()
@@ -445,6 +463,7 @@ def importar_articulos_ajax(request):
                             val_tiene_iva = None
                             val_pos = None
                             val_modificadores = None
+                            val_requiere_produccion = None
                             val_estado = str(row[16] or '').strip().lower() if len(row) > 16 and row[16] is not None else ''
                             val_barcodes = ''
                             val_existencias = 0
@@ -507,6 +526,7 @@ def importar_articulos_ajax(request):
                             if val_tiene_iva is not None: producto.tiene_iva = val_tiene_iva
                             if val_pos is not None: producto.mostrar_en_pos = val_pos
                             if val_modificadores is not None: producto.permitir_modificadores = val_modificadores
+                            if val_requiere_produccion is not None: producto.requiere_produccion = val_requiere_produccion
 
                             producto.save()
                             actualizados += 1
@@ -550,6 +570,7 @@ def importar_articulos_ajax(request):
                                 tiene_iva=val_tiene_iva if val_tiene_iva is not None else True,
                                 mostrar_en_pos=val_pos if val_pos is not None else True,
                                 permitir_modificadores=val_modificadores if val_modificadores is not None else False,
+                                requiere_produccion=val_requiere_produccion if val_requiere_produccion is not None else True,
                             )
                             creados += 1
 
@@ -1016,6 +1037,7 @@ def crear_producto_ajax(request):
                 elif producto.maneja_lifo:
                     producto.maneja_fefo = False
                 producto.tiene_iva = request.POST.get('tiene_iva') == 'on'
+                producto.permite_documentos = request.POST.get('permite_documentos') == 'on'
                 producto.mostrar_en_pos = request.POST.get('mostrar_en_pos') == 'on'
                 producto.permitir_modificadores = request.POST.get('permitir_modificadores') == 'on'
                 if producto.tipo_abastecimiento == 'produccion':
@@ -1654,6 +1676,7 @@ def obtener_producto_json(request, producto_id):
             'maneja_lifo': producto.maneja_lifo,
             'maneja_fefo': producto.maneja_fefo,
             'tiene_iva': producto.tiene_iva,
+            'permite_documentos': producto.permite_documentos,
             'mostrar_en_pos': producto.mostrar_en_pos,
             'permitir_modificadores': producto.permitir_modificadores,
             'requiere_produccion': producto.requiere_produccion,
@@ -1713,6 +1736,7 @@ def actualizar_producto_ajax(request, producto_id):
                 elif producto.maneja_lifo:
                     producto.maneja_fefo = False
                 producto.tiene_iva = request.POST.get('tiene_iva') == 'on'
+                producto.permite_documentos = request.POST.get('permite_documentos') == 'on'
                 producto.mostrar_en_pos = request.POST.get('mostrar_en_pos') == 'on'
                 producto.permitir_modificadores = request.POST.get('permitir_modificadores') == 'on'
                 if producto.tipo_abastecimiento == 'produccion':
