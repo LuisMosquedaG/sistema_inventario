@@ -269,6 +269,7 @@
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            cursor: pointer;
         }
         .product-img {
             width: 100%;
@@ -457,6 +458,97 @@
             justify-content: center;
             border: 1.5px solid #ffffff;
             line-height: 1;
+        }
+
+        /* MODAL DETALLE DE PRODUCTO */
+        .product-detail-img-stage {
+            position: relative;
+            width: 100%;
+            height: 290px;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            overflow: hidden;
+        }
+        .product-detail-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 12px;
+        }
+        .product-detail-img-empty {
+            font-size: 4rem;
+            color: #cbd5e1;
+        }
+        .product-detail-close-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            background: rgba(255, 255, 255, 0.92);
+            color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+            transition: all 0.15s ease;
+            z-index: 2;
+        }
+        .product-detail-close-btn:hover {
+            background: #ffffff;
+            color: #0f172a;
+            transform: scale(1.06);
+        }
+        .product-detail-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--brand-dark);
+            background: var(--brand-light);
+            border: 1px solid rgba(0, 184, 185, 0.25);
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+        .product-detail-desc {
+            font-size: 0.88rem;
+            color: #475569;
+            line-height: 1.5;
+            white-space: pre-line;
+            max-height: 150px;
+            overflow-y: auto;
+            background: #f8fafc;
+            border: 1px solid #eef2f6;
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .product-detail-actions .btn-add-cart,
+        .product-detail-actions .qty-stepper {
+            height: 44px;
+            font-size: 0.92rem;
+            border-radius: 12px;
+        }
+        .product-detail-actions .qty-btn {
+            width: 36px;
+            height: 36px;
+            font-size: 1rem;
+        }
+        .product-detail-actions .qty-display {
+            font-size: 1rem;
+        }
+        .product-detail-actions .btn-doc-plus {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            font-size: 1.1rem;
         }
         .doc-badge-corner {
             position: absolute;
@@ -833,7 +925,7 @@
             <div class="carousel-track">
                 {% for p in productos_mas_vendidos %}
                 <div class="product-card" data-product-id="{{ p.id }}">
-                    <div class="product-img-wrapper">
+                    <div class="product-img-wrapper" onclick="abrirModalDetalleProducto({{ p.id }})" role="button" title="Ver detalle del producto">
                         {% if p.imagen_url %}
                             <img src="{{ p.imagen_url }}" alt="{{ p.nombre }}" class="product-img" loading="lazy">
                         {% else %}
@@ -897,7 +989,7 @@
             <div class="carousel-track">
                 {% for p in cat.productos %}
                 <div class="product-card" data-product-id="{{ p.id }}">
-                    <div class="product-img-wrapper">
+                    <div class="product-img-wrapper" onclick="abrirModalDetalleProducto({{ p.id }})" role="button" title="Ver detalle del producto">
                         {% if p.imagen_url %}
                             <img src="{{ p.imagen_url }}" alt="{{ p.nombre }}" class="product-img" loading="lazy">
                         {% else %}
@@ -1084,6 +1176,38 @@
                         Cancelar
                     </button>
                     {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALLE DE PRODUCTO -->
+    <div class="modal fade" id="modalDetalleProducto" tabindex="-1" aria-labelledby="detalleProductoNombre" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 450px;">
+            <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 22px;">
+                <div class="product-detail-img-stage">
+                    <span class="stock-badge-pill" id="detalleProductoStockBadge"></span>
+                    <button type="button" class="product-detail-close-btn" data-bs-dismiss="modal" aria-label="Cerrar">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                    <div id="detalleProductoImgBox" class="w-100 h-100 d-flex align-items-center justify-content-center">
+                        <!-- Imagen o icono -->
+                    </div>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-2 d-flex align-items-center flex-wrap gap-2">
+                        <span class="product-detail-brand d-none" id="detalleProductoMarca"></span>
+                        <span class="badge bg-light text-muted border rounded-pill d-none" id="detalleProductoCategoria" style="font-size: 0.7rem; font-weight: 600;"></span>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-2 lh-sm" id="detalleProductoNombre"></h5>
+                    <div class="product-price mb-3" style="font-size: 1.25rem;" id="detalleProductoPrecio"></div>
+                    <div class="mb-3">
+                        <div class="text-muted text-uppercase fw-bold mb-1" style="font-size: 0.68rem; letter-spacing: 0.5px;">Descripción</div>
+                        <div class="product-detail-desc" id="detalleProductoDescripcion"></div>
+                    </div>
+                    <div class="product-detail-actions pt-1">
+                        <div class="action-btn-container" id="detalleProductoAcciones"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1563,7 +1687,7 @@
 
                 html += `
                     <div class="product-card grid-card" data-product-id="${p.id}">
-                        <div class="product-img-wrapper">
+                        <div class="product-img-wrapper" onclick="abrirModalDetalleProducto(${p.id})" role="button" title="Ver detalle del producto">
                             ${imgHtml}
                             ${stockBadge}
                             ${docCorner}
@@ -1697,7 +1821,84 @@
             renderizarItemsModal();
         }
 
-        // 4. MODAL DEL CARRITO Y CHECKOUT
+        // 4. MODAL DETALLE DE PRODUCTO Y CARRITO
+        let modalDetalleProductoObj = null;
+
+        function abrirModalDetalleProducto(prodId) {
+            const p = PRODUCTOS_CATALOGO.find(x => x.id === prodId);
+            if (!p) return;
+
+            const modalEl = document.getElementById('modalDetalleProducto');
+            if (!modalEl) return;
+
+            const imgBox = document.getElementById('detalleProductoImgBox');
+            const stockBadge = document.getElementById('detalleProductoStockBadge');
+            const marcaEl = document.getElementById('detalleProductoMarca');
+            const catEl = document.getElementById('detalleProductoCategoria');
+            const nombreEl = document.getElementById('detalleProductoNombre');
+            const precioEl = document.getElementById('detalleProductoPrecio');
+            const descEl = document.getElementById('detalleProductoDescripcion');
+            const accionesWrap = modalEl.querySelector('.product-detail-actions');
+
+            // Foto grande o placeholder
+            if (p.imagen_url) {
+                imgBox.innerHTML = `<img src="${escaparHtmlDoc(p.imagen_url)}" alt="${escaparHtmlDoc(p.nombre)}" class="product-detail-img">`;
+            } else {
+                imgBox.innerHTML = `<div class="product-detail-img-empty"><i class="bi bi-box-seam"></i></div>`;
+            }
+
+            // Badge de stock
+            if (p.tiene_stock) {
+                stockBadge.className = 'stock-badge-pill badge-instock';
+                stockBadge.textContent = 'Stock';
+            } else {
+                stockBadge.className = 'stock-badge-pill badge-outstock';
+                stockBadge.textContent = 'Bajo pedido';
+            }
+
+            // Marca y categoría
+            if (p.marca && p.marca.trim()) {
+                marcaEl.textContent = p.marca.trim();
+                marcaEl.classList.remove('d-none');
+            } else {
+                marcaEl.textContent = '';
+                marcaEl.classList.add('d-none');
+            }
+
+            if (p.categoria && p.categoria.trim()) {
+                catEl.textContent = p.categoria.trim();
+                catEl.classList.remove('d-none');
+            } else {
+                catEl.textContent = '';
+                catEl.classList.add('d-none');
+            }
+
+            // Nombre y precio
+            nombreEl.textContent = p.nombre || '';
+            const precioAnteriorHtml = p.tiene_descuento_lista
+                ? `<span class="text-muted text-decoration-line-through ms-2" style="font-size: 0.85rem; font-weight: 500;">$${p.precio_base.toFixed(2)}</span>`
+                : '';
+            precioEl.innerHTML = `$${p.precio_venta.toFixed(2)} <span class="product-unit">/ ${escaparHtmlDoc(p.unidad_medida)}</span>${precioAnteriorHtml}`;
+
+            // Descripción
+            if (p.descripcion && p.descripcion.trim()) {
+                descEl.textContent = p.descripcion.trim();
+                descEl.classList.remove('text-muted', 'fst-italic');
+            } else {
+                descEl.textContent = 'Sin descripción disponible.';
+                descEl.classList.add('text-muted', 'fst-italic');
+            }
+
+            // Botones de agregar (sincronizados en vivo con actualizarUI)
+            const cant = carrito[p.id] || 0;
+            accionesWrap.innerHTML = `<div class="action-btn-container" id="actionBtn_modal_${p.id}">${construirControlesProductoHtml(p, cant)}</div>`;
+
+            if (!modalDetalleProductoObj) {
+                modalDetalleProductoObj = new bootstrap.Modal(modalEl);
+            }
+            modalDetalleProductoObj.show();
+        }
+
         let modalCarritoObj = null;
 
         function abrirModalCarrito() {
