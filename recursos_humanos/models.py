@@ -14,6 +14,10 @@ def upload_to_beneficiario_doc(instance, filename):
     subdominio = instance.empresa.subdominio
     return f'tenants/{subdominio}/beneficiarios/documentos/{filename}'
 
+def upload_to_empleado_foto_referencia(instance, filename):
+    subdominio = instance.empresa.subdominio if instance.empresa else 'default'
+    return f'tenants/{subdominio}/empleados/rostro/{filename}'
+
 class Empleado(models.Model):
     # Opciones
     GENERO_CHOICES = [
@@ -167,6 +171,24 @@ class Empleado(models.Model):
     dispositivo_token = models.CharField(max_length=64, blank=True, null=True, verbose_name="Token de Dispositivo Vinculado")
     dispositivo_nombre = models.CharField(max_length=150, blank=True, null=True, verbose_name="Dispositivo Vinculado")
     dispositivo_vinculado_en = models.DateTimeField(blank=True, null=True, verbose_name="Fecha de Vinculación")
+
+    # 8. PERFIL BIOMÉTRICO FACIAL (CHECADOR - FOTO ÚNICA DE REFERENCIA)
+    foto_referencia = models.ImageField(
+        upload_to=upload_to_empleado_foto_referencia,
+        blank=True,
+        null=True,
+        verbose_name="Foto Facial de Referencia"
+    )
+    descriptor_facial = models.JSONField(
+        blank=True,
+        null=True,
+        verbose_name="Descriptor Facial (128-D)"
+    )
+    rostro_registrado_en = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name="Fecha de Registro Facial"
+    )
 
     def __str__(self):
         return f"{self.num_empleado} - {self.nombre} {self.apellido_paterno}"
@@ -1190,6 +1212,9 @@ class AsistenciaEmpleado(models.Model):
     precision_gps = models.FloatField(null=True, blank=True, verbose_name="Precisión GPS (m)")
 
     foto = models.ImageField(upload_to=upload_to_asistencia_foto, null=True, blank=True, verbose_name="Fotografía")
+    verificacion_facial = models.BooleanField(default=False, verbose_name="Verificación Facial Exitosa")
+    similitud_facial = models.FloatField(null=True, blank=True, verbose_name="Similitud Facial (%)")
+    prueba_vida_superada = models.BooleanField(default=False, verbose_name="Prueba de Vida Superada")
     ip_address = models.GenericIPAddressField(null=True, blank=True, verbose_name="Dirección IP")
     user_agent = models.CharField(max_length=255, blank=True, null=True, verbose_name="Dispositivo / Navegador")
     dispositivo_token = models.CharField(max_length=64, blank=True, null=True, verbose_name="Token de Dispositivo")

@@ -145,6 +145,77 @@
         transform: scaleX(-1);
     }
 
+    .face-guide-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        padding: 16px;
+    }
+
+    .face-guide-oval {
+        width: 58%;
+        max-width: 210px;
+        aspect-ratio: 3 / 4;
+        border-radius: 50% / 48%;
+        border: 3px dashed rgba(255, 255, 255, 0.72);
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.36);
+        transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+    .face-guide-oval.state-liveness {
+        border-style: solid;
+        border-color: #00b8b9;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.38), 0 0 22px rgba(0, 184, 185, 0.55);
+    }
+    .face-guide-oval.state-success {
+        border-style: solid;
+        border-color: #10b981;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.38), 0 0 24px rgba(16, 185, 129, 0.65);
+    }
+    .face-guide-oval.state-error {
+        border-style: solid;
+        border-color: #ef4444;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42), 0 0 22px rgba(239, 68, 68, 0.55);
+    }
+
+    .face-live-pill {
+        position: absolute;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        background: rgba(15, 23, 42, 0.84);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 12px;
+        padding: 9px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-align: center;
+        z-index: 3;
+    }
+    .face-step-bar {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .face-step-dot {
+        flex: 1;
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.22);
+        transition: background-color 0.25s ease;
+    }
+    .face-step-dot.active {
+        background: #00b8b9;
+    }
+    .face-step-dot.done {
+        background: #10b981;
+    }
+
     .timeline-item {
         border-left: 3px solid var(--brand-color);
         padding-left: 0.85rem;
@@ -197,6 +268,16 @@
                                 {% endif %}
                             </span>
                         </span>
+                        <span id="badgeFaceStatus" class="sensor-badge {% if tiene_rostro_registrado %}bg-success bg-opacity-10 text-success border border-success{% else %}bg-warning bg-opacity-10 text-warning-emphasis border border-warning{% endif %}">
+                            <i class="bi bi-person-bounding-box flex-shrink-0"></i>
+                            <span id="txtFaceStatus">
+                                {% if tiene_rostro_registrado %}
+                                Rostro: Registrado
+                                {% else %}
+                                Rostro: Se registrará hoy
+                                {% endif %}
+                            </span>
+                        </span>
                     </div>
                 </div>
             </div>
@@ -231,7 +312,7 @@
                             <div>
                                 <div class="fw-bold fs-6">Entrada Laboral</div>
                                 <div class="small checada-sub">
-                                    <i class="bi bi-camera-fill me-1"></i>Foto frontal + <i class="bi bi-geo-alt-fill"></i> Ubicación + Hora
+                                    <i class="bi bi-person-bounding-box me-1"></i>{% if tiene_rostro_registrado %}Verificación facial{% else %}Registro facial único{% endif %} + <i class="bi bi-geo-alt-fill"></i> Ubicación
                                 </div>
                             </div>
                         </div>
@@ -289,7 +370,7 @@
                             <div>
                                 <div class="fw-bold fs-6">Salida de Jornada Laboral</div>
                                 <div class="small checada-sub">
-                                    <i class="bi bi-camera-fill me-1"></i>Foto frontal + <i class="bi bi-geo-alt-fill"></i> Ubicación + Hora
+                                    <i class="bi bi-person-bounding-box me-1"></i>{% if tiene_rostro_registrado %}Verificación facial{% else %}Registro facial único{% endif %} + <i class="bi bi-geo-alt-fill"></i> Ubicación
                                 </div>
                             </div>
                         </div>
@@ -328,7 +409,11 @@
                                     {% endif %}
                                 </div>
                             </div>
-                            {% if r.foto %}
+                            {% if r.verificacion_facial %}
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1" style="font-size: 0.72rem;" title="Identidad verificada por reconocimiento facial">
+                                <i class="bi bi-shield-check me-1"></i>Rostro{% if r.similitud_facial %} {{ r.similitud_facial|floatformat:0 }}%{% endif %}
+                            </span>
+                            {% elif r.foto %}
                             <img src="{{ r.foto.url }}" alt="Foto {{ r.get_tipo_display }}" class="rounded-3 border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;">
                             {% else %}
                             <span class="badge bg-light text-secondary border">GPS</span>
@@ -386,25 +471,42 @@
     </div>
 </div>
 
-<!-- MODAL CÁMARA FRONTAL (PARA ENTRADA / SALIDA LABORAL) -->
+<!-- MODAL VERIFICACIÓN BIOMÉTRICA FACIAL (PARA ENTRADA / SALIDA LABORAL) -->
 <div class="modal fade" id="modalCamaraChecada" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="modal-header bg-white border-bottom py-3">
                 <div>
                     <h6 class="modal-title fw-bold text-dark mb-0" id="tituloModalCamara">
-                        <i class="bi bi-camera-fill me-2 text-brand"></i>Verificación Biométrica
+                        <i class="bi bi-person-bounding-box me-2 text-brand"></i>Verificación Facial
                     </h6>
-                    <small class="text-muted" id="subtituloModalCamara">Toma tu foto frontal para registrar tu checada</small>
+                    <small class="text-muted" id="subtituloModalCamara">
+                        {% if tiene_rostro_registrado %}
+                            Coloca tu rostro en el óvalo para validar tu identidad
+                        {% else %}
+                            Primer registro: se guardará tu rostro 1 sola vez como referencia
+                        {% endif %}
+                    </small>
                 </div>
                 <button type="button" class="btn-close" onclick="cerrarModalCamara()"></button>
             </div>
             <div class="modal-body p-3 bg-light">
                 <div class="video-preview-box mb-3 shadow-sm">
                     <video id="videoCamara" playsinline muted autoplay></video>
-                    <div id="camaraCargando" class="position-absolute text-white text-center px-3">
+                    <div class="face-guide-overlay">
+                        <div class="face-guide-oval" id="faceGuideOval"></div>
+                    </div>
+                    <div id="camaraCargando" class="position-absolute text-white text-center px-3" style="z-index: 4;">
                         <div class="spinner-border spinner-border-sm text-info mb-2"></div>
-                        <div class="small">Iniciando cámara frontal...</div>
+                        <div class="small" id="txtCamaraCargando">Iniciando cámara y reconocimiento facial...</div>
+                    </div>
+                    <div class="face-live-pill d-none" id="faceLivePill">
+                        <div id="faceLiveText">Coloca tu rostro dentro del óvalo</div>
+                        <div class="face-step-bar">
+                            <span class="face-step-dot" id="faceStep1"></span>
+                            <span class="face-step-dot" id="faceStep2"></span>
+                            <span class="face-step-dot" id="faceStep3"></span>
+                        </div>
                     </div>
                 </div>
                 <canvas id="canvasCaptura" class="d-none"></canvas>
@@ -413,24 +515,74 @@
 
                 <div class="d-flex align-items-center justify-content-between bg-white border rounded-3 px-3 py-2 small mb-1">
                     <span class="text-muted"><i class="bi bi-geo-alt-fill text-brand me-1"></i>Ubicación GPS:</span>
-                    <span class="fw-bold text-dark" id="modalGpsCoords">Obteniendo coordenadas...</span>
+                    <span class="fw-bold text-dark text-end ms-2" id="modalGpsCoords">Obteniendo coordenadas...</span>
                 </div>
             </div>
             <div class="modal-footer bg-white border-top p-3 d-flex justify-content-between">
                 <button type="button" class="btn btn-light btn-sm text-secondary px-3" onclick="cerrarModalCamara()">Cancelar</button>
-                <button type="button" class="btn btn-brand btn-sm fw-bold px-4 py-2" id="btnConfirmarFotoChecada" onclick="capturarYEnviar()">
-                    <i class="bi bi-camera-fill me-1"></i> Capturar Foto y Registrar
+                <button type="button" class="btn btn-brand btn-sm fw-bold px-4 py-2 d-none" id="btnReintentarBiometria" onclick="reiniciarEscaneoFacial()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Reintentar Verificación
                 </button>
             </div>
         </div>
     </div>
 </div>
 
+<!-- Motor de reconocimiento facial en el navegador (sin sobrecargar el servidor) -->
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
 <script>
+    const TIENE_ROSTRO_REGISTRADO = {% if tiene_rostro_registrado %}true{% else %}false{% endif %};
+    const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
     let streamCamara = null;
     let tipoPendiente = null;
     let gpsActual = { lat: null, lng: null, accuracy: null, direccion: null };
     let cacheDireccion = { key: null, direccion: null };
+
+    // Estado del motor biométrico
+    let modelosCargados = false;
+    let promesaModelos = null;
+    let escaneoActivo = false;
+    let escaneoToken = 0;
+    let estadoLiveness = null;
+
+    function esperarFaceApiGlobal(timeoutMs = 15000) {
+        return new Promise((resolve, reject) => {
+            if (window.faceapi) return resolve(window.faceapi);
+            const start = Date.now();
+            const timer = setInterval(() => {
+                if (window.faceapi) {
+                    clearInterval(timer);
+                    resolve(window.faceapi);
+                } else if (Date.now() - start > timeoutMs) {
+                    clearInterval(timer);
+                    reject(new Error('No se pudo cargar el módulo de reconocimiento facial. Verifica tu conexión a internet.'));
+                }
+            }, 120);
+        });
+    }
+
+    function cargarModelosFaciales() {
+        if (modelosCargados) return Promise.resolve();
+        if (promesaModelos) return promesaModelos;
+
+        promesaModelos = (async () => {
+            const api = await esperarFaceApiGlobal();
+            await Promise.all([
+                api.nets.tinyFaceDetector.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceRecognitionNet.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceExpressionNet.loadFromUri(FACE_MODELS_URL),
+            ]);
+            modelosCargados = true;
+        })().catch((err) => {
+            promesaModelos = null;
+            throw err;
+        });
+
+        return promesaModelos;
+    }
 
     function actualizarReloj() {
         const ahora = new Date();
@@ -442,12 +594,15 @@
     setInterval(actualizarReloj, 1000);
     actualizarReloj();
 
-    // Verificar HTTPS para cámara y GPS en móvil
+    // Verificar HTTPS para cámara y GPS en móvil + precargar modelos faciales en segundo plano
     document.addEventListener('DOMContentLoaded', function() {
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
             document.getElementById('alertaHttps').classList.remove('d-none');
         }
         obtenerUbicacionGPS(false);
+        setTimeout(() => {
+            cargarModelosFaciales().catch(() => {});
+        }, 600);
     });
 
     async function obtenerDireccionDesdeGPS(lat, lng) {
@@ -590,23 +745,29 @@
                 'regreso_comer': '¿Confirmas tu Regreso de Comer?'
             };
             if (!confirm(labels[tipo] || '¿Confirmar registro?')) return;
-            await enviarRegistroChecada(tipo, coords, null);
+            await enviarRegistroChecada(tipo, coords, null, null, false);
             return;
         }
 
-        // Entrada / Salida laboral: abrir cámara frontal
+        // Entrada / Salida laboral: abrir verificación facial + prueba de vida
         const modalEl = document.getElementById('modalCamaraChecada');
         const titulo = document.getElementById('tituloModalCamara');
         const errorBox = document.getElementById('alertaCamaraError');
         const loadingBox = document.getElementById('camaraCargando');
-        const btnConfirm = document.getElementById('btnConfirmarFotoChecada');
+        const txtCargando = document.getElementById('txtCamaraCargando');
+        const livePill = document.getElementById('faceLivePill');
+        const btnRetry = document.getElementById('btnReintentarBiometria');
 
         titulo.innerHTML = tipo === 'entrada_laboral'
-            ? '<i class="bi bi-box-arrow-in-right me-2 text-brand"></i>Foto de Entrada Laboral'
-            : '<i class="bi bi-box-arrow-right me-2 text-brand"></i>Foto de Salida Laboral';
+            ? `<i class="bi bi-person-bounding-box me-2 text-brand"></i>${TIENE_ROSTRO_REGISTRADO ? 'Verificación Facial — Entrada' : 'Registro Facial Único — Entrada'}`
+            : `<i class="bi bi-person-bounding-box me-2 text-brand"></i>${TIENE_ROSTRO_REGISTRADO ? 'Verificación Facial — Salida' : 'Registro Facial Único — Salida'}`;
+
         errorBox.classList.add('d-none');
+        livePill.classList.add('d-none');
+        btnRetry.classList.add('d-none');
         loadingBox.classList.remove('d-none');
-        btnConfirm.disabled = true;
+        if (txtCargando) txtCargando.textContent = 'Iniciando cámara y reconocimiento facial...';
+        actualizarEstadoVisualEscaneo('waiting', 'Coloca tu rostro dentro del óvalo', 0);
 
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
@@ -615,25 +776,267 @@
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 throw new Error('Tu navegador no permite acceso a la cámara (verifica que estés usando HTTPS).');
             }
-            streamCamara = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'user' }, width: { ideal: 720 }, height: { ideal: 960 } },
-                audio: false
-            });
+
+            // Iniciar cámara y cargar modelos de IA en paralelo
+            const [stream] = await Promise.all([
+                navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 800 } },
+                    audio: false
+                }),
+                cargarModelosFaciales()
+            ]);
+
+            streamCamara = stream;
             const video = document.getElementById('videoCamara');
             video.srcObject = streamCamara;
-            video.onloadedmetadata = () => {
-                video.play();
-                loadingBox.classList.add('d-none');
-                btnConfirm.disabled = false;
-            };
+            await new Promise((resolve) => {
+                if (video.readyState >= 1) return resolve();
+                video.onloadedmetadata = () => resolve();
+            });
+            await video.play();
+
+            loadingBox.classList.add('d-none');
+            livePill.classList.remove('d-none');
+            iniciarEscaneoFacial();
         } catch (err) {
             loadingBox.classList.add('d-none');
-            errorBox.textContent = err.message || 'No se pudo acceder a la cámara frontal. Revisa los permisos del navegador.';
+            errorBox.textContent = err.message || 'No se pudo acceder a la cámara frontal o cargar el reconocimiento facial.';
             errorBox.classList.remove('d-none');
+            btnRetry.classList.remove('d-none');
+        }
+    }
+
+    function actualizarEstadoVisualEscaneo(estado, texto, pasoCompletado) {
+        const oval = document.getElementById('faceGuideOval');
+        const liveText = document.getElementById('faceLiveText');
+        const s1 = document.getElementById('faceStep1');
+        const s2 = document.getElementById('faceStep2');
+        const s3 = document.getElementById('faceStep3');
+
+        if (oval) {
+            oval.classList.remove('state-liveness', 'state-success', 'state-error');
+            if (estado === 'liveness') oval.classList.add('state-liveness');
+            else if (estado === 'success') oval.classList.add('state-success');
+            else if (estado === 'error') oval.classList.add('state-error');
+        }
+        if (liveText) liveText.innerHTML = texto;
+
+        [s1, s2, s3].forEach((el, idx) => {
+            if (!el) return;
+            el.classList.remove('active', 'done');
+            const num = idx + 1;
+            if (pasoCompletado >= num) el.classList.add('done');
+            else if (pasoCompletado + 1 === num && estado !== 'waiting' && estado !== 'error') el.classList.add('active');
+        });
+    }
+
+    function calcularRatioNariz(landmarks) {
+        const leftEye = landmarks.getLeftEye();
+        const rightEye = landmarks.getRightEye();
+        const nose = landmarks.getNose();
+        if (!leftEye.length || !rightEye.length || !nose.length) return 0.5;
+
+        const avgX = (pts) => pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
+        const eyeLX = avgX(leftEye);
+        const eyeRX = avgX(rightEye);
+        const noseTipX = nose[3] ? nose[3].x : avgX(nose);
+        const distEyes = Math.abs(eyeRX - eyeLX);
+        if (distEyes < 10) return 0.5;
+        return (noseTipX - Math.min(eyeLX, eyeRX)) / distEyes;
+    }
+
+    function reiniciarEscaneoFacial() {
+        const errorBox = document.getElementById('alertaCamaraError');
+        const btnRetry = document.getElementById('btnReintentarBiometria');
+        errorBox.classList.add('d-none');
+        btnRetry.classList.add('d-none');
+        if (!streamCamara) {
+            iniciarChecada(tipoPendiente, true);
+            return;
+        }
+        iniciarEscaneoFacial();
+    }
+
+    function iniciarEscaneoFacial() {
+        escaneoActivo = true;
+        escaneoToken += 1;
+        const miToken = escaneoToken;
+
+        // Elegir reto aleatorio rápido de prueba de vida
+        const retoTipo = Math.random() < 0.5 ? 'turn_head' : 'smile';
+        estadoLiveness = {
+            fase: 'centrar',       // 'centrar' -> 'reto' -> 'frontal_final' -> 'enviando'
+            reto: retoTipo,
+            baseRatio: null,
+            framesFrontal: 0,
+            framesRetoOk: 0,
+            framesFinalOk: 0,
+            iniciadoEn: Date.now()
+        };
+
+        actualizarEstadoVisualEscaneo('waiting', '<i class="bi bi-person-bounding-box me-1"></i>Coloca tu rostro centrado en el óvalo', 0);
+        cicloDeteccionFacial(miToken);
+    }
+
+    async function cicloDeteccionFacial(miToken) {
+        if (!escaneoActivo || miToken !== escaneoToken) return;
+
+        const video = document.getElementById('videoCamara');
+        if (!video || !video.videoWidth || video.paused) {
+            setTimeout(() => cicloDeteccionFacial(miToken), 180);
+            return;
+        }
+
+        try {
+            const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+            const detecciones = await faceapi
+                .detectAllFaces(video, opts)
+                .withFaceLandmarks(true)
+                .withFaceExpressions();
+
+            if (!escaneoActivo || miToken !== escaneoToken) return;
+
+            if (!detecciones || detecciones.length === 0) {
+                estadoLiveness.framesFrontal = 0;
+                actualizarEstadoVisualEscaneo('waiting', '<i class="bi bi-search me-1"></i>Acerca y centra tu rostro con buena luz', estadoLiveness.fase === 'centrar' ? 0 : 1);
+                setTimeout(() => cicloDeteccionFacial(miToken), 160);
+                return;
+            }
+
+            if (detecciones.length > 1) {
+                actualizarEstadoVisualEscaneo('error', '<i class="bi bi-people-fill me-1"></i>Solo debe aparecer una persona en cámara', 0);
+                setTimeout(() => cicloDeteccionFacial(miToken), 220);
+                return;
+            }
+
+            const det = detecciones[0];
+            const box = det.detection.box;
+            const ratio = calcularRatioNariz(det.landmarks);
+            const esFrontal = ratio >= 0.37 && ratio <= 0.63;
+            const happy = (det.expressions && det.expressions.happy) ? det.expressions.happy : 0;
+
+            // Validar tamaño mínimo del rostro (evitar rostros demasiado lejanos)
+            const anchoRel = box.width / video.videoWidth;
+            if (anchoRel < 0.16) {
+                actualizarEstadoVisualEscaneo('waiting', '<i class="bi bi-zoom-in me-1"></i>Acércate un poco más a la cámara', 0);
+                setTimeout(() => cicloDeteccionFacial(miToken), 160);
+                return;
+            }
+
+            // FASE 1: Centrar rostro frontal inicial
+            if (estadoLiveness.fase === 'centrar') {
+                if (esFrontal) {
+                    estadoLiveness.framesFrontal += 1;
+                    if (estadoLiveness.framesFrontal >= 2) {
+                        estadoLiveness.baseRatio = ratio;
+                        estadoLiveness.fase = 'reto';
+                        const textoReto = estadoLiveness.reto === 'smile'
+                            ? '<i class="bi bi-emoji-smile me-1"></i>Prueba de vida: Sonríe brevemente'
+                            : '<i class="bi bi-arrow-left-right me-1"></i>Prueba de vida: Gira un poco tu cabeza a un lado';
+                        actualizarEstadoVisualEscaneo('liveness', textoReto, 1);
+                    }
+                } else {
+                    estadoLiveness.framesFrontal = 0;
+                    actualizarEstadoVisualEscaneo('waiting', '<i class="bi bi-person-bounding-box me-1"></i>Mira de frente a la cámara', 0);
+                }
+                setTimeout(() => cicloDeteccionFacial(miToken), 140);
+                return;
+            }
+
+            // FASE 2: Validar gesto de prueba de vida
+            if (estadoLiveness.fase === 'reto') {
+                let gestoDetectado = false;
+                if (estadoLiveness.reto === 'smile') {
+                    gestoDetectado = happy >= 0.58;
+                } else {
+                    const deltaRatio = Math.abs(ratio - (estadoLiveness.baseRatio || 0.5));
+                    gestoDetectado = deltaRatio >= 0.13 || ratio < 0.33 || ratio > 0.67;
+                }
+
+                if (gestoDetectado) {
+                    estadoLiveness.framesRetoOk += 1;
+                    if (estadoLiveness.framesRetoOk >= 2) {
+                        estadoLiveness.fase = 'frontal_final';
+                        actualizarEstadoVisualEscaneo('liveness', '<i class="bi bi-check-circle me-1"></i>¡Listo! Ahora mira de frente un segundo...', 2);
+                    }
+                } else {
+                    const textoReto = estadoLiveness.reto === 'smile'
+                        ? '<i class="bi bi-emoji-smile me-1"></i>Prueba de vida: Sonríe brevemente'
+                        : '<i class="bi bi-arrow-left-right me-1"></i>Prueba de vida: Gira un poco tu cabeza a un lado';
+                    actualizarEstadoVisualEscaneo('liveness', textoReto, 1);
+                }
+                setTimeout(() => cicloDeteccionFacial(miToken), 140);
+                return;
+            }
+
+            // FASE 3: Volver al frente, extraer firma facial 128-D y validar en servidor
+            if (estadoLiveness.fase === 'frontal_final') {
+                if (!esFrontal) {
+                    actualizarEstadoVisualEscaneo('liveness', '<i class="bi bi-person-bounding-box me-1"></i>Vuelve a mirar de frente a la cámara', 2);
+                    setTimeout(() => cicloDeteccionFacial(miToken), 140);
+                    return;
+                }
+
+                estadoLiveness.framesFinalOk += 1;
+                if (estadoLiveness.framesFinalOk < 2) {
+                    setTimeout(() => cicloDeteccionFacial(miToken), 120);
+                    return;
+                }
+
+                estadoLiveness.fase = 'enviando';
+                escaneoActivo = false;
+                actualizarEstadoVisualEscaneo('success', '<span class="spinner-border spinner-border-sm me-2"></span>Analizando y validando identidad...', 3);
+
+                const fullDet = await faceapi
+                    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }))
+                    .withFaceLandmarks(true)
+                    .withFaceDescriptor();
+
+                if (miToken !== escaneoToken) return;
+
+                if (!fullDet || !fullDet.descriptor) {
+                    estadoLiveness.fase = 'frontal_final';
+                    estadoLiveness.framesFinalOk = 0;
+                    escaneoActivo = true;
+                    actualizarEstadoVisualEscaneo('liveness', 'Mantén tu rostro firme mirando al frente...', 2);
+                    setTimeout(() => cicloDeteccionFacial(miToken), 180);
+                    return;
+                }
+
+                const descriptorArray = Array.from(fullDet.descriptor);
+                let fotoRefBlob = null;
+
+                // Solo se captura y guarda 1 foto de referencia la PRIMERA vez (enrolamiento inicial)
+                if (!TIENE_ROSTRO_REGISTRADO) {
+                    fotoRefBlob = await capturarFotoReferenciaDesdeVideo(video);
+                    if (!fotoRefBlob) {
+                        const errorBox = document.getElementById('alertaCamaraError');
+                        errorBox.textContent = 'No se pudo capturar la imagen de referencia. Intenta de nuevo.';
+                        errorBox.classList.remove('d-none');
+                        document.getElementById('btnReintentarBiometria').classList.remove('d-none');
+                        actualizarEstadoVisualEscaneo('error', 'Error al capturar foto inicial', 2);
+                        return;
+                    }
+                }
+
+                const ok = await enviarRegistroChecada(tipoPendiente, gpsActual, fotoRefBlob, descriptorArray, true);
+                if (ok) {
+                    cerrarModalCamara();
+                } else {
+                    actualizarEstadoVisualEscaneo('error', '<i class="bi bi-x-circle me-1"></i>Verificación rechazada — intenta de nuevo', 0);
+                    document.getElementById('btnReintentarBiometria').classList.remove('d-none');
+                }
+                return;
+            }
+        } catch (err) {
+            if (!escaneoActivo || miToken !== escaneoToken) return;
+            setTimeout(() => cicloDeteccionFacial(miToken), 250);
         }
     }
 
     function detenerCamara() {
+        escaneoActivo = false;
+        escaneoToken += 1;
         if (streamCamara) {
             streamCamara.getTracks().forEach(t => t.stop());
             streamCamara = null;
@@ -653,8 +1056,8 @@
         return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
     }
 
-    async function comprimirCanvasAdaptativo(canvas, maxBytes = 250 * 1024) {
-        const calidades = [0.85, 0.76, 0.68];
+    async function comprimirCanvasAdaptativo(canvas, maxBytes = 180 * 1024) {
+        const calidades = [0.84, 0.75, 0.66];
         let blob = null;
         for (const q of calidades) {
             blob = await canvasABlob(canvas, q);
@@ -663,23 +1066,11 @@
         return blob;
     }
 
-    async function capturarYEnviar() {
-        const video = document.getElementById('videoCamara');
+    async function capturarFotoReferenciaDesdeVideo(video) {
         const canvas = document.getElementById('canvasCaptura');
-        const btn = document.getElementById('btnConfirmarFotoChecada');
-        const errorBox = document.getElementById('alertaCamaraError');
+        if (!canvas || !video || !video.videoWidth) return null;
 
-        if (!video || !video.videoWidth) {
-            errorBox.textContent = 'La cámara aún no está lista. Espera un segundo e intenta de nuevo.';
-            errorBox.classList.remove('d-none');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Optimizando y guardando...';
-
-        // Redimensionar proporcionalmente hasta máx. 1080px para celulares de alta gama sin alterar gama baja
-        const MAX_DIM = 1080;
+        const MAX_DIM = 800;
         const srcW = video.videoWidth;
         const srcH = video.videoHeight;
         const scale = Math.min(1, MAX_DIM / Math.max(srcW, srcH));
@@ -687,28 +1078,14 @@
         canvas.height = Math.max(1, Math.round(srcH * scale));
 
         const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        // Espejo horizontal consistente con el preview de cámara frontal
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-        const blob = await comprimirCanvasAdaptativo(canvas, 250 * 1024);
-        if (!blob) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-camera-fill me-1"></i> Capturar Foto y Registrar';
-            errorBox.textContent = 'No se pudo capturar la imagen. Intenta de nuevo.';
-            errorBox.classList.remove('d-none');
-            return;
-        }
-
-        const ok = await enviarRegistroChecada(tipoPendiente, gpsActual, blob);
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-camera-fill me-1"></i> Capturar Foto y Registrar';
-        if (ok) {
-            cerrarModalCamara();
-        }
+        return await comprimirCanvasAdaptativo(canvas, 180 * 1024);
     }
 
     const DEVICE_STORAGE_KEY = 'att_device_token_{{ empleado.id }}';
@@ -762,7 +1139,7 @@
         return cachedDeviceName;
     }
 
-    async function enviarRegistroChecada(tipo, coords, fotoBlob) {
+    async function enviarRegistroChecada(tipo, coords, fotoBlob, faceDescriptor, livenessVerified) {
         const formData = new FormData();
         formData.append('tipo', tipo);
         formData.append('latitud', coords.lat);
@@ -771,7 +1148,13 @@
             formData.append('precision_gps', coords.accuracy);
         }
         if (fotoBlob) {
-            formData.append('foto', fotoBlob, `asistencia_${tipo}.jpg`);
+            formData.append('foto', fotoBlob, `rostro_ref_${tipo}.jpg`);
+        }
+        if (faceDescriptor && Array.isArray(faceDescriptor)) {
+            formData.append('face_descriptor', JSON.stringify(faceDescriptor));
+        }
+        if (livenessVerified) {
+            formData.append('liveness_verified', '1');
         }
 
         try {
@@ -801,12 +1184,13 @@
                     } catch (e) {}
                 }
                 mostrarAlerta('ok', data.message);
-                setTimeout(() => location.reload(), 1200);
+                setTimeout(() => location.reload(), 1300);
                 return true;
             } else {
                 const errText = data.error || 'Ocurrió un error al registrar.';
                 const errorBox = document.getElementById('alertaCamaraError');
-                if (fotoBlob && errorBox) {
+                const modalAbierto = document.getElementById('modalCamaraChecada')?.classList.contains('show');
+                if ((fotoBlob || faceDescriptor || modalAbierto) && errorBox) {
                     errorBox.textContent = errText;
                     errorBox.classList.remove('d-none');
                 } else {

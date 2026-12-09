@@ -104,6 +104,18 @@
             <a href="{% url 'lista_empleados' %}" class="btn btn-light border btn-sm px-3 text-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Volver a Empleados
             </a>
+            {% if empleado.foto_referencia or empleado.descriptor_facial %}
+            <button type="button" class="btn btn-outline-info btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalRostroReferencia" title="Ver foto facial de referencia del empleado">
+                <i class="bi bi-person-bounding-box me-1"></i> Rostro Registrado
+            </button>
+            {% endif %}
+            {% if empleado.descriptor_facial or empleado.foto_referencia %}
+                {% if granular_hr_perms.empleados.editar_asistencias %}
+                <button type="button" class="btn btn-outline-warning btn-sm px-3" onclick="restablecerRostroEmpleado()" title="Eliminar rostro registrado para permitir un nuevo registro">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Restablecer Rostro
+                </button>
+                {% endif %}
+            {% endif %}
             {% if empleado.dispositivo_token and granular_hr_perms.empleados.editar_asistencias %}
             <button type="button" class="btn btn-outline-danger btn-sm px-3" onclick="desvincularDispositivoEmpleado()">
                 <i class="bi bi-phone-flip me-1"></i> Desvincular Teléfono
@@ -174,7 +186,7 @@
                                     {% endif %}
                                     {% if granular_hr_perms.empleados.ver_fotos %}
                                     <span class="icon-action"
-                                          title="Ver fotos de entrada y salida"
+                                          title="Ver evidencia / verificación facial de entrada y salida"
                                           onclick="abrirFotosDiaModal(
                                               '{{ dia.fecha|date:"d/m/Y" }}',
                                               '{% if dia.entrada_laboral and dia.entrada_laboral.foto %}{{ dia.entrada_laboral.foto.url|escapejs }}{% endif %}',
@@ -184,7 +196,11 @@
                                               '{% if dia.salida_laboral and dia.salida_laboral.foto %}{{ dia.salida_laboral.foto.url|escapejs }}{% endif %}',
                                               '{% if dia.salida_laboral %}{{ dia.salida_laboral.fecha_hora|date:"d/m/Y H:i:s" }}{% endif %}',
                                               '{% if dia.salida_laboral and dia.salida_laboral.latitud != None %}{{ dia.salida_laboral.latitud|unlocalize }}{% endif %}',
-                                              '{% if dia.salida_laboral and dia.salida_laboral.longitud != None %}{{ dia.salida_laboral.longitud|unlocalize }}{% endif %}'
+                                              '{% if dia.salida_laboral and dia.salida_laboral.longitud != None %}{{ dia.salida_laboral.longitud|unlocalize }}{% endif %}',
+                                              {% if dia.entrada_laboral and dia.entrada_laboral.verificacion_facial %}true{% else %}false{% endif %},
+                                              '{% if dia.entrada_laboral and dia.entrada_laboral.similitud_facial != None %}{{ dia.entrada_laboral.similitud_facial|unlocalize|floatformat:1 }}{% endif %}',
+                                              {% if dia.salida_laboral and dia.salida_laboral.verificacion_facial %}true{% else %}false{% endif %},
+                                              '{% if dia.salida_laboral and dia.salida_laboral.similitud_facial != None %}{{ dia.salida_laboral.similitud_facial|unlocalize|floatformat:1 }}{% endif %}'
                                           )">
                                         <i class="bi bi-eye"></i>
                                     </span>
@@ -223,6 +239,12 @@
                                         </a>
                                         {% endif %}
                                         <span class="text-dark small">{{ reg.fecha_hora|date:"d/m/Y H:i:s" }}</span>
+                                        {% if reg.verificacion_facial %}
+                                        <span class="text-success" style="font-size: 0.85rem; line-height: 1;"
+                                              title="Verificación facial aprobada{% if reg.similitud_facial != None %} ({{ reg.similitud_facial|floatformat:1 }}%){% endif %}{% if reg.prueba_vida_superada %} • Prueba de vida OK{% endif %}">
+                                            <i class="bi bi-shield-check"></i>
+                                        </span>
+                                        {% endif %}
                                     </div>
                                     {% if reg.fecha_hora|date:"Y-m-d" > dia.fecha|date:"Y-m-d" %}
                                     <span class="badge bg-secondary-subtle text-secondary border px-1 py-0 mt-1" style="font-size: 0.65rem;" title="Checada realizada al día siguiente de la fecha de jornada">
@@ -280,6 +302,48 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Foto Única de Referencia Facial -->
+<div class="modal fade" id="modalRostroReferencia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-dark mb-0">
+                    <i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>Rostro de Referencia
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-4 text-center">
+                {% if empleado.foto_referencia %}
+                <img src="{{ empleado.foto_referencia.url }}" alt="Rostro de referencia" class="rounded-4 border shadow-sm mb-3" style="width: 100%; max-height: 320px; object-fit: cover;">
+                {% else %}
+                <div class="py-4 text-muted">
+                    <i class="bi bi-person-circle fs-1 opacity-50 d-block mb-2"></i>
+                    <span class="small">Firma facial registrada sin miniatura</span>
+                </div>
+                {% endif %}
+                <div class="fw-bold text-dark small">{{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno|default:"" }}</div>
+                {% if empleado.rostro_registrado_en %}
+                <div class="text-muted" style="font-size: 0.75rem;">
+                    Registrado el {{ empleado.rostro_registrado_en|date:"d/m/Y H:i" }}
+                </div>
+                {% endif %}
+                <div class="mt-3 small text-muted bg-white border rounded-3 p-2">
+                    <i class="bi bi-shield-check text-success me-1"></i>
+                    Esta es la única imagen almacenada; cada entrada y salida se valida contra su firma facial sin guardar nuevas fotos.
+                </div>
+            </div>
+            {% if granular_hr_perms.empleados.editar_asistencias %}
+            <div class="modal-footer bg-white border-top py-2 justify-content-between">
+                <button type="button" class="btn btn-light btn-sm text-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" onclick="restablecerRostroEmpleado()">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Restablecer Rostro
+                </button>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -364,7 +428,7 @@
 
 {% block extra_js %}
 <script>
-function _renderBloqueFoto(containerId, metaId, fotoUrl, fechaHora, lat, lng) {
+function _renderBloqueFoto(containerId, metaId, fotoUrl, fechaHora, lat, lng, faceVerified, faceSim) {
     const fotoBox = document.getElementById(containerId);
     const metaBox = document.getElementById(metaId);
     fotoBox.innerHTML = '';
@@ -374,6 +438,14 @@ function _renderBloqueFoto(containerId, metaId, fotoUrl, fechaHora, lat, lng) {
         img.alt = 'Evidencia fotográfica';
         img.className = 'att-foto-preview';
         fotoBox.appendChild(img);
+    } else if (faceVerified) {
+        const simLabel = faceSim ? `${faceSim}% de coincidencia` : 'Identidad confirmada';
+        fotoBox.innerHTML = `<div class="att-foto-preview d-flex flex-column align-items-center justify-content-center text-success px-3" style="background: #f0fdf4; border-color: #bbf7d0;">
+            <i class="bi bi-shield-fill-check fs-1 mb-2"></i>
+            <div class="fw-bold small">Verificación Facial Aprobada</div>
+            <div class="small text-muted mt-1">${simLabel}</div>
+            <div class="text-muted mt-2" style="font-size: 0.72rem;">Sin foto duplicada (validado contra foto única de referencia)</div>
+        </div>`;
     } else {
         fotoBox.innerHTML = `<div class="att-foto-preview d-flex flex-column align-items-center justify-content-center text-muted">
             <i class="bi bi-camera-video-off fs-1 opacity-50 mb-1"></i>
@@ -396,10 +468,10 @@ function _renderBloqueFoto(containerId, metaId, fotoUrl, fechaHora, lat, lng) {
     }
 }
 
-function abrirFotosDiaModal(fechaStr, entFoto, entHora, entLat, entLng, salFoto, salHora, salLat, salLng) {
-    document.getElementById('modalFotosDiaTitulo').innerHTML = `<i class="bi bi-camera me-2" style="color: #00b8b9;"></i>Fotografías de Entrada y Salida — ${fechaStr}`;
-    _renderBloqueFoto('fotoEntradaContainer', 'metaEntradaContainer', entFoto, entHora, entLat, entLng);
-    _renderBloqueFoto('fotoSalidaContainer', 'metaSalidaContainer', salFoto, salHora, salLat, salLng);
+function abrirFotosDiaModal(fechaStr, entFoto, entHora, entLat, entLng, salFoto, salHora, salLat, salLng, entFaceOk, entFaceSim, salFaceOk, salFaceSim) {
+    document.getElementById('modalFotosDiaTitulo').innerHTML = `<i class="bi bi-shield-check me-2" style="color: #00b8b9;"></i>Verificación y Evidencia — ${fechaStr}`;
+    _renderBloqueFoto('fotoEntradaContainer', 'metaEntradaContainer', entFoto, entHora, entLat, entLng, entFaceOk, entFaceSim);
+    _renderBloqueFoto('fotoSalidaContainer', 'metaSalidaContainer', salFoto, salHora, salLat, salLng, salFaceOk, salFaceSim);
     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFotosDia'));
     modal.show();
 }
@@ -567,6 +639,29 @@ function desvincularDispositivoEmpleado() {
         }
     })
     .catch(() => alert('Ocurrió un error de red al intentar desvincular el teléfono.'));
+}
+
+function restablecerRostroEmpleado() {
+    if (!confirm('¿Restablecer el rostro registrado de este empleado? Se eliminará su foto de referencia actual y deberá registrar su rostro nuevamente en su próxima entrada o salida laboral.')) {
+        return;
+    }
+    fetch("{% url 'restablecer_rostro_empleado_ajax' empleado.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'No se pudo restablecer el rostro.'));
+        }
+    })
+    .catch(() => alert('Ocurrió un error de red al intentar restablecer el rostro.'));
 }
 </script>
 {% endblock %}

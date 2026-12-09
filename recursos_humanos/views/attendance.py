@@ -1,4 +1,6 @@
 import base64
+import json
+import math
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -305,6 +307,61 @@ def _decodificar_foto_base64(data_url, filename_prefix):
 
 
 _MAX_TURNO_ABIERTO_HORAS = 24
+_FACE_DESCRIPTOR_LEN = 128
+_FACE_DISTANCE_THRESHOLD = 0.56
+
+
+def _parsear_descriptor_facial(raw_value):
+    """Valida y normaliza un vector facial de 128 floats enviado por face-api."""
+    if raw_value is None:
+        return None
+    data = raw_value
+    if isinstance(raw_value, str):
+        raw_value = raw_value.strip()
+        if not raw_value:
+            return None
+        try:
+            data = json.loads(raw_value)
+        except (ValueError, TypeError):
+            return None
+    if not isinstance(data, list) or len(data) != _FACE_DESCRIPTOR_LEN:
+        return None
+    vector = []
+    norm_sq = 0.0
+    for val in data:
+        try:
+            f = float(val)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(f):
+            return None
+        vector.append(round(f, 6))
+        norm_sq += f * f
+    norm = math.sqrt(norm_sq)
+    if norm < 0.1 or norm > 10.0:
+        return None
+    return vector
+
+
+def _comparar_descriptores_faciales(desc_actual, desc_ref):
+    """Compara dos descriptores 128-D. Retorna (coincide, distancia_euclidiana, similitud_pct)."""
+    dist_sq = 0.0
+    dot = 0.0
+    norm_a_sq = 0.0
+    norm_b_sq = 0.0
+    for a, b in zip(desc_actual, desc_ref):
+        diff = a - b
+        dist_sq += diff * diff
+        dot += a * b
+        norm_a_sq += a * a
+        norm_b_sq += b * b
+
+    dist = math.sqrt(dist_sq)
+    denom = math.sqrt(norm_a_sq) * math.sqrt(norm_b_sq)
+    cos_sim = (dot / denom) if denom > 0 else 0.0
+    similitud_pct = round(max(0.0, min(100.0, cos_sim * 100.0)), 1)
+    coincide = dist <= _FACE_DISTANCE_THRESHOLD
+    return coincide, round(dist, 4), similitud_pct
 
 
 def _obtener_jornada_activa(empleado, ahora=None):
@@ -461,6 +518,11 @@ def portal_asistencias_empleado(request):
         'siguiente_sugerido': siguiente_sugerido,
         'acciones_permitidas': acciones_permitidas,
         'resumen_reciente': resumen_reciente,
+        'tiene_rostro_registrado': bool(
+            empleado.descriptor_facial
+            and isinstance(empleado.descriptor_facial, list)
+            and len(empleado.descriptor_facial) == _FACE_DESCRIPTOR_LEN
+        ),
     })
 
 
@@ -515,24 +577,6 @@ def registrar_asistencia_ajax(request):
         except (TypeError, ValueError):
             precision_gps = None
 
-    # Validar fotografía obligatoria para Entrada Laboral y Salida Laboral
-    requiere_foto = tipo in ('entrada_laboral', 'salida_laboral')
-    foto_file = request.FILES.get('foto')
-    if not foto_file and request.POST.get('foto_base64'):
-        try:
-            foto_file = _decodificar_foto_base64(
-                request.POST.get('foto_base64'),
-                f"asistencia_{empleado.id}_{tipo}"
-            )
-        except Exception:
-            foto_file = None
-
-    if requiere_foto and not foto_file:
-        return JsonResponse({
-            'success': False,
-            'error': 'La fotografía con cámara frontal es obligatoria para registrar tu entrada o salida laboral.'
-        }, status=400)
-
     # Prevenir doble clic accidental en los últimos 30 segundos
     reciente = AsistenciaEmpleado.objects.filter(
         empleado=empleado,
@@ -545,11 +589,7 @@ def registrar_asistencia_ajax(request):
             'error': 'Este registro ya acaba de guardarse hace unos segundos.'
         }, status=409)
 
-    if foto_file:
-        ext = foto_file.name.rsplit('.', 1)[-1].lower() if hasattr(foto_file, 'name') and '.' in foto_file.name else 'jpg'
-        nombre_base = f"asistencia_{empleado.id}_{tipo}_{timezone.localtime(ahora).strftime('%Y%m%d_%H%M%S')}.{ext}"
-        foto_file = _optimizar_foto_asistencia(foto_file, nombre_base)
-
+    # Validar dispositivo vinculado ANTES de procesar biometría o enrolamiento
     user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:255]
     dispositivo_nombre = _resumir_dispositivo(request.POST.get('dispositivo_nombre'), user_agent)
     token_presentado = _leer_token_dispositivo_request(request, empleado)
@@ -561,38 +601,139 @@ def registrar_asistencia_ajax(request):
                 'error': 'Este teléfono no está vinculado a tu cuenta. Si cambiaste de celular o usas otro navegador, solicita a Recursos Humanos desvincular tu dispositivo anterior.'
             }, status=403)
         token_final = empleado.dispositivo_token
-        if dispositivo_nombre and dispositivo_nombre != empleado.dispositivo_nombre:
-            empleado.dispositivo_nombre = dispositivo_nombre
-            empleado.save(update_fields=['dispositivo_nombre'])
+        vincular_dispositivo_nuevo = False
     else:
         token_final = uuid.uuid4().hex
-        empleado.dispositivo_token = token_final
-        empleado.dispositivo_nombre = dispositivo_nombre
-        empleado.dispositivo_vinculado_en = ahora
-        empleado.save(update_fields=['dispositivo_token', 'dispositivo_nombre', 'dispositivo_vinculado_en'])
+        vincular_dispositivo_nuevo = True
 
-    registro = AsistenciaEmpleado.objects.create(
-        empresa=empleado.empresa,
-        empleado=empleado,
-        sucursal=empleado.sucursal,
-        tipo=tipo,
-        fecha=fecha_local,
-        fecha_hora=ahora,
-        latitud=latitud,
-        longitud=longitud,
-        precision_gps=precision_gps,
-        foto=foto_file if requiere_foto else None,
-        ip_address=_obtener_ip_cliente(request),
-        user_agent=user_agent,
-        dispositivo_token=token_final,
-        dispositivo_nombre=dispositivo_nombre,
-    )
+    # Verificación biométrica facial obligatoria para Entrada Laboral y Salida Laboral
+    requiere_biometria = tipo in ('entrada_laboral', 'salida_laboral')
+    verificacion_facial = False
+    similitud_facial = None
+    prueba_vida_superada = False
+    es_enrolamiento_inicial = False
+    foto_referencia_nueva = None
+    descriptor_nuevo = None
+
+    if requiere_biometria:
+        liveness_ok = (request.POST.get('liveness_verified') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+        if not liveness_ok:
+            return JsonResponse({
+                'success': False,
+                'error': 'Debes completar la prueba de vida frente a la cámara para validar tu identidad.'
+            }, status=400)
+
+        descriptor_actual = _parsear_descriptor_facial(request.POST.get('face_descriptor'))
+        if descriptor_actual is None:
+            return JsonResponse({
+                'success': False,
+                'error': 'No se pudo analizar tu rostro correctamente. Colócate de frente con buena iluminación e intenta de nuevo.'
+            }, status=400)
+
+        descriptor_guardado = _parsear_descriptor_facial(empleado.descriptor_facial)
+
+        if descriptor_guardado is None:
+            # PRIMER REGISTRO (ENROLAMIENTO ÚNICO): guarda 1 sola foto de referencia + firma facial en Empleado
+            foto_file = request.FILES.get('foto')
+            if not foto_file and request.POST.get('foto_base64'):
+                try:
+                    foto_file = _decodificar_foto_base64(
+                        request.POST.get('foto_base64'),
+                        f"rostro_emp_{empleado.id}"
+                    )
+                except Exception:
+                    foto_file = None
+
+            if not foto_file:
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Para tu primer registro es necesario capturar tu foto facial única de referencia.'
+                }, status=400)
+
+            ext = foto_file.name.rsplit('.', 1)[-1].lower() if hasattr(foto_file, 'name') and '.' in foto_file.name else 'jpg'
+            nombre_base = f"rostro_emp_{empleado.id}_{timezone.localtime(ahora).strftime('%Y%m%d_%H%M%S')}.{ext}"
+            foto_referencia_nueva = _optimizar_foto_asistencia(foto_file, nombre_base)
+            descriptor_nuevo = descriptor_actual
+            es_enrolamiento_inicial = True
+            verificacion_facial = True
+            similitud_facial = 100.0
+            prueba_vida_superada = True
+        else:
+            # VERIFICACIÓN ESTRICTA CONTRA FIRMA FACIAL GUARDADA (0 bytes de foto nueva en disco)
+            coincide, distancia, similitud_pct = _comparar_descriptores_faciales(descriptor_actual, descriptor_guardado)
+            if not coincide:
+                return JsonResponse({
+                    'success': False,
+                    'face_mismatch': True,
+                    'similitud_facial': similitud_pct,
+                    'error': (
+                        f'El rostro no coincide con el perfil registrado para tu cuenta (similitud: {similitud_pct:.0f}%). '
+                        'Intenta con mejor iluminación, mirando de frente y sin lentes oscuros o cubrebocas.'
+                    )
+                }, status=403)
+            verificacion_facial = True
+            similitud_facial = similitud_pct
+            prueba_vida_superada = True
+
+    with transaction.atomic():
+        campos_emp = []
+        if vincular_dispositivo_nuevo:
+            empleado.dispositivo_token = token_final
+            empleado.dispositivo_nombre = dispositivo_nombre
+            empleado.dispositivo_vinculado_en = ahora
+            campos_emp.extend(['dispositivo_token', 'dispositivo_nombre', 'dispositivo_vinculado_en'])
+        elif dispositivo_nombre and dispositivo_nombre != empleado.dispositivo_nombre:
+            empleado.dispositivo_nombre = dispositivo_nombre
+            campos_emp.append('dispositivo_nombre')
+
+        if es_enrolamiento_inicial and descriptor_nuevo is not None:
+            if empleado.foto_referencia:
+                try:
+                    empleado.foto_referencia.delete(save=False)
+                except Exception:
+                    pass
+            empleado.foto_referencia = foto_referencia_nueva
+            empleado.descriptor_facial = descriptor_nuevo
+            empleado.rostro_registrado_en = ahora
+            campos_emp.extend(['foto_referencia', 'descriptor_facial', 'rostro_registrado_en'])
+
+        if campos_emp:
+            empleado.save(update_fields=campos_emp)
+
+        registro = AsistenciaEmpleado.objects.create(
+            empresa=empleado.empresa,
+            empleado=empleado,
+            sucursal=empleado.sucursal,
+            tipo=tipo,
+            fecha=fecha_local,
+            fecha_hora=ahora,
+            latitud=latitud,
+            longitud=longitud,
+            precision_gps=precision_gps,
+            foto=None,
+            verificacion_facial=verificacion_facial,
+            similitud_facial=similitud_facial,
+            prueba_vida_superada=prueba_vida_superada,
+            ip_address=_obtener_ip_cliente(request),
+            user_agent=user_agent,
+            dispositivo_token=token_final,
+            dispositivo_nombre=dispositivo_nombre,
+        )
 
     signed_device_token = _firmar_token_dispositivo(empleado.id, token_final)
     hora_local = timezone.localtime(registro.fecha_hora)
+    if es_enrolamiento_inicial:
+        msg_ok = f'Rostro registrado como referencia única y {registro.get_tipo_display()} guardada a las {hora_local.strftime("%H:%M:%S")}.'
+    elif verificacion_facial and similitud_facial is not None:
+        msg_ok = f'{registro.get_tipo_display()} verificada ({similitud_facial:.0f}%) y registrada a las {hora_local.strftime("%H:%M:%S")}.'
+    else:
+        msg_ok = f'{registro.get_tipo_display()} registrada a las {hora_local.strftime("%H:%M:%S")}.'
+
     resp = JsonResponse({
         'success': True,
-        'message': f'{registro.get_tipo_display()} registrada a las {hora_local.strftime("%H:%M:%S")}.',
+        'message': msg_ok,
+        'es_enrolamiento_inicial': es_enrolamiento_inicial,
+        'tiene_rostro_registrado': True if (es_enrolamiento_inicial or empleado.descriptor_facial) else False,
         'signed_device_token': signed_device_token,
         'dispositivo_nombre': dispositivo_nombre,
         'dispositivo_token_corto': token_final[:8].upper(),
@@ -605,7 +746,9 @@ def registrar_asistencia_ajax(request):
             'latitud': str(registro.latitud),
             'longitud': str(registro.longitud),
             'precision_gps': registro.precision_gps,
-            'foto_url': registro.foto.url if registro.foto else '',
+            'foto_url': '',
+            'verificacion_facial': registro.verificacion_facial,
+            'similitud_facial': registro.similitud_facial,
         }
     })
     resp.set_cookie(
@@ -1573,6 +1716,37 @@ def desvincular_dispositivo_empleado_ajax(request, id):
     return JsonResponse({
         'success': True,
         'message': 'Teléfono desvinculado correctamente. El próximo registro de asistencia vinculará el nuevo equipo.'
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+@require_hr_permission('empleados', 'editar_asistencias', json_response=True)
+def restablecer_rostro_empleado_ajax(request, id):
+    """Elimina la foto de referencia y firma facial del empleado para permitirle enrolar su rostro nuevamente."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(Empleado, id=id, empresa=empresa_actual)
+
+    if not empleado.descriptor_facial and not empleado.foto_referencia:
+        return JsonResponse({
+            'success': False,
+            'error': 'Este empleado aún no tiene un perfil facial registrado.'
+        }, status=400)
+
+    if empleado.foto_referencia:
+        try:
+            empleado.foto_referencia.delete(save=False)
+        except Exception:
+            pass
+
+    empleado.foto_referencia = None
+    empleado.descriptor_facial = None
+    empleado.rostro_registrado_en = None
+    empleado.save(update_fields=['foto_referencia', 'descriptor_facial', 'rostro_registrado_en'])
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Perfil facial restablecido correctamente. El empleado deberá registrar su rostro en su próxima entrada o salida laboral.'
     })
 
 
