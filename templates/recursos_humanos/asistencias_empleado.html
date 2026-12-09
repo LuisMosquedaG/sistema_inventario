@@ -193,13 +193,6 @@
                                     <i class="bi bi-moon-stars me-1 text-warning"></i>Nocturno
                                 </span>
                                 {% endif %}
-                                {% if dia.cambios_aprobados_count %}
-                                <div class="mt-1">
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0" style="font-size: 0.65rem; cursor: pointer;" onclick="abrirModalRegistroEmpleado('{{ dia.fecha|date:'Y-m-d' }}', 'historial')" title="Ver historial de cambios aprobados de esta jornada">
-                                        <i class="bi bi-journal-check me-1"></i>{{ dia.cambios_aprobados_count }} cambio{{ dia.cambios_aprobados_count|pluralize:"s" }}
-                                    </span>
-                                </div>
-                                {% endif %}
                             </td>
 
                             <!-- Entrada Laboral, Salida a Comer, Entrada a Comer, Salida Laboral -->
@@ -306,11 +299,6 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tabBtnHistorialCambios" data-bs-toggle="tab" data-bs-target="#tabPaneHistorialCambios" type="button" role="tab">
                             <i class="bi bi-journal-check me-1"></i>Historial de Cambios
-                            {% if solicitudes_pendientes_count %}
-                            <span class="badge rounded-pill ms-1" style="background-color: #00b8b9; color: #ffffff; font-size: 0.65rem;">{{ solicitudes_pendientes_count }}</span>
-                            {% elif solicitudes_aprobadas_count %}
-                            <span class="badge rounded-pill ms-1" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.65rem;">{{ solicitudes_aprobadas_count }}</span>
-                            {% endif %}
                         </button>
                     </li>
                 </ul>

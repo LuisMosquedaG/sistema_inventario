@@ -34,6 +34,8 @@ class Empleado(models.Model):
     ]
     ESTADO_EMPLEADO_CHOICES = [
         ('activo', 'Activo'),
+        ('vacaciones', 'Vacaciones'),
+        ('incapacidades', 'Incapacidades'),
         ('inactivo', 'Inactivo'),
         ('suspendido', 'Suspendido'),
         ('baja_temporal', 'Baja Temporal'),

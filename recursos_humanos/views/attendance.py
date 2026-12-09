@@ -541,6 +541,10 @@ def registrar_asistencia_ajax(request):
     if not empleado:
         return JsonResponse({'success': False, 'error': 'Tu usuario no está vinculado a un empleado.'}, status=403)
 
+    if empleado.estado == 'vacaciones':
+        return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente en periodo de vacaciones.'}, status=403)
+    if empleado.estado == 'incapacidades':
+        return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente con incapacidad registrada.'}, status=403)
     if empleado.estado != 'activo':
         return JsonResponse({'success': False, 'error': 'Tu perfil de empleado no se encuentra activo.'}, status=403)
 
@@ -863,6 +867,13 @@ def asistencias_empleado_detalle(request, id):
     })
 
 
+_ESTADOS_REPORTE_PERMITIDOS = ('activo', 'vacaciones', 'incapacidades')
+_ESTADOS_REPORTE_LABELS = {
+    'activo': 'Activo',
+    'vacaciones': 'Vacaciones',
+    'incapacidades': 'Incapacidades',
+}
+
 _ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS = [
     # 1. Datos del empleado (Negrito / Charcoal)
     "No. Empleado",
@@ -871,6 +882,7 @@ _ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS = [
     "RFC",
     "Puesto",
     "Departamento",
+    "Estado",
     # 2. Datos de registro y checadas (Azulito / Teal)
     "Dispositivo",
     "ID Dispositivo",
@@ -900,6 +912,7 @@ _ASISTENCIA_EXCEL_HEADERS_HORAS_EXTRAS = [
     "RFC",
     "Puesto",
     "Departamento",
+    "Estado",
     # 2. Datos de registro y checadas hasta Tipo de Turno (Azulito / Teal)
     "Dispositivo",
     "ID Dispositivo",
@@ -932,6 +945,7 @@ _DARK_HEADERS_ASISTENCIAS = {
     "RFC",
     "Puesto",
     "Departamento",
+    "Estado",
     "Tiempo Comida",
     "Horas Brutas",
     "Horas Netas",
@@ -944,6 +958,7 @@ _DARK_HEADERS_HORAS_EXTRAS = {
     "RFC",
     "Puesto",
     "Departamento",
+    "Estado",
     "Inicio de Semana",
     "Horas Ordinarias",
     "Horas Extras al Día",
@@ -1344,11 +1359,24 @@ def _calcular_semanas_horas_extras(resumen_dias, config_jornada, tipo_turno=None
     return resultado_semanas
 
 
-def _render_libro_completo_asistencias(titulo, subtitulo, empleados_con_dias, config_jornada, filename, empty_message=None):
+def _render_libro_completo_asistencias(
+    titulo,
+    subtitulo,
+    empleados_con_dias,
+    config_jornada,
+    filename,
+    empty_message=None,
+    fecha_inicio=None,
+    fecha_fin=None,
+):
     """
     Genera el libro Excel con 2 hojas:
       1. 'Asistencias': datos diarios hasta Horas Netas (sin columnas posteriores).
       2. 'Horas Extras': datos diarios hasta Tipo de Turno + horas ordinarias y acumulado semanal de horas extras con cortes por semana.
+    Considera el estado del empleado:
+      - 'activo': genera sus registros de asistencia normalmente.
+      - 'vacaciones' / 'incapacidades': muestra ese estado en el reporte (incluso si no tiene checadas en el rango).
+      - cualquier otro estado ('inactivo', 'suspendido', 'baja_*'): no genera registros en el reporte.
     """
     wb = openpyxl.Workbook()
 
@@ -1408,7 +1436,24 @@ def _render_libro_completo_asistencias(titulo, subtitulo, empleados_con_dias, co
     filas_sheet1 = []
     filas_sheet2 = []  # Tuplas: (is_corte, row_values)
 
+    dias_semana_nombres = {
+        0: 'Lunes',
+        1: 'Martes',
+        2: 'Miércoles',
+        3: 'Jueves',
+        4: 'Viernes',
+        5: 'Sábado',
+        6: 'Domingo',
+    }
+    fecha_ini_str = fecha_inicio.strftime("%d/%m/%Y") if fecha_inicio else "--"
+    fecha_fin_str = fecha_fin.strftime("%d/%m/%Y") if fecha_fin else "--"
+
     for emp, resumen_dias in empleados_con_dias:
+        estado_emp = (getattr(emp, 'estado', '') or '').strip().lower()
+        if estado_emp not in _ESTADOS_REPORTE_PERMITIDOS:
+            continue
+
+        estado_display = _ESTADOS_REPORTE_LABELS.get(estado_emp, emp.get_estado_display())
         turno_emp = _resolver_tipo_turno_empleado(emp, getattr(config_jornada, 'empresa', None) or getattr(emp, 'empresa', None))
         nombre_emp = f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno}".strip()
         prefijo = [
@@ -1418,7 +1463,35 @@ def _render_libro_completo_asistencias(titulo, subtitulo, empleados_con_dias, co
             emp.rfc or '--',
             emp.puesto or '--',
             emp.departamento or '--',
+            estado_display,
         ]
+
+        if estado_emp in ('vacaciones', 'incapacidades') and not resumen_dias:
+            turno_nombre = turno_emp.nombre if turno_emp else "General"
+            if turno_emp:
+                dia_ini_idx = int(turno_emp.inicio_semana or 0) % 7
+            elif config_jornada:
+                dia_ini_idx = int(config_jornada.dia_inicio_semana or 0) % 7
+            else:
+                dia_ini_idx = 0
+            dia_ini_nom = dias_semana_nombres.get(dia_ini_idx, 'Lunes')
+
+            base_estado_cols = [
+                "--", "--", "--",
+                fecha_ini_str,
+                estado_display,
+                "--", "--", "--", "--", "--",
+                fecha_fin_str,
+                estado_display,
+                "--",
+                turno_nombre,
+            ]
+            filas_sheet1.append(prefijo + base_estado_cols + ["--", "0h 00m", "0h 00m"])
+            filas_sheet2.append((False, prefijo + base_estado_cols + [
+                dia_ini_nom,
+                "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m",
+            ]))
+            continue
 
         # Llenar datos Hoja 1 (Asistencias hasta Horas Netas)
         for dia in resumen_dias:
@@ -1448,6 +1521,7 @@ def _render_libro_completo_asistencias(titulo, subtitulo, empleados_con_dias, co
                 emp.rfc or '--',
                 emp.puesto or '--',
                 emp.departamento or '--',
+                estado_display,
                 "--", "--", "--",
                 f"{corte['dia_inicio_nombre']} {corte['semana_inicio']:%d/%m/%Y}",
                 "--", "--", "--", "--", "--", "--",
@@ -1558,26 +1632,45 @@ def _render_libro_completo_asistencias(titulo, subtitulo, empleados_con_dias, co
 
 def _exportar_asistencias_excel(empleado, resumen_dias, fecha_inicio, fecha_fin, total_horas_str, config_jornada=None):
     nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno}".strip()
+    estado_emp = (getattr(empleado, 'estado', '') or '').strip().lower()
+    incluido = estado_emp in _ESTADOS_REPORTE_PERMITIDOS
+    total_mostrar = total_horas_str if incluido else "0h 00m"
+    estado_txt = _ESTADOS_REPORTE_LABELS.get(estado_emp, empleado.get_estado_display())
     titulo = f"Control de Asistencias - {nombre_emp}"
     subtitulo = (
-        f"No. Empleado: {empleado.num_empleado or 'S/N'} | Puesto: {empleado.puesto or '--'} | "
+        f"No. Empleado: {empleado.num_empleado or 'S/N'} | Estado: {estado_txt} | Puesto: {empleado.puesto or '--'} | "
         f"Depto: {empleado.departamento or '--'} | Periodo: {fecha_inicio:%d/%m/%Y} al {fecha_fin:%d/%m/%Y} | "
-        f"Total Laborado: {total_horas_str}"
+        f"Total Laborado: {total_mostrar}"
     )
     filename = f"Asistencias_{empleado.num_empleado or empleado.id}_{fecha_inicio:%Y%m%d}_{fecha_fin:%Y%m%d}.xlsx"
     if not config_jornada:
         config_jornada = ConfiguracionJornadaLaboral.para_empresa(empleado.empresa)
+    empty_msg = (
+        "No se encontraron registros de asistencia para este empleado en el periodo seleccionado."
+        if incluido
+        else f"No se generan registros en el reporte porque el empleado tiene estado '{estado_txt}'."
+    )
     return _render_libro_completo_asistencias(
         titulo,
         subtitulo,
-        [(empleado, resumen_dias)],
+        [(empleado, resumen_dias)] if incluido else [],
         config_jornada,
         filename,
-        empty_message="No se encontraron registros de asistencia para este empleado en el periodo seleccionado."
+        empty_message=empty_msg,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
     )
 
 
-def _exportar_asistencias_contratista_workbook(titulo, subtitulo, filename, empleados_con_dias, config_jornada=None):
+def _exportar_asistencias_contratista_workbook(
+    titulo,
+    subtitulo,
+    filename,
+    empleados_con_dias,
+    config_jornada=None,
+    fecha_inicio=None,
+    fecha_fin=None,
+):
     return _render_libro_completo_asistencias(
         titulo,
         subtitulo,
@@ -1585,6 +1678,8 @@ def _exportar_asistencias_contratista_workbook(titulo, subtitulo, filename, empl
         config_jornada,
         filename,
         empty_message="No se encontraron registros de asistencia para los trabajadores en el periodo seleccionado.",
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
     )
 
 
@@ -1601,25 +1696,34 @@ def exportar_asistencias_contratista_excel(request):
     empleado_unico = None
 
     if empleado_id:
-        empleados = list(
+        emp_obj = (
             Empleado.objects.filter(empresa=empresa_actual, id=empleado_id)
             .select_related('tipo_turno', 'contratista')
+            .first()
         )
-        if not empleados:
+        if not emp_obj:
             messages.error(request, 'No se encontró el empleado seleccionado.')
             return redirect('lista_empleados')
-        empleado_unico = empleados[0]
+        empleado_unico = emp_obj
+        empleados = [emp_obj] if emp_obj.estado in _ESTADOS_REPORTE_PERMITIDOS else []
     elif contratista_id and contratista_id != 'todos':
         contratista = get_object_or_404(Contratista, id=contratista_id, empresa=empresa_actual)
         empleados = list(
-            Empleado.objects.filter(empresa=empresa_actual, contratista=contratista)
+            Empleado.objects.filter(
+                empresa=empresa_actual,
+                contratista=contratista,
+                estado__in=_ESTADOS_REPORTE_PERMITIDOS,
+            )
             .select_related('tipo_turno', 'contratista')
             .order_by('apellido_paterno', 'apellido_materno', 'nombre')
         )
     else:
-        # Toda la empresa
+        # Toda la empresa (solo estados que generan reporte: activo, vacaciones, incapacidades)
         empleados = list(
-            Empleado.objects.filter(empresa=empresa_actual)
+            Empleado.objects.filter(
+                empresa=empresa_actual,
+                estado__in=_ESTADOS_REPORTE_PERMITIDOS,
+            )
             .select_related('tipo_turno', 'contratista')
             .order_by('apellido_paterno', 'apellido_materno', 'nombre')
         )
@@ -1677,6 +1781,8 @@ def exportar_asistencias_contratista_excel(request):
         filename,
         empleados_con_dias,
         config_jornada=config_jornada,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
     )
 
 
@@ -2337,7 +2443,7 @@ def responder_comunicado_cambio_ajax(request, solicitud_id):
     if not empleado:
         return JsonResponse({'success': False, 'error': 'Tu usuario no está vinculado a un empleado.'}, status=403)
 
-    if empleado.estado != 'activo':
+    if empleado.estado not in ('activo', 'vacaciones', 'incapacidades'):
         return JsonResponse({'success': False, 'error': 'Tu perfil de empleado no se encuentra activo.'}, status=403)
 
     solicitud = get_object_or_404(

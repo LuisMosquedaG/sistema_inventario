@@ -82,6 +82,16 @@
         color: #e03131;
         border: 1px solid #ffc9c9;
     }
+    .status-vacaciones {
+        background-color: #e7f5ff;
+        color: #1971c2;
+        border: 1px solid #a5d8ff;
+    }
+    .status-incapacidades {
+        background-color: #f3f0ff;
+        color: #7048e8;
+        border: 1px solid #d0bfff;
+    }
 
     /* ==========================================
     ESTILO MODAL
@@ -373,6 +383,8 @@
                     <select name="estado" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">Todos...</option>
                         <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                        <option value="vacaciones" {% if filtros.estado == 'vacaciones' %}selected{% endif %}>Vacaciones</option>
+                        <option value="incapacidades" {% if filtros.estado == 'incapacidades' %}selected{% endif %}>Incapacidades</option>
                         <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
                         <option value="suspendido" {% if filtros.estado == 'suspendido' %}selected{% endif %}>Suspendido</option>
                         <option value="baja" {% if filtros.estado == 'baja' %}selected{% endif %}>Baja</option>
@@ -464,6 +476,8 @@
                                 <select name="estado" class="form-select form-select-sm">
                                     <option value="">Todos...</option>
                                     <option value="activo" {% if filtros.estado == 'activo' %}selected{% endif %}>Activo</option>
+                                    <option value="vacaciones" {% if filtros.estado == 'vacaciones' %}selected{% endif %}>Vacaciones</option>
+                                    <option value="incapacidades" {% if filtros.estado == 'incapacidades' %}selected{% endif %}>Incapacidades</option>
                                     <option value="inactivo" {% if filtros.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
                                     <option value="suspendido" {% if filtros.estado == 'suspendido' %}selected{% endif %}>Suspendido</option>
                                     <option value="baja" {% if filtros.estado == 'baja' %}selected{% endif %}>Baja</option>
@@ -539,6 +553,10 @@
                             <td class="text-center">
                                 {% if empleado.estado == 'activo' %}
                                     <span class="status-pill status-activo">Activo</span>
+                                {% elif empleado.estado == 'vacaciones' %}
+                                    <span class="status-pill status-vacaciones">Vacaciones</span>
+                                {% elif empleado.estado == 'incapacidades' %}
+                                    <span class="status-pill status-incapacidades">Incapacidades</span>
                                 {% elif empleado.estado == 'inactivo' %}
                                     <span class="status-pill status-inactivo">Inactivo</span>
                                 {% elif empleado.estado == 'suspendido' %}
@@ -546,7 +564,7 @@
                                 {% elif 'baja' in empleado.estado %}
                                     <span class="status-pill status-baja">Baja</span>
                                 {% else %}
-                                    <span class="status-pill">{{ empleado.estado|title }}</span>
+                                    <span class="status-pill status-inactivo">{{ empleado.estado|title }}</span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -682,11 +700,11 @@
                                             <label class="form-label-custom">ID Oficial (INE, Pasaporte)</label>
                                             <input type="text" name="id_oficial" class="form-control form-control-sm">
                                         </div>
-                                        <div class="col-md-3">
+                                        <div class="col-md-4">
                                             <label class="form-label-custom">Nacimiento</label>
                                             <input type="date" name="fecha_nacimiento" class="form-control form-control-sm">
                                         </div>
-                                        <div class="col-md-3">
+                                        <div class="col-md-4">
                                             <label class="form-label-custom">Género</label>
                                             <select name="genero" class="form-select form-select-sm">
                                                 <option value="H">Hombre</option>
@@ -694,10 +712,12 @@
                                                 <option value="NB">No binario</option>
                                             </select>
                                         </div>
-                                        <div class="col-md-3">
+                                        <div class="col-md-4">
                                             <label class="form-label-custom">Estado Actual</label>
                                             <select name="estado" class="form-select form-select-sm">
                                                 <option value="activo">Activo</option>
+                                                <option value="vacaciones">Vacaciones</option>
+                                                <option value="incapacidades">Incapacidades</option>
                                                 <option value="inactivo">Inactivo</option>
                                                 <option value="suspendido">Suspendido</option>
                                                 <option value="baja_definitiva">Baja Definitiva</option>
