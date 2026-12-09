@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static l10n %}
 
 {% block content %}
 <style>
@@ -14,22 +14,25 @@
     }
 
     .reloj-digital {
-        font-size: 2.35rem;
+        font-size: 1.65rem;
         font-weight: 800;
-        letter-spacing: -1px;
+        letter-spacing: -0.5px;
         color: #1a252f;
-        line-height: 1.1;
+        line-height: 1.05;
         font-variant-numeric: tabular-nums;
     }
 
     .estado-pill {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 0.35rem 0.85rem;
+        gap: 5px;
+        padding: 0.16rem 0.55rem;
         border-radius: 50px;
-        font-size: 0.78rem;
+        font-size: 0.68rem;
         font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        flex-shrink: 0;
     }
     .estado-sin_iniciar { background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
     .estado-en_jornada { background-color: rgba(0, 184, 185, 0.12); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); }
@@ -41,88 +44,107 @@
         align-items: center;
         justify-content: space-between;
         width: 100%;
-        padding: 1rem 1.15rem;
+        padding: 0.95rem 1.1rem;
         border-radius: 14px;
-        border: 1px solid #e2e8f0;
-        background-color: #ffffff;
+        border: 1.5px solid #00b8b9;
+        background-color: transparent;
+        color: #1e293b;
         transition: all 0.18s ease;
         text-align: left;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        box-shadow: none;
+    }
+    .btn-checada .checada-sub {
+        color: #64748b;
+    }
+    .btn-checada .checada-sub i,
+    .btn-checada .checada-chevron {
+        color: #00b8b9;
     }
     .btn-checada:hover:not(:disabled) {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+        background-color: rgba(0, 184, 185, 0.05);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 184, 185, 0.12);
     }
     .btn-checada:active:not(:disabled) {
         transform: scale(0.985);
     }
+
+    /* ESTADO APAGADO (GRIS) */
     .btn-checada:disabled {
-        opacity: 0.45;
-        filter: grayscale(70%);
+        background-color: #f8fafc !important;
+        border-color: #e2e8f0 !important;
+        color: #94a3b8 !important;
         cursor: not-allowed;
         box-shadow: none !important;
+        transform: none !important;
     }
-
-    .btn-checada-entrada {
-        background: linear-gradient(135deg, #00b8b9 0%, #009c9d 100%);
-        color: #ffffff;
-        border-color: #009c9d;
-    }
-    .btn-checada-entrada .checada-sub { color: rgba(255, 255, 255, 0.88); }
-    .btn-checada-entrada .checada-icon-box { background: rgba(255, 255, 255, 0.2); color: #ffffff; }
-
-    .btn-checada-salida {
-        background: linear-gradient(135deg, #1a252f 0%, #2c3e50 100%);
-        color: #ffffff;
-        border-color: #1a252f;
-    }
-    .btn-checada-salida .checada-sub { color: rgba(255, 255, 255, 0.82); }
-    .btn-checada-salida .checada-icon-box { background: rgba(255, 255, 255, 0.15); color: #ffffff; }
-
-    .btn-checada-comida {
-        background-color: #ffffff;
-        color: #1e293b;
-        border: 1.5px solid #e2e8f0;
-    }
-    .btn-checada-comida:hover:not(:disabled) {
-        border-color: var(--brand-color);
-        background-color: #f8fffe;
-    }
-    .btn-checada-comida .checada-icon-box-salida {
-        background-color: #fff9db;
-        color: #d97706;
-    }
-    .btn-checada-comida .checada-icon-box-regreso {
-        background-color: rgba(0, 184, 185, 0.12);
-        color: #00999a;
+    .btn-checada:disabled .checada-sub,
+    .btn-checada:disabled .checada-sub i,
+    .btn-checada:disabled .checada-icon-box,
+    .btn-checada:disabled .checada-chevron {
+        color: #cbd5e1 !important;
     }
 
     .checada-icon-box {
-        width: 46px;
-        height: 46px;
-        border-radius: 12px;
+        width: 34px;
+        height: 34px;
+        background: transparent !important;
+        border: none !important;
+        color: #00b8b9;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.35rem;
+        font-size: 1.45rem;
         flex-shrink: 0;
     }
 
-    .checada-sugerida {
-        box-shadow: 0 0 0 3px rgba(0, 184, 185, 0.28), 0 6px 16px rgba(0, 184, 185, 0.18) !important;
+    .checada-sugerida:not(:disabled) {
+        box-shadow: 0 0 0 3px rgba(0, 184, 185, 0.14);
     }
 
-    .sensor-badge {
-        font-size: 0.74rem;
-        padding: 0.35rem 0.75rem;
-        border-radius: 14px;
-        font-weight: 600;
+    .btn-checada-sm {
+        padding: 0.52rem 0.72rem;
+        border-radius: 11px;
+        justify-content: flex-start;
+        gap: 0.55rem;
+    }
+    .btn-checada-sm .checada-icon-box {
+        width: 22px;
+        height: 22px;
+        font-size: 1.05rem;
+    }
+
+    .sensor-icon-pill {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        max-width: 100%;
-        line-height: 1.3;
-        word-break: break-word;
+        justify-content: center;
+        font-size: 0.98rem;
+        background-color: #f1f5f9;
+        color: #94a3b8;
+        border: 1px solid #e2e8f0;
+        transition: all 0.18s ease;
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+    .sensor-icon-pill:hover {
+        transform: translateY(-1px);
+    }
+    .sensor-icon-pill:active {
+        transform: scale(0.94);
+    }
+    .sensor-icon-pill.sensor-on {
+        background-color: rgba(0, 184, 185, 0.14);
+        color: #00b8b9;
+        border-color: rgba(0, 184, 185, 0.42);
+        box-shadow: 0 0 10px rgba(0, 184, 185, 0.16);
+    }
+    .sensor-icon-pill.sensor-err {
+        background-color: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+        border-color: rgba(239, 68, 68, 0.3);
     }
 
     .video-preview-box {
@@ -225,59 +247,49 @@
 
 <div class="container-fluid py-3 py-md-4 px-3">
     <div class="asistencia-wrapper">
-        <!-- TARJETA BIENVENIDA EMPLEADO -->
+        <!-- TARJETA MINIMALISTA EMPLEADO -->
         <div class="card border-0 shadow-sm rounded-4 mb-3 brand-accent-card bg-white">
-            <div class="card-body p-3 p-md-4">
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <div>
-                        <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem; letter-spacing: 0.6px;">
-                            Control de Asistencias
-                        </span>
-                        <h5 class="fw-bold text-dark mb-0 mt-1">
-                            {{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno }}
-                        </h5>
-                    </div>
-                    <span class="estado-pill estado-{{ estado_jornada }}" id="badgeEstadoJornada">
-                        <i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i>
-                        <span id="txtEstadoJornada">{{ estado_texto }}</span>
+            <div class="card-body py-2 px-3 py-md-3 px-md-4">
+                <!-- Línea 1: Control de Asistencias -->
+                <div class="mb-1">
+                    <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+                        Control de Asistencias
                     </span>
                 </div>
 
-                <hr class="my-3 opacity-25">
+                <!-- Línea 2: Nombre del colaborador en 1 sola fila -->
+                <div class="fw-bold text-dark text-truncate mb-2" style="font-size: 0.96rem;" title="{{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno }}">
+                    {{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno }}
+                </div>
 
-                <!-- RELOJ EN VIVO Y ESTADO DE SENSORES -->
-                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                    <div>
-                        <div class="reloj-digital" id="relojVivo">--:--:--</div>
-                        <div class="text-muted small fw-semibold text-capitalize" id="fechaVivo">
-                            {{ hoy|date:"l, d \d\e F \d\e Y" }}
+                <hr class="my-2 opacity-25">
+
+                <!-- Línea 3: Reloj y sensores solo icono a un lado -->
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 overflow-hidden">
+                        <div>
+                            <div class="reloj-digital" id="relojVivo">--:--:--</div>
+                            <div class="text-muted fw-semibold text-capitalize text-truncate" style="font-size: 0.72rem;" id="fechaVivo">
+                                {{ hoy|date:"l, d \d\e F \d\e Y" }}
+                            </div>
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap gap-2" style="max-width: 100%;">
-                        <span id="badgeGpsStatus" class="sensor-badge bg-light text-secondary border">
-                            <i class="bi bi-geo-alt-fill flex-shrink-0"></i> <span id="txtGpsStatus">Localizando GPS...</span>
-                        </span>
-                        <span id="badgeDeviceStatus" class="sensor-badge bg-light text-secondary border"
-                              title="{% if empleado.dispositivo_token %}ID: {{ empleado.dispositivo_token|slice:':8'|upper }}{% else %}Pendiente de vinculación{% endif %}">
-                            <i class="bi bi-phone flex-shrink-0 text-brand"></i>
-                            <span id="txtDeviceStatus">
-                                {% if empleado.dispositivo_token %}
-                                Teléfono: {{ empleado.dispositivo_nombre|default:"Vinculado" }}
-                                {% else %}
-                                Se vinculará este teléfono
-                                {% endif %}
-                            </span>
-                        </span>
-                        <span id="badgeFaceStatus" class="sensor-badge {% if tiene_rostro_registrado %}bg-success bg-opacity-10 text-success border border-success{% else %}bg-warning bg-opacity-10 text-warning-emphasis border border-warning{% endif %}">
-                            <i class="bi bi-person-bounding-box flex-shrink-0"></i>
-                            <span id="txtFaceStatus">
-                                {% if tiene_rostro_registrado %}
-                                Rostro: Registrado
-                                {% else %}
-                                Rostro: Se registrará hoy
-                                {% endif %}
-                            </span>
-                        </span>
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <button type="button" id="badgeGpsStatus" class="sensor-icon-pill" title="Ver información de ubicación GPS" onclick="abrirModalSensor('gps')">
+                            <i class="bi bi-geo-alt-fill"></i>
+                        </button>
+                        <button type="button" id="badgeDeviceStatus"
+                                class="sensor-icon-pill {% if empleado.dispositivo_token %}sensor-on{% endif %}"
+                                title="Ver información del teléfono vinculado"
+                                onclick="abrirModalSensor('telefono')">
+                            <i class="bi bi-phone-fill"></i>
+                        </button>
+                        <button type="button" id="badgeFaceStatus"
+                                class="sensor-icon-pill {% if tiene_rostro_registrado %}sensor-on{% endif %}"
+                                title="Ver información del rostro registrado"
+                                onclick="abrirModalSensor('rostro')">
+                            <i class="bi bi-person-bounding-box"></i>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -301,7 +313,7 @@
                 <div class="d-grid gap-3">
                     <!-- 1. ENTRADA LABORAL -->
                     <button type="button"
-                            class="btn-checada btn-checada-entrada {% if siguiente_sugerido == 'entrada_laboral' %}checada-sugerida{% endif %}"
+                            class="btn-checada {% if siguiente_sugerido == 'entrada_laboral' %}checada-sugerida{% endif %}"
                             id="btnEntradaLaboral"
                             {% if 'entrada_laboral' not in acciones_permitidas %}disabled{% endif %}
                             onclick="iniciarChecada('entrada_laboral', true)">
@@ -311,46 +323,53 @@
                             </div>
                             <div>
                                 <div class="fw-bold fs-6">Entrada Laboral</div>
-                                <div class="small checada-sub">
-                                    <i class="bi bi-person-bounding-box me-1"></i>{% if tiene_rostro_registrado %}Verificación facial{% else %}Registro facial único{% endif %} + <i class="bi bi-geo-alt-fill"></i> Ubicación
+                                <div class="small checada-sub d-flex align-items-center gap-2 mt-1">
+                                    <i class="bi bi-person-bounding-box" title="Verificación facial"></i>
+                                    <i class="bi bi-geo-alt" title="Ubicación GPS"></i>
+                                    <i class="bi bi-clock" title="Fecha y hora"></i>
                                 </div>
                             </div>
                         </div>
-                        <i class="bi bi-chevron-right fs-5 opacity-75"></i>
+                        <i class="bi bi-chevron-right fs-5 checada-chevron"></i>
                     </button>
 
                     <!-- 2. SALIDA A COMER y 3. REGRESO DE COMER -->
                     <div class="row g-2">
                         <div class="col-6">
                             <button type="button"
-                                    class="btn-checada btn-checada-comida h-100 flex-column align-items-start gap-2 {% if siguiente_sugerido == 'salida_comer' %}checada-sugerida{% endif %}"
+                                    class="btn-checada btn-checada-sm h-100 {% if siguiente_sugerido == 'salida_comer' %}checada-sugerida{% endif %}"
                                     id="btnSalidaComer"
                                     {% if 'salida_comer' not in acciones_permitidas %}disabled{% endif %}
                                     onclick="iniciarChecada('salida_comer', false)">
-                                <div class="checada-icon-box checada-icon-box-salida" style="width: 38px; height: 38px; font-size: 1.1rem;">
-                                    <i class="bi bi-cup-hot-fill"></i>
+                                <div class="checada-icon-box">
+                                    <i class="bi bi-cup-hot"></i>
                                 </div>
-                                <div>
-                                    <div class="fw-bold" style="font-size: 0.92rem;">Salir a Comer</div>
-                                    <div class="text-muted" style="font-size: 0.7rem;">
-                                        <i class="bi bi-geo-alt-fill text-warning"></i> GPS + Fecha/Hora
+                                <div class="overflow-hidden">
+                                    <div class="fw-bold text-truncate" style="font-size: 0.8rem; line-height: 1.2;">Salir a Comer</div>
+                                    <div class="checada-sub d-flex align-items-center gap-2 mt-1" style="font-size: 0.7rem; line-height: 1;">
+                                        <i class="bi bi-geo-alt" title="Ubicación GPS"></i>
+                                        <i class="bi bi-clock" title="Fecha y hora"></i>
                                     </div>
                                 </div>
                             </button>
                         </div>
                         <div class="col-6">
                             <button type="button"
-                                    class="btn-checada btn-checada-comida h-100 flex-column align-items-start gap-2 {% if siguiente_sugerido == 'regreso_comer' %}checada-sugerida{% endif %}"
+                                    class="btn-checada btn-checada-sm h-100 {% if siguiente_sugerido == 'regreso_comer' %}checada-sugerida{% endif %}"
                                     id="btnRegresoComer"
                                     {% if 'regreso_comer' not in acciones_permitidas %}disabled{% endif %}
                                     onclick="iniciarChecada('regreso_comer', false)">
-                                <div class="checada-icon-box checada-icon-box-regreso" style="width: 38px; height: 38px; font-size: 1.1rem;">
+                                <div class="checada-icon-box">
                                     <i class="bi bi-arrow-return-left"></i>
                                 </div>
-                                <div>
-                                    <div class="fw-bold" style="font-size: 0.92rem;">Entrar de Comer</div>
-                                    <div class="text-muted" style="font-size: 0.7rem;">
-                                        <i class="bi bi-geo-alt-fill text-brand"></i> GPS + Fecha/Hora
+                                <div class="overflow-hidden">
+                                    <div class="fw-bold" style="font-size: 0.8rem; line-height: 1.2;">Regreso de</div>
+                                    <div class="d-flex align-items-center gap-2" style="line-height: 1.2;">
+                                        <span class="fw-bold" style="font-size: 0.8rem;">Comer</span>
+                                        <span class="checada-sub d-inline-flex align-items-center gap-1" style="font-size: 0.7rem;">
+                                            <i class="bi bi-geo-alt" title="Ubicación GPS"></i>
+                                            <i class="bi bi-clock" title="Fecha y hora"></i>
+                                        </span>
                                     </div>
                                 </div>
                             </button>
@@ -359,7 +378,7 @@
 
                     <!-- 4. SALIDA LABORAL -->
                     <button type="button"
-                            class="btn-checada btn-checada-salida {% if siguiente_sugerido == 'salida_laboral' %}checada-sugerida{% endif %}"
+                            class="btn-checada {% if siguiente_sugerido == 'salida_laboral' %}checada-sugerida{% endif %}"
                             id="btnSalidaLaboral"
                             {% if 'salida_laboral' not in acciones_permitidas %}disabled{% endif %}
                             onclick="iniciarChecada('salida_laboral', true)">
@@ -368,13 +387,15 @@
                                 <i class="bi bi-box-arrow-right"></i>
                             </div>
                             <div>
-                                <div class="fw-bold fs-6">Salida de Jornada Laboral</div>
-                                <div class="small checada-sub">
-                                    <i class="bi bi-person-bounding-box me-1"></i>{% if tiene_rostro_registrado %}Verificación facial{% else %}Registro facial único{% endif %} + <i class="bi bi-geo-alt-fill"></i> Ubicación
+                                <div class="fw-bold fs-6">Salida Laboral</div>
+                                <div class="small checada-sub d-flex align-items-center gap-2 mt-1">
+                                    <i class="bi bi-person-bounding-box" title="Verificación facial"></i>
+                                    <i class="bi bi-geo-alt" title="Ubicación GPS"></i>
+                                    <i class="bi bi-clock" title="Fecha y hora"></i>
                                 </div>
                             </div>
                         </div>
-                        <i class="bi bi-chevron-right fs-5 opacity-75"></i>
+                        <i class="bi bi-chevron-right fs-5 checada-chevron"></i>
                     </button>
                 </div>
             </div>
@@ -396,28 +417,14 @@
                 <div id="listaRegistrosHoy">
                     {% if registros_hoy %}
                         {% for r in registros_hoy %}
-                        <div class="timeline-item d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="fw-bold text-dark small">{{ r.get_tipo_display }}</div>
-                                <div class="text-muted" style="font-size: 0.74rem;">
-                                    <i class="bi bi-clock me-1"></i>{{ r.fecha_hora|date:"H:i:s" }}
-                                    {% if r.fecha_hora|date:"Y-m-d" != fecha_jornada|date:"Y-m-d" %}
-                                    <span class="badge bg-secondary-subtle text-secondary border px-1 py-0 ms-1" style="font-size: 0.65rem;">{{ r.fecha_hora|date:"d/m" }} (+1 día)</span>
-                                    {% endif %}
-                                    {% if r.latitud and r.longitud %}
-                                    • <i class="bi bi-geo-alt-fill text-brand"></i> {{ r.latitud|floatformat:4 }}, {{ r.longitud|floatformat:4 }}
-                                    {% endif %}
-                                </div>
+                        <div class="timeline-item d-flex justify-content-between align-items-center gap-2 py-1">
+                            <div class="fw-bold text-dark small">{{ r.get_tipo_display }}</div>
+                            <div class="text-muted fw-semibold d-flex align-items-center gap-1 flex-shrink-0" style="font-size: 0.8rem; font-variant-numeric: tabular-nums;">
+                                {% if r.fecha_hora|date:"Y-m-d" != fecha_jornada|date:"Y-m-d" %}
+                                <span class="badge bg-secondary-subtle text-secondary border px-1 py-0" style="font-size: 0.63rem;">{{ r.fecha_hora|date:"d/m" }} (+1 día)</span>
+                                {% endif %}
+                                <span>{{ r.fecha_hora|date:"H:i:s" }}</span>
                             </div>
-                            {% if r.verificacion_facial %}
-                            <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1" style="font-size: 0.72rem;" title="Identidad verificada por reconocimiento facial">
-                                <i class="bi bi-shield-check me-1"></i>Rostro{% if r.similitud_facial %} {{ r.similitud_facial|floatformat:0 }}%{% endif %}
-                            </span>
-                            {% elif r.foto %}
-                            <img src="{{ r.foto.url }}" alt="Foto {{ r.get_tipo_display }}" class="rounded-3 border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;">
-                            {% else %}
-                            <span class="badge bg-light text-secondary border">GPS</span>
-                            {% endif %}
                         </div>
                         {% endfor %}
                     {% else %}
@@ -429,45 +436,133 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
 
-        <!-- RESUMEN ÚLTIMOS 7 DÍAS -->
-        {% if resumen_reciente %}
-        <div class="card border-0 shadow-sm rounded-4 bg-white">
-            <div class="card-body p-3 p-md-4">
-                <h6 class="fw-bold text-dark mb-3">
-                    <i class="bi bi-list-ul me-2 text-brand"></i>Historial Reciente (Últimos 7 días)
+<!-- MODAL DETALLE DE SENSOR (UBICACIÓN / TELÉFONO / ROSTRO) -->
+<div class="modal fade" id="modalDetalleSensor" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-dark mb-0 d-flex align-items-center" id="tituloModalSensor">
+                    Información
                 </h6>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0" style="font-size: 0.78rem;">
-                        <thead class="table-light text-secondary">
-                            <tr>
-                                <th>Fecha</th>
-                                <th class="text-center">Entrada</th>
-                                <th class="text-center">Comida</th>
-                                <th class="text-center">Salida</th>
-                                <th class="text-end">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for d in resumen_reciente %}
-                            <tr>
-                                <td class="fw-semibold text-dark">{{ d.fecha|date:"d/m/Y" }}</td>
-                                <td class="text-center">{% if d.entrada_laboral %}{{ d.entrada_laboral.fecha_hora|date:"H:i" }}{% else %}--{% endif %}</td>
-                                <td class="text-center">
-                                    {% if d.salida_comer %}{{ d.salida_comer.fecha_hora|date:"H:i" }}{% else %}--{% endif %}
-                                    -
-                                    {% if d.regreso_comer %}{{ d.regreso_comer.fecha_hora|date:"H:i" }}{% else %}--{% endif %}
-                                </td>
-                                <td class="text-center">{% if d.salida_laboral %}{{ d.salida_laboral.fecha_hora|date:"H:i" }}{% else %}--{% endif %}</td>
-                                <td class="text-end fw-bold text-brand">{{ d.tiempo_laborado }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-3 p-md-4">
+                <!-- CONTENIDO: GPS -->
+                <div id="sensorPaneGps" class="d-none">
+                    <div class="bg-white border rounded-3 p-3 text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" id="iconoModalGpsCircle" style="width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;">
+                            <i class="bi bi-geo-alt-fill fs-4"></i>
+                        </div>
+                        <div class="mb-2">
+                            <span id="estadoModalGpsBadge" class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                                Verificando...
+                            </span>
+                        </div>
+                        <div class="fw-bold text-dark small mb-1" id="direccionModalGps">Localizando ubicación...</div>
+                        <div class="text-muted font-monospace mb-2" style="font-size: 0.74rem;" id="coordsModalGps">--</div>
+                        <a href="#" target="_blank" rel="noopener" id="linkMapaModalGps" class="small text-decoration-none fw-semibold d-none" style="color: #00b8b9;">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>Ver en Google Maps
+                        </a>
+                    </div>
+                    <div class="mt-2 text-center">
+                        <button type="button" class="btn btn-light border btn-sm text-secondary px-3 w-100" onclick="refrescarGpsDesdeModal()">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Actualizar Ubicación
+                        </button>
+                    </div>
                 </div>
+
+                <!-- CONTENIDO: TELÉFONO -->
+                <div id="sensorPaneTelefono" class="d-none">
+                    <div class="bg-white border rounded-3 p-3 text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                             style="width: 48px; height: 48px; {% if empleado.dispositivo_token %}background: rgba(0, 184, 185, 0.14); color: #00b8b9;{% else %}background: #f1f5f9; color: #94a3b8;{% endif %}">
+                            <i class="bi bi-phone-fill fs-4"></i>
+                        </div>
+                        {% if empleado.dispositivo_token %}
+                        <div class="mb-2">
+                            <span class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                                Dispositivo Vinculado
+                            </span>
+                        </div>
+                        <div class="fw-bold text-dark small mb-1">{{ empleado.dispositivo_nombre|default:"Teléfono Autorizado" }}</div>
+                        <div class="text-muted font-monospace" style="font-size: 0.75rem;">ID: {{ empleado.dispositivo_token|slice:":8"|upper }}</div>
+                        {% if empleado.dispositivo_vinculado_en %}
+                        <div class="text-muted mt-1" style="font-size: 0.73rem;">
+                            Vinculado el {{ empleado.dispositivo_vinculado_en|date:"d/m/Y H:i" }}
+                        </div>
+                        {% endif %}
+                        <div class="mt-3 pt-2 border-top text-muted" style="font-size: 0.73rem;">
+                            Si cambias de teléfono, solicita a Recursos Humanos desvincular este equipo para autorizar el nuevo.
+                        </div>
+                        {% else %}
+                        <div class="mb-2">
+                            <span class="badge rounded-pill bg-light text-secondary border" style="font-size: 0.72rem;">
+                                Sin Vincular
+                            </span>
+                        </div>
+                        <div class="fw-bold text-dark small mb-1">Teléfono pendiente de vinculación</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">
+                            Este teléfono quedará vinculado automáticamente como tu dispositivo autorizado al registrar tu primera asistencia.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- CONTENIDO: ROSTRO -->
+                <div id="sensorPaneRostro" class="d-none">
+                    <div class="bg-white border rounded-3 p-3 text-center">
+                        {% if tiene_rostro_registrado %}
+                            {% if empleado.foto_referencia %}
+                            <img src="{{ empleado.foto_referencia.url }}" alt="Rostro registrado"
+                                 class="rounded-3 border shadow-xs mb-2"
+                                 style="width: 100%; max-height: 230px; object-fit: cover;">
+                            {% else %}
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                                 style="width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;">
+                                <i class="bi bi-person-bounding-box fs-4"></i>
+                            </div>
+                            {% endif %}
+                            <div class="mb-1">
+                                <span class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                                    Rostro Registrado
+                                </span>
+                            </div>
+                            {% if empleado.rostro_registrado_en %}
+                            <div class="text-muted mt-1" style="font-size: 0.73rem;">
+                                Registrado el {{ empleado.rostro_registrado_en|date:"d/m/Y H:i" }}
+                            </div>
+                            {% endif %}
+                            <div class="mt-2 pt-2 border-top text-muted" style="font-size: 0.73rem;">
+                                Tu identidad se valida automáticamente contra este registro único en cada entrada y salida sin guardar fotos adicionales.
+                            </div>
+                        {% else %}
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                                 style="width: 48px; height: 48px; background: #f1f5f9; color: #94a3b8;">
+                                <i class="bi bi-person-bounding-box fs-4"></i>
+                            </div>
+                            <div class="mb-2">
+                                <span class="badge rounded-pill bg-light text-secondary border" style="font-size: 0.72rem;">
+                                    Pendiente de Registro
+                                </span>
+                            </div>
+                            <div class="fw-bold text-dark small mb-1">Aún no tienes un rostro registrado</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                                En tu primera entrada o salida laboral se registrará tu rostro una sola vez como referencia biométrica.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- CONTENIDO DINÁMICO: DETALLE DE UN REGISTRO DEL DÍA -->
+                <div id="sensorPaneRegistroDetalle" class="d-none"></div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2">
+                <button type="button" class="btn btn-light border btn-sm text-secondary px-3" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
-        {% endif %}
     </div>
 </div>
 
@@ -659,12 +754,13 @@
     function obtenerUbicacionGPS(esCritico) {
         return new Promise((resolve, reject) => {
             const badge = document.getElementById('badgeGpsStatus');
-            const txt = document.getElementById('txtGpsStatus');
             const modalCoords = document.getElementById('modalGpsCoords');
 
             if (!navigator.geolocation) {
-                if (txt) txt.textContent = 'GPS no soportado';
-                if (badge) badge.className = 'sensor-badge bg-danger bg-opacity-10 text-danger border border-danger';
+                if (badge) {
+                    badge.className = 'sensor-icon-pill sensor-err';
+                    badge.title = 'GPS no soportado';
+                }
                 reject('Tu navegador no soporta geolocalización.');
                 return;
             }
@@ -682,11 +778,8 @@
                         direccion: dirCacheada
                     };
                     if (badge) {
-                        badge.className = 'sensor-badge bg-success bg-opacity-10 text-success border border-success';
-                        badge.title = `${gpsActual.lat}, ${gpsActual.lng} (±${gpsActual.accuracy}m)`;
-                    }
-                    if (txt) {
-                        txt.textContent = gpsActual.direccion || 'Obteniendo dirección...';
+                        badge.className = 'sensor-icon-pill sensor-on';
+                        badge.title = gpsActual.direccion || `${gpsActual.lat}, ${gpsActual.lng} (±${gpsActual.accuracy}m)`;
                     }
                     if (modalCoords) {
                         modalCoords.textContent = gpsActual.direccion || `${Number(gpsActual.lat).toFixed(5)}, ${Number(gpsActual.lng).toFixed(5)} (±${gpsActual.accuracy}m)`;
@@ -694,25 +787,166 @@
 
                     obtenerDireccionDesdeGPS(gpsActual.lat, gpsActual.lng).then((direccion) => {
                         gpsActual.direccion = direccion;
-                        if (txt) txt.textContent = direccion;
                         if (badge) badge.title = `${direccion} (${gpsActual.lat}, ${gpsActual.lng} ±${gpsActual.accuracy}m)`;
                         if (modalCoords) modalCoords.textContent = direccion;
+                        sincronizarVistaModalGps();
                     });
 
+                    sincronizarVistaModalGps();
                     resolve(gpsActual);
                 },
                 (err) => {
                     let msg = 'Permiso de ubicación denegado o GPS apagado.';
                     if (err.code === 3) msg = 'Tiempo agotado al obtener GPS. Intenta en un área abierta.';
-                    if (txt) txt.textContent = 'Sin permiso GPS';
-                    if (badge) badge.className = 'sensor-badge bg-danger bg-opacity-10 text-danger border border-danger';
+                    gpsActual.errorMsg = msg;
+                    if (badge) {
+                        badge.className = 'sensor-icon-pill sensor-err';
+                        badge.title = msg;
+                    }
                     if (modalCoords) modalCoords.textContent = 'Error de ubicación';
+                    sincronizarVistaModalGps();
                     if (esCritico) reject(msg);
                     else resolve(null);
                 },
                 { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
             );
         });
+    }
+
+    function sincronizarVistaModalGps() {
+        const estadoEl = document.getElementById('estadoModalGpsBadge');
+        const dirEl = document.getElementById('direccionModalGps');
+        const coordsEl = document.getElementById('coordsModalGps');
+        const linkEl = document.getElementById('linkMapaModalGps');
+        const circleEl = document.getElementById('iconoModalGpsCircle');
+        if (!estadoEl || !dirEl || !coordsEl) return;
+
+        if (gpsActual && gpsActual.lat && gpsActual.lng) {
+            estadoEl.textContent = 'Ubicación Activa';
+            estadoEl.style.cssText = 'background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;';
+            if (circleEl) circleEl.style.cssText = 'width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;';
+            dirEl.textContent = gpsActual.direccion || 'Obteniendo dirección...';
+            coordsEl.textContent = `${Number(gpsActual.lat).toFixed(6)}, ${Number(gpsActual.lng).toFixed(6)} (±${gpsActual.accuracy || 0}m)`;
+            if (linkEl) {
+                linkEl.href = `https://maps.google.com/?q=${encodeURIComponent(gpsActual.lat)},${encodeURIComponent(gpsActual.lng)}`;
+                linkEl.classList.remove('d-none');
+            }
+        } else {
+            estadoEl.textContent = gpsActual.errorMsg ? 'Sin Ubicación' : 'Localizando...';
+            estadoEl.style.cssText = gpsActual.errorMsg
+                ? 'background-color: rgba(239, 68, 68, 0.1); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 0.72rem;'
+                : 'background-color: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; font-size: 0.72rem;';
+            if (circleEl) {
+                circleEl.style.cssText = gpsActual.errorMsg
+                    ? 'width: 48px; height: 48px; background: rgba(239, 68, 68, 0.1); color: #ef4444;'
+                    : 'width: 48px; height: 48px; background: #f1f5f9; color: #94a3b8;';
+            }
+            dirEl.textContent = gpsActual.errorMsg || 'Obteniendo coordenadas GPS...';
+            coordsEl.textContent = '--';
+            if (linkEl) linkEl.classList.add('d-none');
+        }
+    }
+
+    function refrescarGpsDesdeModal() {
+        gpsActual.errorMsg = null;
+        const dirEl = document.getElementById('direccionModalGps');
+        if (dirEl) dirEl.textContent = 'Actualizando ubicación...';
+        obtenerUbicacionGPS(false);
+    }
+
+    function ocultarPanesModalSensor() {
+        ['sensorPaneGps', 'sensorPaneTelefono', 'sensorPaneRostro', 'sensorPaneRegistroDetalle'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('d-none');
+        });
+    }
+
+    function abrirModalSensor(tipo) {
+        const tituloEl = document.getElementById('tituloModalSensor');
+        ocultarPanesModalSensor();
+
+        if (tipo === 'gps') {
+            tituloEl.innerHTML = '<i class="bi bi-geo-alt-fill me-2" style="color: #00b8b9;"></i>Ubicación GPS';
+            sincronizarVistaModalGps();
+            document.getElementById('sensorPaneGps').classList.remove('d-none');
+        } else if (tipo === 'telefono') {
+            tituloEl.innerHTML = '<i class="bi bi-phone-fill me-2" style="color: #00b8b9;"></i>Teléfono Vinculado';
+            document.getElementById('sensorPaneTelefono').classList.remove('d-none');
+        } else if (tipo === 'rostro') {
+            tituloEl.innerHTML = '<i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>Rostro Registrado';
+            document.getElementById('sensorPaneRostro').classList.remove('d-none');
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleSensor')).show();
+    }
+
+    function abrirModalUbicacionRegistro(tipoLabel, fechaHoraStr, lat, lng, precision) {
+        const tituloEl = document.getElementById('tituloModalSensor');
+        const pane = document.getElementById('sensorPaneRegistroDetalle');
+        ocultarPanesModalSensor();
+
+        tituloEl.innerHTML = `<i class="bi bi-geo-alt-fill me-2" style="color: #00b8b9;"></i>Ubicación — ${tipoLabel}`;
+        const precTxt = precision ? ` (±${Math.round(Number(precision))}m)` : '';
+        const coordsTxt = `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}${precTxt}`;
+        const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
+
+        pane.innerHTML = `
+            <div class="bg-white border rounded-3 p-3 text-center">
+                <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;">
+                    <i class="bi bi-geo-alt-fill fs-4"></i>
+                </div>
+                <div class="mb-2">
+                    <span class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                        <i class="bi bi-clock me-1"></i>${fechaHoraStr}
+                    </span>
+                </div>
+                <div class="fw-bold text-dark small mb-1" id="dirRegistroDetalle">Obteniendo dirección...</div>
+                <div class="text-muted font-monospace mb-2" style="font-size: 0.74rem;">${coordsTxt}</div>
+                <a href="${mapsUrl}" target="_blank" rel="noopener" class="small text-decoration-none fw-semibold" style="color: #00b8b9;">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>Ver en Google Maps
+                </a>
+            </div>
+        `;
+        pane.classList.remove('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleSensor')).show();
+
+        obtenerDireccionDesdeGPS(lat, lng).then((direccion) => {
+            const dirEl = document.getElementById('dirRegistroDetalle');
+            if (dirEl) dirEl.textContent = direccion;
+        });
+    }
+
+    function abrirModalRostroRegistro(tipoLabel, fechaHoraStr, similitud, pruebaVida, fotoHistoricaUrl) {
+        const tituloEl = document.getElementById('tituloModalSensor');
+        const pane = document.getElementById('sensorPaneRegistroDetalle');
+        ocultarPanesModalSensor();
+
+        tituloEl.innerHTML = `<i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>Verificación Facial — ${tipoLabel}`;
+        const fotoRefUrl = "{% if empleado.foto_referencia %}{{ empleado.foto_referencia.url|escapejs }}{% endif %}";
+        const imgMostrar = fotoHistoricaUrl || fotoRefUrl;
+        const imgHtml = imgMostrar
+            ? `<img src="${imgMostrar}" alt="Rostro" class="rounded-3 border shadow-xs mb-2" style="width: 100%; max-height: 220px; object-fit: cover;">`
+            : `<div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;"><i class="bi bi-person-bounding-box fs-4"></i></div>`;
+
+        const simTxt = similitud ? `Rostro Verificado (${similitud}%)` : 'Identidad Verificada';
+        const vidaTxt = pruebaVida ? '<div class="text-muted mt-1" style="font-size: 0.73rem;"><i class="bi bi-check2-circle me-1" style="color: #00b8b9;"></i>Prueba de vida aprobada</div>' : '';
+
+        pane.innerHTML = `
+            <div class="bg-white border rounded-3 p-3 text-center">
+                ${imgHtml}
+                <div class="mb-1">
+                    <span class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                        <i class="bi bi-shield-check me-1"></i>${simTxt}
+                    </span>
+                </div>
+                <div class="text-muted mt-1" style="font-size: 0.74rem;">
+                    <i class="bi bi-clock me-1"></i>${fechaHoraStr}
+                </div>
+                ${vidaTxt}
+            </div>
+        `;
+        pane.classList.remove('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleSensor')).show();
     }
 
     function mostrarAlerta(tipo, mensaje) {
