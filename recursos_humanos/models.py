@@ -1233,6 +1233,96 @@ class AsistenciaEmpleado(models.Model):
         return f"{self.empleado} - {self.get_tipo_display()} ({self.fecha_hora:%d/%m/%Y %H:%M})"
 
 
+def upload_to_firma_cambio_asistencia(instance, filename):
+    subdominio = instance.empresa.subdominio if instance.empresa else 'default'
+    return f'tenants/{subdominio}/empleados/{instance.empleado_id}/firmas_asistencia/{filename}'
+
+
+class SolicitudCambioAsistencia(models.Model):
+    """
+    Flujo de aprobación bilateral para modificaciones de asistencias.
+    Cada edición realizada por el administrador genera una solicitud pendiente que el
+    colaborador aprueba desde Comunicados con verificación facial, firma autógrafa
+    y desde su mismo dispositivo vinculado. Al aprobarse se aplica el cambio y se
+    conserva el historial inmutable (datos_originales vs datos_actuales).
+    """
+    ESTADO_CHOICES = [
+        ('pendiente', 'Pendiente de Aprobación'),
+        ('aprobada', 'Aprobada por Colaborador'),
+        ('rechazada', 'Rechazada por Colaborador'),
+    ]
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, verbose_name="Empresa")
+    empleado = models.ForeignKey(
+        Empleado,
+        on_delete=models.CASCADE,
+        related_name='solicitudes_cambio_asistencia',
+        verbose_name="Empleado"
+    )
+
+    fecha_original = models.DateField(db_index=True, verbose_name="Fecha Original de Jornada")
+    fecha_destino = models.DateField(verbose_name="Fecha Propuesta de Jornada")
+
+    estado = models.CharField(
+        max_length=20,
+        choices=ESTADO_CHOICES,
+        default='pendiente',
+        db_index=True,
+        verbose_name="Estado"
+    )
+
+    # Solicitante (Administrador / RH)
+    solicitado_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='solicitudes_cambio_asistencia_creadas',
+        verbose_name="Solicitado por"
+    )
+    solicitante_nombre = models.CharField(max_length=180, blank=True, default='', verbose_name="Nombre del Solicitante")
+    fecha_solicitud = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Solicitud")
+    notas_observaciones = models.TextField(blank=True, default='', verbose_name="Notas / Observaciones")
+
+    # Snapshots estructurados (Original vs Propuesto/Actual)
+    datos_originales = models.JSONField(default=dict, verbose_name="Datos Originales de la Asistencia")
+    datos_propuestos = models.JSONField(default=dict, verbose_name="Datos Propuestos")
+    datos_actuales = models.JSONField(null=True, blank=True, verbose_name="Datos Actuales Aplicados")
+    resumen_cambios = models.JSONField(default=list, verbose_name="Resumen de Cambios")
+
+    # Datos de aceptación / firma del colaborador
+    respondido_en = models.DateTimeField(null=True, blank=True, verbose_name="Fecha y Hora de Respuesta")
+    nombre_colaborador_snapshot = models.CharField(max_length=255, blank=True, default='', verbose_name="Nombre Completo del Colaborador al Aceptar")
+    num_empleado_snapshot = models.CharField(max_length=40, blank=True, default='', verbose_name="No. Empleado al Aceptar")
+    firma_colaborador = models.ImageField(
+        upload_to=upload_to_firma_cambio_asistencia,
+        null=True,
+        blank=True,
+        verbose_name="Firma Autógrafa del Colaborador"
+    )
+    verificacion_facial_aprobada = models.BooleanField(default=False, verbose_name="Verificación Facial Aprobada")
+    similitud_facial = models.FloatField(null=True, blank=True, verbose_name="Similitud Facial (%)")
+    prueba_vida_superada = models.BooleanField(default=False, verbose_name="Prueba de Vida Superada")
+    dispositivo_token = models.CharField(max_length=64, blank=True, default='', verbose_name="Token de Dispositivo")
+    dispositivo_nombre = models.CharField(max_length=150, blank=True, default='', verbose_name="Dispositivo")
+    ip_address = models.GenericIPAddressField(null=True, blank=True, verbose_name="Dirección IP")
+    user_agent = models.CharField(max_length=255, blank=True, default='', verbose_name="Navegador / User Agent")
+    texto_consentimiento = models.TextField(blank=True, default='', verbose_name="Leyenda de Aceptación")
+    motivo_rechazo = models.TextField(blank=True, default='', verbose_name="Motivo de Rechazo")
+
+    class Meta:
+        verbose_name = "Solicitud de Cambio de Asistencia"
+        verbose_name_plural = "Solicitudes de Cambio de Asistencia"
+        ordering = ['-fecha_solicitud', '-id']
+        indexes = [
+            models.Index(fields=['empresa', 'empleado', 'estado']),
+            models.Index(fields=['empresa', 'empleado', 'fecha_original']),
+        ]
+
+    def __str__(self):
+        return f"Cambio Asistencia {self.empleado} ({self.fecha_original:%d/%m/%Y}) - {self.get_estado_display()}"
+
+
 def upload_to_empleado_expediente(instance, filename):
     subdominio = instance.empresa.subdominio if instance.empresa else 'default'
     return f'tenants/{subdominio}/empleados/{instance.empleado_id}/expediente/{filename}'

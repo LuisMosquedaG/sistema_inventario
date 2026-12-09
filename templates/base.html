@@ -601,10 +601,16 @@
                 </a>
             </div>
             {% elif request.user.empleado %}
-            <!-- PORTAL EMPLEADO: Reloj Checador y Expediente Digital -->
+            <!-- PORTAL EMPLEADO: Reloj Checador, Comunicados y Expediente Digital -->
             <div class="mt-3 d-flex flex-column gap-1">
                 <a href="/recursos-humanos/asistencias/portal/" class="sidebar-link {% if request.path == '/recursos-humanos/asistencias/portal/' %}sidebar-active{% endif %}">
                     <i class="bi bi-clock-history sidebar-icon"></i> Mi Asistencia
+                </a>
+                <a href="/recursos-humanos/asistencias/portal/comunicados/" class="sidebar-link {% if '/asistencias/portal/comunicados/' in request.path %}sidebar-active{% endif %}">
+                    <i class="bi bi-megaphone sidebar-icon"></i> Comunicados
+                    {% if comunicados_pendientes_count %}
+                    <span class="badge rounded-pill bg-danger ms-auto" style="font-size: 0.66rem;">{{ comunicados_pendientes_count }}</span>
+                    {% endif %}
                 </a>
                 <a href="/recursos-humanos/asistencias/portal/expediente/" class="sidebar-link {% if '/asistencias/portal/expediente/' in request.path %}sidebar-active{% endif %}">
                     <i class="bi bi-folder-check sidebar-icon"></i> Expediente Digital

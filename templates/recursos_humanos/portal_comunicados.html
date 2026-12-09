@@ -1,0 +1,1085 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    .comunicados-wrapper {
+        max-width: 720px;
+        margin: 0 auto;
+        padding-bottom: 2.5rem;
+    }
+
+    .brand-accent-card {
+        border-left: 5px solid var(--brand-color) !important;
+    }
+
+    .comunicado-card {
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .comunicado-card.pendiente {
+        border-left: 4px solid #f59e0b;
+    }
+    .comunicado-card.aprobada {
+        border-left: 4px solid #10b981;
+    }
+    .comunicado-card.rechazada {
+        border-left: 4px solid #ef4444;
+    }
+
+    .diff-table {
+        font-size: 0.82rem;
+    }
+    .diff-table th {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #64748b;
+        background: #f8fafc;
+    }
+    .diff-antes {
+        color: #64748b;
+        text-decoration: line-through;
+    }
+    .diff-despues {
+        color: #0f766e;
+        font-weight: 700;
+    }
+    .diff-eliminado {
+        color: #dc2626;
+        font-weight: 700;
+    }
+
+    .notas-admin-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-left: 3px solid var(--brand-color);
+        border-radius: 10px;
+        padding: 0.65rem 0.85rem;
+        font-size: 0.83rem;
+        color: #334155;
+    }
+
+    /* SIGNATURE PAD */
+    .signature-pad-wrap {
+        position: relative;
+        width: 100%;
+        height: 170px;
+        background: #ffffff;
+        border: 2px dashed #cbd5e1;
+        border-radius: 12px;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+    }
+    .signature-pad-wrap.has-ink {
+        border-style: solid;
+        border-color: var(--brand-color);
+    }
+    #canvasFirmaColaborador {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: crosshair;
+        touch-action: none;
+    }
+    .signature-placeholder {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        color: #94a3b8;
+        font-size: 0.82rem;
+        gap: 6px;
+    }
+    .signature-pad-wrap.has-ink .signature-placeholder {
+        display: none;
+    }
+
+    /* CÁMARA BIOMÉTRICA EN MODAL */
+    .com-video-box {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        max-height: 290px;
+        background: #0f172a;
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #videoFirmaFacial {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+    }
+    .com-face-oval {
+        position: absolute;
+        width: 44%;
+        max-width: 170px;
+        aspect-ratio: 3 / 4;
+        border-radius: 50% / 48%;
+        border: 3px dashed rgba(255, 255, 255, 0.72);
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.36);
+        pointer-events: none;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .com-face-oval.state-liveness {
+        border-style: solid;
+        border-color: #00b8b9;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.38), 0 0 18px rgba(0, 184, 185, 0.55);
+    }
+    .com-face-oval.state-success {
+        border-style: solid;
+        border-color: #10b981;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.38), 0 0 20px rgba(16, 185, 129, 0.65);
+    }
+    .com-face-oval.state-error {
+        border-style: solid;
+        border-color: #ef4444;
+    }
+    .com-face-pill {
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        background: rgba(15, 23, 42, 0.86);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        padding: 7px 10px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-align: center;
+        z-index: 3;
+    }
+    .firma-thumb {
+        max-height: 54px;
+        max-width: 180px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #ffffff;
+        padding: 3px;
+        cursor: pointer;
+    }
+</style>
+
+<div class="container-fluid py-3 py-md-4 px-3">
+    <div class="comunicados-wrapper">
+        <!-- ENCABEZADO -->
+        <div class="card border-0 shadow-sm rounded-4 mb-3 brand-accent-card bg-white">
+            <div class="card-body p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem; letter-spacing: 0.6px;">
+                            Portal del Colaborador
+                        </span>
+                        <h5 class="fw-bold text-dark mb-1 mt-1">
+                            <i class="bi bi-megaphone text-brand me-2"></i>Comunicados
+                        </h5>
+                        <p class="text-muted small mb-0">
+                            Revisa y autoriza solicitudes de modificación de tus asistencias mediante verificación facial y firma autógrafa.
+                        </p>
+                    </div>
+                    {% if pendientes %}
+                    <span class="badge rounded-pill bg-warning text-dark px-3 py-2" style="font-size: 0.75rem;">
+                        {{ pendientes|length }} pendiente{{ pendientes|length|pluralize:"s" }}
+                    </span>
+                    {% else %}
+                    <span class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2" style="font-size: 0.75rem;">
+                        Al corriente
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if not tiene_rostro_registrado or not tiene_dispositivo_vinculado %}
+                <div class="alert alert-warning border-0 rounded-3 small mt-3 mb-0 py-2 px-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    {% if not tiene_dispositivo_vinculado %}
+                        Aún no tienes un teléfono vinculado. Realiza primero tu registro en <a href="{% url 'portal_asistencias_empleado' %}" class="fw-bold text-dark">Mi Asistencia</a>.
+                    {% elif not tiene_rostro_registrado %}
+                        Aún no tienes tu rostro registrado. Registra primero tu rostro en <a href="{% url 'portal_asistencias_empleado' %}" class="fw-bold text-dark">Mi Asistencia</a> para poder aprobar cambios.
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="alertaComunicadoGlobal" class="alert border-0 shadow-sm rounded-3 small d-none mb-3"></div>
+
+        <!-- PENDIENTES DE APROBACIÓN -->
+        <div class="mb-4">
+            <h6 class="fw-bold text-dark mb-2 px-1 d-flex align-items-center gap-2">
+                <i class="bi bi-hourglass-split text-warning"></i>
+                <span>Solicitudes Pendientes de Aprobación</span>
+            </h6>
+
+            {% if pendientes %}
+            <div class="d-flex flex-column gap-3">
+                {% for sol in pendientes %}
+                <div class="card comunicado-card pendiente shadow-sm">
+                    <div class="card-body p-3 p-md-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold text-dark">
+                                    Solicitud de cambio de asistencia — Jornada {{ sol.fecha_original|date:"d/m/Y" }}
+                                </div>
+                                <div class="text-muted" style="font-size: 0.75rem;">
+                                    <i class="bi bi-person-badge me-1"></i>Solicitado por: <strong>{{ sol.solicitante_nombre|default:"Recursos Humanos" }}</strong>
+                                    &middot; <i class="bi bi-clock me-1"></i>{{ sol.fecha_solicitud|date:"d/m/Y H:i" }}
+                                </div>
+                            </div>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                Pendiente de tu firma
+                            </span>
+                        </div>
+
+                        <!-- TABLA DE CAMBIOS SOLICITADOS -->
+                        <div class="table-responsive rounded-3 border mb-3">
+                            <table class="table table-sm diff-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th class="ps-3">Concepto</th>
+                                        <th>Original</th>
+                                        <th>Cambio Solicitado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for c in sol.resumen_cambios %}
+                                    <tr>
+                                        <td class="ps-3 fw-semibold text-dark">{{ c.campo }}</td>
+                                        <td class="diff-antes">{{ c.antes }}</td>
+                                        <td class="{% if c.tipo == 'eliminado' %}diff-eliminado{% else %}diff-despues{% endif %}">
+                                            {{ c.despues }}
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted small py-2">Ajuste en notas / datos de jornada</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- NOTAS / OBSERVACIONES DEL ADMINISTRADOR -->
+                        {% if sol.notas_observaciones %}
+                        <div class="notas-admin-box mb-3">
+                            <div class="fw-bold text-uppercase mb-1" style="font-size: 0.68rem; color: #00898a; letter-spacing: 0.5px;">
+                                <i class="bi bi-chat-left-text me-1"></i>Notas / Observaciones
+                            </div>
+                            <div>{{ sol.notas_observaciones }}</div>
+                        </div>
+                        {% endif %}
+
+                        <div class="d-flex flex-wrap justify-content-end gap-2 pt-1">
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm px-3 rounded-3"
+                                    onclick="abrirModalRechazo({{ sol.id }}, '{{ sol.fecha_original|date:"d/m/Y" }}')">
+                                <i class="bi bi-x-circle me-1"></i> Rechazar
+                            </button>
+                            <button type="button"
+                                    class="btn btn-brand text-white btn-sm px-4 fw-bold rounded-3 shadow-sm"
+                                    {% if not tiene_rostro_registrado or not tiene_dispositivo_vinculado %}disabled{% endif %}
+                                    onclick="abrirModalAprobacion({{ sol.id }})">
+                                <i class="bi bi-pen me-1"></i> Aprobar con Rostro y Firma
+                            </button>
+                        </div>
+
+                        <!-- Datos serializados seguros para el modal -->
+                        <script type="application/json" id="solData_{{ sol.id }}">
+                            {
+                                "id": {{ sol.id }},
+                                "fecha": "{{ sol.fecha_original|date:'d/m/Y' }}",
+                                "solicitante": "{{ sol.solicitante_nombre|default:'Recursos Humanos'|escapejs }}",
+                                "notas": "{{ sol.notas_observaciones|escapejs }}",
+                                "cambios": [
+                                    {% for c in sol.resumen_cambios %}
+                                    {"campo": "{{ c.campo|escapejs }}", "antes": "{{ c.antes|escapejs }}", "despues": "{{ c.despues|escapejs }}", "tipo": "{{ c.tipo|escapejs }}"}{% if not forloop.last %},{% endif %}
+                                    {% endfor %}
+                                ]
+                            }
+                        </script>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="card border-0 shadow-sm rounded-4 bg-white">
+                <div class="card-body text-center py-4 text-muted">
+                    <i class="bi bi-check2-circle fs-2 text-brand opacity-75 d-block mb-2"></i>
+                    <div class="fw-semibold text-dark small">No tienes comunicados pendientes por aprobar</div>
+                    <div class="small">Cuando Recursos Humanos solicite un ajuste en tus asistencias, aparecerá aquí.</div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- HISTORIAL DE COMUNICADOS ATENDIDOS -->
+        <div>
+            <h6 class="fw-bold text-dark mb-2 px-1 d-flex align-items-center gap-2">
+                <i class="bi bi-clock-history text-brand"></i>
+                <span>Historial de Cambios</span>
+            </h6>
+
+            {% if historial %}
+            <div class="d-flex flex-column gap-3">
+                {% for sol in historial %}
+                <div class="card comunicado-card {{ sol.estado }} shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold text-dark small">
+                                    Cambio de asistencia — Jornada {{ sol.fecha_original|date:"d/m/Y" }}
+                                </div>
+                                <div class="text-muted" style="font-size: 0.73rem;">
+                                    Solicitó: {{ sol.solicitante_nombre|default:"RH" }} ({{ sol.fecha_solicitud|date:"d/m/Y H:i" }})
+                                    {% if sol.respondido_en %}
+                                    &middot; Respondido: <strong>{{ sol.respondido_en|date:"d/m/Y H:i:s" }}</strong>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% if sol.estado == 'aprobada' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                <i class="bi bi-shield-check me-1"></i>Aprobada{% if sol.similitud_facial %} ({{ sol.similitud_facial|floatformat:0 }}%){% endif %}
+                            </span>
+                            {% else %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                <i class="bi bi-x-circle me-1"></i>Rechazada
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        {% if sol.resumen_cambios %}
+                        <div class="table-responsive rounded-3 border mb-2">
+                            <table class="table table-sm diff-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th class="ps-2">Concepto</th>
+                                        <th>Original</th>
+                                        <th>{% if sol.estado == 'aprobada' %}Actual{% else %}Propuesto{% endif %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for c in sol.resumen_cambios %}
+                                    <tr>
+                                        <td class="ps-2 fw-semibold text-dark">{{ c.campo }}</td>
+                                        <td class="diff-antes">{{ c.antes }}</td>
+                                        <td class="{% if c.tipo == 'eliminado' %}diff-eliminado{% else %}diff-despues{% endif %}">{{ c.despues }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        {% if sol.notas_observaciones %}
+                        <div class="notas-admin-box mb-2 py-2">
+                            <strong class="small">Notas / Observaciones:</strong> {{ sol.notas_observaciones }}
+                        </div>
+                        {% endif %}
+
+                        {% if sol.estado == 'aprobada' %}
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                            <div class="text-muted" style="font-size: 0.72rem;">
+                                <div><i class="bi bi-person-check text-success me-1"></i>Aceptado por: <strong>{{ sol.nombre_colaborador_snapshot }}</strong></div>
+                                <div><i class="bi bi-phone me-1"></i>{{ sol.dispositivo_nombre|default:"Dispositivo vinculado" }} &middot; IP: {{ sol.ip_address|default:"--" }}</div>
+                            </div>
+                            {% if sol.firma_colaborador %}
+                            <img src="{{ sol.firma_colaborador.url }}" alt="Firma" class="firma-thumb" title="Firma autógrafa registrada" onclick="window.open('{{ sol.firma_colaborador.url }}', '_blank')">
+                            {% endif %}
+                        </div>
+                        {% elif sol.motivo_rechazo %}
+                        <div class="small text-danger mt-1">
+                            <i class="bi bi-chat-dots me-1"></i>Motivo de rechazo: {{ sol.motivo_rechazo }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-4 text-muted small bg-white rounded-4 border">
+                Aún no tienes historial de comunicados respondidos.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE APROBACIÓN: VERIFICACIÓN FACIAL + FIRMA AUTÓGRAFA -->
+<div class="modal fade" id="modalFirmarComunicado" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 520px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0" id="tituloModalFirma">
+                        <i class="bi bi-shield-check me-2 text-brand"></i>Aprobar Cambio de Asistencia
+                    </h6>
+                    <small class="text-muted" id="subtituloModalFirma">Confirma con tu rostro y firma autógrafa</small>
+                </div>
+                <button type="button" class="btn-close" onclick="cerrarModalAprobacion()"></button>
+            </div>
+            <div class="modal-body p-3 bg-light">
+                <!-- Resumen del cambio -->
+                <div class="bg-white border rounded-3 p-2 px-3 mb-3">
+                    <div class="small fw-bold text-dark mb-1" id="resumenFirmaTitulo">Cambios a autorizar:</div>
+                    <div id="resumenFirmaTabla" class="small"></div>
+                    <div id="resumenFirmaNotas" class="notas-admin-box mt-2 d-none"></div>
+                </div>
+
+                <!-- PASO 1: VERIFICACIÓN FACIAL -->
+                <div class="bg-white border rounded-3 p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small text-dark">
+                            <span class="badge rounded-pill bg-dark me-1">1</span> Verificación con tu Rostro
+                        </span>
+                        <span id="badgeRostroFirmaOk" class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.7rem;">Pendiente</span>
+                    </div>
+
+                    <div id="bloqueCamaraFirma" class="com-video-box mb-2 d-none">
+                        <video id="videoFirmaFacial" playsinline muted autoplay></video>
+                        <div class="com-face-oval" id="ovalFirmaFacial"></div>
+                        <div class="com-face-pill" id="pillFirmaFacial">Iniciando cámara...</div>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-info btn-sm w-100 fw-semibold" id="btnIniciarRostroFirma" onclick="iniciarVerificacionFacialFirma()">
+                        <i class="bi bi-person-bounding-box me-1"></i> Verificar mi Rostro Ahora
+                    </button>
+                </div>
+
+                <!-- PASO 2: FIRMA AUTÓGRAFA -->
+                <div class="bg-white border rounded-3 p-3 mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small text-dark">
+                            <span class="badge rounded-pill bg-dark me-1">2</span> Coloca tu Firma
+                        </span>
+                        <button type="button" class="btn btn-link btn-sm text-danger text-decoration-none p-0 small" onclick="limpiarFirmaCanvas()">
+                            <i class="bi bi-eraser me-1"></i>Limpiar
+                        </button>
+                    </div>
+                    <div class="signature-pad-wrap" id="signaturePadWrap">
+                        <canvas id="canvasFirmaColaborador"></canvas>
+                        <div class="signature-placeholder">
+                            <i class="bi bi-pen"></i> Dibuja tu firma aquí
+                        </div>
+                    </div>
+                    <div class="text-muted mt-2" style="font-size: 0.71rem;">
+                        Al confirmar, acepto la modificación de mi asistencia como <strong>{{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno|default:"" }}</strong> desde mi dispositivo autorizado.
+                    </div>
+                </div>
+
+                <div id="alertaModalFirmaError" class="alert alert-danger small py-2 d-none mb-0 mt-2"></div>
+            </div>
+            <div class="modal-footer bg-white border-top py-3 justify-content-between">
+                <button type="button" class="btn btn-light btn-sm text-secondary px-3" onclick="cerrarModalAprobacion()">Cancelar</button>
+                <button type="button" class="btn btn-brand text-white btn-sm fw-bold px-4 py-2" id="btnEnviarAprobacionFinal" onclick="enviarAprobacionComunicado()" disabled>
+                    <i class="bi bi-check2-circle me-1"></i> Aceptar y Aplicar Cambio
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL RECHAZAR CAMBIO -->
+<div class="modal fade" id="modalRechazarComunicado" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-danger mb-0">
+                    <i class="bi bi-x-circle me-2"></i>Rechazar Solicitud de Cambio
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <p class="small text-muted mb-2" id="txtRechazoDesc">¿Deseas rechazar el cambio solicitado? Tu asistencia original permanecerá sin cambios.</p>
+                <label class="form-label small fw-bold text-secondary">Motivo (opcional)</label>
+                <textarea id="inputMotivoRechazo" class="form-control form-control-sm" rows="3" placeholder="Ej. Mi horario real de salida fue distinto..."></textarea>
+            </div>
+            <div class="modal-footer bg-white border-top py-2 justify-content-between">
+                <button type="button" class="btn btn-light btn-sm text-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger btn-sm px-3 fw-bold" id="btnConfirmarRechazo" onclick="enviarRechazoComunicado()">
+                    Confirmar Rechazo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+<script>
+    const DEVICE_STORAGE_KEY = 'att_device_token_{{ empleado.id }}';
+    const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
+    let solicitudActivaId = null;
+    let solicitudRechazoId = null;
+
+    // Estado biometría modal firma
+    let modelosCargadosCom = false;
+    let promesaModelosCom = null;
+    let streamFirma = null;
+    let escaneoFirmaActivo = false;
+    let escaneoFirmaToken = 0;
+    let descriptorVerificado = null;
+    let livenessVerificado = false;
+    let estadoLivenessFirma = null;
+
+    // Estado signature pad
+    let firmaTieneTrazos = false;
+    let dibujandoFirma = false;
+    let ultimoPuntoFirma = null;
+
+    function escaparHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function esperarFaceApiCom(timeoutMs = 15000) {
+        return new Promise((resolve, reject) => {
+            if (window.faceapi) return resolve(window.faceapi);
+            const start = Date.now();
+            const timer = setInterval(() => {
+                if (window.faceapi) {
+                    clearInterval(timer);
+                    resolve(window.faceapi);
+                } else if (Date.now() - start > timeoutMs) {
+                    clearInterval(timer);
+                    reject(new Error('No se pudo cargar el módulo de reconocimiento facial.'));
+                }
+            }, 120);
+        });
+    }
+
+    function cargarModelosFacialesCom() {
+        if (modelosCargadosCom) return Promise.resolve();
+        if (promesaModelosCom) return promesaModelosCom;
+        promesaModelosCom = (async () => {
+            const api = await esperarFaceApiCom();
+            await Promise.all([
+                api.nets.tinyFaceDetector.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceRecognitionNet.loadFromUri(FACE_MODELS_URL),
+                api.nets.faceExpressionNet.loadFromUri(FACE_MODELS_URL),
+            ]);
+            modelosCargadosCom = true;
+        })().catch((err) => {
+            promesaModelosCom = null;
+            throw err;
+        });
+        return promesaModelosCom;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        inicializarSignaturePad();
+        {% if pendientes %}
+        setTimeout(() => { cargarModelosFacialesCom().catch(() => {}); }, 600);
+        {% endif %}
+    });
+
+    // --- SIGNATURE PAD ---
+    function inicializarSignaturePad() {
+        const canvas = document.getElementById('canvasFirmaColaborador');
+        const wrap = document.getElementById('signaturePadWrap');
+        if (!canvas || !wrap) return;
+
+        function ajustarTamanoCanvas() {
+            const rect = wrap.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#0f172a';
+        }
+
+        const modalEl = document.getElementById('modalFirmarComunicado');
+        modalEl.addEventListener('shown.bs.modal', () => {
+            ajustarTamanoCanvas();
+            limpiarFirmaCanvas();
+        });
+
+        function obtenerCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            canvas.setPointerCapture(e.pointerId);
+            dibujandoFirma = true;
+            ultimoPuntoFirma = obtenerCoords(e);
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.arc(ultimoPuntoFirma.x, ultimoPuntoFirma.y, 1.3, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+            marcarFirmaConTrazos();
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!dibujandoFirma) return;
+            e.preventDefault();
+            const pt = obtenerCoords(e);
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.moveTo(ultimoPuntoFirma.x, ultimoPuntoFirma.y);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+            ultimoPuntoFirma = pt;
+            marcarFirmaConTrazos();
+        });
+
+        const terminarTrazo = () => {
+            dibujandoFirma = false;
+            ultimoPuntoFirma = null;
+        };
+        canvas.addEventListener('pointerup', terminarTrazo);
+        canvas.addEventListener('pointercancel', terminarTrazo);
+    }
+
+    function marcarFirmaConTrazos() {
+        if (!firmaTieneTrazos) {
+            firmaTieneTrazos = true;
+            document.getElementById('signaturePadWrap')?.classList.add('has-ink');
+            actualizarEstadoBotonEnviar();
+        }
+    }
+
+    function limpiarFirmaCanvas() {
+        const canvas = document.getElementById('canvasFirmaColaborador');
+        if (canvas) {
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+        }
+        firmaTieneTrazos = false;
+        document.getElementById('signaturePadWrap')?.classList.remove('has-ink');
+        actualizarEstadoBotonEnviar();
+    }
+
+    function actualizarEstadoBotonEnviar() {
+        const btn = document.getElementById('btnEnviarAprobacionFinal');
+        if (!btn) return;
+        btn.disabled = !(descriptorVerificado && livenessVerificado && firmaTieneTrazos);
+    }
+
+    function abrirModalAprobacion(solId) {
+        const scriptEl = document.getElementById(`solData_${solId}`);
+        if (!scriptEl) return;
+        const data = JSON.parse(scriptEl.textContent);
+
+        solicitudActivaId = solId;
+        descriptorVerificado = null;
+        livenessVerificado = false;
+        firmaTieneTrazos = false;
+
+        document.getElementById('subtituloModalFirma').textContent = `Jornada del ${data.fecha} • Solicitado por ${data.solicitante}`;
+
+        const tablaBox = document.getElementById('resumenFirmaTabla');
+        if (data.cambios && data.cambios.length) {
+            let rows = data.cambios.map(c => `
+                <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="font-size: 0.78rem;">
+                    <span class="fw-semibold text-dark">${escaparHtml(c.campo)}</span>
+                    <span>
+                        <span class="diff-antes me-1">${escaparHtml(c.antes)}</span>
+                        <i class="bi bi-arrow-right text-muted mx-1"></i>
+                        <span class="${c.tipo === 'eliminado' ? 'diff-eliminado' : 'diff-despues'}">${escaparHtml(c.despues)}</span>
+                    </span>
+                </div>
+            `).join('');
+            tablaBox.innerHTML = rows;
+        } else {
+            tablaBox.innerHTML = '<div class="text-muted small">Ajuste en notas de jornada.</div>';
+        }
+
+        const notasBox = document.getElementById('resumenFirmaNotas');
+        if (data.notas) {
+            notasBox.innerHTML = `<strong>Notas / Observaciones:</strong> ${escaparHtml(data.notas)}`;
+            notasBox.classList.remove('d-none');
+        } else {
+            notasBox.classList.add('d-none');
+        }
+
+        const badge = document.getElementById('badgeRostroFirmaOk');
+        badge.className = 'badge bg-secondary-subtle text-secondary rounded-pill';
+        badge.textContent = 'Pendiente';
+
+        const btnFace = document.getElementById('btnIniciarRostroFirma');
+        btnFace.disabled = false;
+        btnFace.classList.remove('d-none');
+        btnFace.innerHTML = '<i class="bi bi-person-bounding-box me-1"></i> Verificar mi Rostro Ahora';
+
+        document.getElementById('bloqueCamaraFirma').classList.add('d-none');
+        document.getElementById('alertaModalFirmaError').classList.add('d-none');
+        actualizarEstadoBotonEnviar();
+
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFirmarComunicado'));
+        modal.show();
+    }
+
+    function detenerCamaraFirma() {
+        escaneoFirmaActivo = false;
+        escaneoFirmaToken += 1;
+        if (streamFirma) {
+            streamFirma.getTracks().forEach(t => t.stop());
+            streamFirma = null;
+        }
+        const video = document.getElementById('videoFirmaFacial');
+        if (video) video.srcObject = null;
+    }
+
+    function cerrarModalAprobacion() {
+        detenerCamaraFirma();
+        const inst = bootstrap.Modal.getInstance(document.getElementById('modalFirmarComunicado'));
+        if (inst) inst.hide();
+    }
+
+    function calcularRatioNarizCom(landmarks) {
+        const leftEye = landmarks.getLeftEye();
+        const rightEye = landmarks.getRightEye();
+        const nose = landmarks.getNose();
+        if (!leftEye.length || !rightEye.length || !nose.length) return 0.5;
+        const avgX = (pts) => pts.reduce((a, p) => a + p.x, 0) / pts.length;
+        const eyeLX = avgX(leftEye);
+        const eyeRX = avgX(rightEye);
+        const noseTipX = nose[3] ? nose[3].x : avgX(nose);
+        const distEyes = Math.abs(eyeRX - eyeLX);
+        return distEyes < 10 ? 0.5 : (noseTipX - Math.min(eyeLX, eyeRX)) / distEyes;
+    }
+
+    async function iniciarVerificacionFacialFirma() {
+        const errorBox = document.getElementById('alertaModalFirmaError');
+        const camBox = document.getElementById('bloqueCamaraFirma');
+        const btnFace = document.getElementById('btnIniciarRostroFirma');
+        const pill = document.getElementById('pillFirmaFacial');
+        const oval = document.getElementById('ovalFirmaFacial');
+
+        errorBox.classList.add('d-none');
+        descriptorVerificado = null;
+        livenessVerificado = false;
+        actualizarEstadoBotonEnviar();
+
+        btnFace.disabled = true;
+        btnFace.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Preparando cámara...';
+        camBox.classList.remove('d-none');
+        oval.className = 'com-face-oval';
+        pill.innerHTML = 'Iniciando cámara y reconocimiento facial...';
+
+        try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Tu navegador no permite acceso a la cámara (verifica usar HTTPS).');
+            }
+            const [stream] = await Promise.all([
+                navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                }),
+                cargarModelosFacialesCom()
+            ]);
+
+            streamFirma = stream;
+            const video = document.getElementById('videoFirmaFacial');
+            video.srcObject = streamFirma;
+            await new Promise(res => {
+                if (video.readyState >= 1) return res();
+                video.onloadedmetadata = () => res();
+            });
+            await video.play();
+
+            btnFace.classList.add('d-none');
+            escaneoFirmaActivo = true;
+            escaneoFirmaToken += 1;
+            const miToken = escaneoFirmaToken;
+            estadoLivenessFirma = {
+                fase: 'centrar',
+                reto: Math.random() < 0.5 ? 'turn_head' : 'smile',
+                baseRatio: null,
+                framesFrontal: 0,
+                framesRetoOk: 0,
+                framesFinalOk: 0,
+            };
+            pill.innerHTML = '<i class="bi bi-person-bounding-box me-1"></i>Coloca tu rostro centrado en el óvalo';
+            cicloEscaneoFirma(miToken);
+        } catch (err) {
+            detenerCamaraFirma();
+            camBox.classList.add('d-none');
+            btnFace.disabled = false;
+            btnFace.classList.remove('d-none');
+            btnFace.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Reintentar Verificación Facial';
+            errorBox.textContent = err.message || 'No se pudo iniciar la cámara frontal.';
+            errorBox.classList.remove('d-none');
+        }
+    }
+
+    async function cicloEscaneoFirma(miToken) {
+        if (!escaneoFirmaActivo || miToken !== escaneoFirmaToken) return;
+        const video = document.getElementById('videoFirmaFacial');
+        const pill = document.getElementById('pillFirmaFacial');
+        const oval = document.getElementById('ovalFirmaFacial');
+
+        if (!video || !video.videoWidth || video.paused) {
+            setTimeout(() => cicloEscaneoFirma(miToken), 160);
+            return;
+        }
+
+        try {
+            const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+            const dets = await faceapi.detectAllFaces(video, opts).withFaceLandmarks(true).withFaceExpressions();
+            if (!escaneoFirmaActivo || miToken !== escaneoFirmaToken) return;
+
+            if (!dets || dets.length === 0) {
+                estadoLivenessFirma.framesFrontal = 0;
+                oval.className = 'com-face-oval';
+                pill.innerHTML = 'Acerca y centra tu rostro con buena luz';
+                setTimeout(() => cicloEscaneoFirma(miToken), 160);
+                return;
+            }
+            if (dets.length > 1) {
+                oval.className = 'com-face-oval state-error';
+                pill.innerHTML = 'Solo debe aparecer una persona en cámara';
+                setTimeout(() => cicloEscaneoFirma(miToken), 200);
+                return;
+            }
+
+            const det = dets[0];
+            const ratio = calcularRatioNarizCom(det.landmarks);
+            const esFrontal = ratio >= 0.37 && ratio <= 0.63;
+            const happy = (det.expressions && det.expressions.happy) ? det.expressions.happy : 0;
+
+            if (estadoLivenessFirma.fase === 'centrar') {
+                if (esFrontal) {
+                    estadoLivenessFirma.framesFrontal += 1;
+                    if (estadoLivenessFirma.framesFrontal >= 2) {
+                        estadoLivenessFirma.baseRatio = ratio;
+                        estadoLivenessFirma.fase = 'reto';
+                        oval.className = 'com-face-oval state-liveness';
+                        pill.innerHTML = estadoLivenessFirma.reto === 'smile'
+                            ? '<i class="bi bi-emoji-smile me-1"></i>Prueba de vida: Sonríe brevemente'
+                            : '<i class="bi bi-arrow-left-right me-1"></i>Prueba de vida: Gira levemente tu cabeza a un lado';
+                    }
+                } else {
+                    estadoLivenessFirma.framesFrontal = 0;
+                    pill.innerHTML = 'Mira de frente a la cámara';
+                }
+                setTimeout(() => cicloEscaneoFirma(miToken), 140);
+                return;
+            }
+
+            if (estadoLivenessFirma.fase === 'reto') {
+                const okReto = estadoLivenessFirma.reto === 'smile'
+                    ? happy >= 0.58
+                    : (Math.abs(ratio - (estadoLivenessFirma.baseRatio || 0.5)) >= 0.13 || ratio < 0.33 || ratio > 0.67);
+                if (okReto) {
+                    estadoLivenessFirma.framesRetoOk += 1;
+                    if (estadoLivenessFirma.framesRetoOk >= 2) {
+                        estadoLivenessFirma.fase = 'frontal_final';
+                        pill.innerHTML = '<i class="bi bi-check-circle me-1"></i>¡Listo! Mira de frente un segundo...';
+                    }
+                }
+                setTimeout(() => cicloEscaneoFirma(miToken), 140);
+                return;
+            }
+
+            if (estadoLivenessFirma.fase === 'frontal_final') {
+                if (!esFrontal) {
+                    pill.innerHTML = 'Vuelve a mirar de frente';
+                    setTimeout(() => cicloEscaneoFirma(miToken), 140);
+                    return;
+                }
+                estadoLivenessFirma.framesFinalOk += 1;
+                if (estadoLivenessFirma.framesFinalOk < 2) {
+                    setTimeout(() => cicloEscaneoFirma(miToken), 120);
+                    return;
+                }
+
+                escaneoFirmaActivo = false;
+                oval.className = 'com-face-oval state-success';
+                pill.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Capturando firma biométrica...';
+
+                const fullDet = await faceapi
+                    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 }))
+                    .withFaceLandmarks(true)
+                    .withFaceDescriptor();
+
+                if (miToken !== escaneoFirmaToken) return;
+
+                if (!fullDet || !fullDet.descriptor) {
+                    estadoLivenessFirma.framesFinalOk = 0;
+                    escaneoFirmaActivo = true;
+                    setTimeout(() => cicloEscaneoFirma(miToken), 180);
+                    return;
+                }
+
+                descriptorVerificado = Array.from(fullDet.descriptor);
+                livenessVerificado = true;
+                detenerCamaraFirma();
+
+                document.getElementById('bloqueCamaraFirma').classList.add('d-none');
+                const badge = document.getElementById('badgeRostroFirmaOk');
+                badge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill';
+                badge.innerHTML = '<i class="bi bi-shield-check me-1"></i>Rostro capturado';
+
+                const btnFace = document.getElementById('btnIniciarRostroFirma');
+                btnFace.disabled = false;
+                btnFace.classList.remove('d-none');
+                btnFace.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Volver a escanear rostro';
+
+                actualizarEstadoBotonEnviar();
+            }
+        } catch (err) {
+            if (!escaneoFirmaActivo || miToken !== escaneoFirmaToken) return;
+            setTimeout(() => cicloEscaneoFirma(miToken), 240);
+        }
+    }
+
+    async function obtenerInfoDispositivoCom() {
+        const ua = navigator.userAgent || '';
+        let osName = 'Móvil';
+        if (/iPhone/i.test(ua)) osName = 'iPhone';
+        else if (/iPad/i.test(ua)) osName = 'iPad';
+        else if (/Android/i.test(ua)) osName = 'Android';
+        else if (/Windows/i.test(ua)) osName = 'Windows';
+        else if (/Mac OS/i.test(ua)) osName = 'Mac';
+        let browser = '';
+        if (/Edg/i.test(ua)) browser = 'Edge';
+        else if (/CriOS|Chrome/i.test(ua)) browser = 'Chrome';
+        else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+        else if (/Safari/i.test(ua)) browser = 'Safari';
+        return browser ? `${osName} • ${browser}` : osName;
+    }
+
+    async function enviarAprobacionComunicado() {
+        const errorBox = document.getElementById('alertaModalFirmaError');
+        const btn = document.getElementById('btnEnviarAprobacionFinal');
+        errorBox.classList.add('d-none');
+
+        if (!descriptorVerificado || !livenessVerificado) {
+            errorBox.textContent = 'Primero completa la verificación con tu rostro.';
+            errorBox.classList.remove('d-none');
+            return;
+        }
+        if (!firmaTieneTrazos) {
+            errorBox.textContent = 'Coloca tu firma en el recuadro antes de aceptar.';
+            errorBox.classList.remove('d-none');
+            return;
+        }
+
+        const canvas = document.getElementById('canvasFirmaColaborador');
+        const firmaBase64 = canvas.toDataURL('image/png');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Validando y aplicando cambio...';
+
+        const formData = new FormData();
+        formData.append('accion', 'aprobar');
+        formData.append('face_descriptor', JSON.stringify(descriptorVerificado));
+        formData.append('liveness_verified', '1');
+        formData.append('firma_base64', firmaBase64);
+        formData.append('dispositivo_nombre', await obtenerInfoDispositivoCom());
+
+        try {
+            const storedToken = localStorage.getItem(DEVICE_STORAGE_KEY);
+            if (storedToken) formData.append('device_token', storedToken);
+        } catch (e) {}
+
+        try {
+            const url = `/recursos-humanos/asistencias/portal/comunicados/${solicitudActivaId}/responder/`;
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+            const data = await resp.json();
+            if (data.success) {
+                if (data.signed_device_token) {
+                    try { localStorage.setItem(DEVICE_STORAGE_KEY, data.signed_device_token); } catch (e) {}
+                }
+                cerrarModalAprobacion();
+                const alertBox = document.getElementById('alertaComunicadoGlobal');
+                alertBox.className = 'alert alert-success border-0 shadow-sm rounded-3 small mb-3';
+                alertBox.innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>${escaparHtml(data.message)}`;
+                alertBox.classList.remove('d-none');
+                setTimeout(() => location.reload(), 1300);
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Aceptar y Aplicar Cambio';
+                errorBox.textContent = data.error || 'No se pudo aprobar la solicitud.';
+                errorBox.classList.remove('d-none');
+                if (data.face_mismatch) {
+                    descriptorVerificado = null;
+                    livenessVerificado = false;
+                    const badge = document.getElementById('badgeRostroFirmaOk');
+                    badge.className = 'badge bg-danger-subtle text-danger rounded-pill';
+                    badge.textContent = 'No coincide';
+                    actualizarEstadoBotonEnviar();
+                }
+            }
+        } catch (err) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Aceptar y Aplicar Cambio';
+            errorBox.textContent = 'Error de red al enviar la aprobación.';
+            errorBox.classList.remove('d-none');
+        }
+    }
+
+    function abrirModalRechazo(solId, fechaStr) {
+        solicitudRechazoId = solId;
+        document.getElementById('txtRechazoDesc').textContent = `¿Deseas rechazar el cambio solicitado para la jornada del ${fechaStr}? Tu asistencia original se mantendrá intacta.`;
+        document.getElementById('inputMotivoRechazo').value = '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRechazarComunicado')).show();
+    }
+
+    async function enviarRechazoComunicado() {
+        const btn = document.getElementById('btnConfirmarRechazo');
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+
+        const formData = new FormData();
+        formData.append('accion', 'rechazar');
+        formData.append('motivo_rechazo', document.getElementById('inputMotivoRechazo').value.trim());
+        formData.append('dispositivo_nombre', await obtenerInfoDispositivoCom());
+        try {
+            const storedToken = localStorage.getItem(DEVICE_STORAGE_KEY);
+            if (storedToken) formData.append('device_token', storedToken);
+        } catch (e) {}
+
+        try {
+            const resp = await fetch(`/recursos-humanos/asistencias/portal/comunicados/${solicitudRechazoId}/responder/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+            const data = await resp.json();
+            if (data.success) {
+                location.reload();
+            } else {
+                btn.disabled = false;
+                btn.textContent = 'Confirmar Rechazo';
+                alert('Error: ' + (data.error || 'No se pudo rechazar la solicitud.'));
+            }
+        } catch (e) {
+            btn.disabled = false;
+            btn.textContent = 'Confirmar Rechazo';
+            alert('Error de red al rechazar la solicitud.');
+        }
+    }
+</script>
+{% endblock %}

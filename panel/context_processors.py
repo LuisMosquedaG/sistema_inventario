@@ -58,10 +58,23 @@ def empresa_actual(request):
                 sucursal_actual = default_sucursal_id
                 request.session['sucursal_id'] = sucursal_actual
 
+            comunicados_pendientes_count = 0
+            emp_user = getattr(request.user, 'empleado', None)
+            if emp_user:
+                try:
+                    from recursos_humanos.models import SolicitudCambioAsistencia
+                    comunicados_pendientes_count = SolicitudCambioAsistencia.objects.filter(
+                        empleado=emp_user,
+                        estado='pendiente'
+                    ).count()
+                except Exception:
+                    comunicados_pendientes_count = 0
+
             return {
                 'empresa': empresa,
                 'sucursales_list': sucursales,
-                'sucursal_actual_id': sucursal_actual
+                'sucursal_actual_id': sucursal_actual,
+                'comunicados_pendientes_count': comunicados_pendientes_count,
             }
         except Empresa.DoesNotExist:
             return {}

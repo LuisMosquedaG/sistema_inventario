@@ -24,7 +24,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from preferencias.permissions import require_hr_permission, user_has_hr_permission
-from ..models import AsistenciaEmpleado, ConfiguracionJornadaLaboral, Contratista, Empleado, TipoTurno
+from ..models import (
+    AsistenciaEmpleado,
+    ConfiguracionJornadaLaboral,
+    Contratista,
+    Empleado,
+    SolicitudCambioAsistencia,
+    TipoTurno,
+)
 from .utils import get_empresa_actual
 
 
@@ -817,6 +824,30 @@ def asistencias_empleado_detalle(request, id):
             return redirect(f"{request.path}?fecha_inicio={fecha_inicio:%Y-%m-%d}&fecha_fin={fecha_fin:%Y-%m-%d}")
         return _exportar_asistencias_excel(empleado, resumen_dias, fecha_inicio, fecha_fin, total_horas_str, config_jornada=config_jornada)
 
+    solicitudes_cambio = list(
+        SolicitudCambioAsistencia.objects.filter(
+            empresa=empresa_actual,
+            empleado=empleado
+        ).select_related('solicitado_por').order_by('-fecha_solicitud', '-id')
+    )
+    pendientes_por_fecha = {}
+    aprobadas_por_fecha = defaultdict(int)
+    for sol in solicitudes_cambio:
+        if sol.estado == 'pendiente':
+            pendientes_por_fecha[sol.fecha_original] = sol
+        elif sol.estado == 'aprobada':
+            aprobadas_por_fecha[sol.fecha_destino] += 1
+            if sol.fecha_original != sol.fecha_destino:
+                aprobadas_por_fecha[sol.fecha_original] += 1
+
+    for dia in resumen_dias:
+        f = dia['fecha']
+        dia['solicitud_pendiente'] = pendientes_por_fecha.get(f)
+        dia['cambios_aprobados_count'] = aprobadas_por_fecha.get(f, 0)
+
+    solicitudes_pendientes_count = sum(1 for s in solicitudes_cambio if s.estado == 'pendiente')
+    solicitudes_aprobadas_count = sum(1 for s in solicitudes_cambio if s.estado == 'aprobada')
+
     return render(request, 'recursos_humanos/asistencias_empleado.html', {
         'empresa': empresa_actual,
         'empleado': empleado,
@@ -826,6 +857,9 @@ def asistencias_empleado_detalle(request, id):
         'total_dias': len(resumen_dias),
         'total_horas_str': total_horas_str,
         'total_registros': registros_qs.count(),
+        'solicitudes_cambio': solicitudes_cambio,
+        'solicitudes_pendientes_count': solicitudes_pendientes_count,
+        'solicitudes_aprobadas_count': solicitudes_aprobadas_count,
     })
 
 
@@ -1751,6 +1785,271 @@ def restablecer_rostro_empleado_ajax(request, id):
 
 
 _TIPOS_ORDEN = ('entrada_laboral', 'salida_comer', 'regreso_comer', 'salida_laboral')
+_TIPOS_LABELS = {
+    'entrada_laboral': 'Entrada Laboral',
+    'salida_comer': 'Salida a Comer',
+    'regreso_comer': 'Entrada a Comer',
+    'salida_laboral': 'Salida Laboral',
+}
+
+
+def _capturar_snapshot_dia(empresa, empleado, fecha_obj):
+    """Captura el estado actual de una jornada en formato JSON comparable (original / actual)."""
+    registros = AsistenciaEmpleado.objects.filter(
+        empresa=empresa,
+        empleado=empleado,
+        fecha__in=[fecha_obj, fecha_obj + timedelta(days=1)]
+    ).order_by('fecha', 'fecha_hora')
+    dias, _ = _agrupar_asistencias_por_dia(registros)
+    dia = next((d for d in dias if d['fecha'] == fecha_obj), None)
+
+    movimientos = {}
+    notas = ''
+    for tipo in _TIPOS_ORDEN:
+        reg = dia.get(tipo) if dia else None
+        if reg:
+            if not notas and reg.notas:
+                notas = reg.notas
+            loc_dt = timezone.localtime(reg.fecha_hora)
+            movimientos[tipo] = {
+                'fecha': loc_dt.strftime('%Y-%m-%d'),
+                'hora': loc_dt.strftime('%H:%M:%S'),
+                'latitud': str(reg.latitud) if reg.latitud is not None else '',
+                'longitud': str(reg.longitud) if reg.longitud is not None else '',
+            }
+        else:
+            movimientos[tipo] = None
+
+    return {
+        'fecha': fecha_obj.strftime('%Y-%m-%d'),
+        'notas': notas,
+        'movimientos': movimientos,
+    }
+
+
+def _formatear_mov_snapshot(mov, fecha_jornada_str):
+    if not mov or not mov.get('hora'):
+        return 'Sin registro'
+    hora = mov.get('hora', '')
+    f_mov = mov.get('fecha', '')
+    if f_mov and fecha_jornada_str and f_mov != fecha_jornada_str:
+        try:
+            f_txt = datetime.strptime(f_mov, '%Y-%m-%d').strftime('%d/%m/%Y')
+            return f"{f_txt} {hora}"
+        except ValueError:
+            return f"{f_mov} {hora}"
+    return hora
+
+
+def _construir_resumen_cambios(snap_orig, snap_prop):
+    """Genera la lista legible de diferencias entre el estado original y el propuesto/actual."""
+    cambios = []
+    f_orig = (snap_orig or {}).get('fecha', '')
+    f_prop = (snap_prop or {}).get('fecha', '')
+
+    if f_orig != f_prop:
+        def _fmt_f(f_str):
+            try:
+                return datetime.strptime(f_str, '%Y-%m-%d').strftime('%d/%m/%Y')
+            except Exception:
+                return f_str or '--'
+        cambios.append({
+            'campo': 'Fecha de Jornada',
+            'antes': _fmt_f(f_orig),
+            'despues': _fmt_f(f_prop),
+            'tipo': 'modificado',
+        })
+
+    movs_orig = (snap_orig or {}).get('movimientos') or {}
+    movs_prop = (snap_prop or {}).get('movimientos') or {}
+
+    for tipo in _TIPOS_ORDEN:
+        m_o = movs_orig.get(tipo)
+        m_p = movs_prop.get(tipo)
+        label = _TIPOS_LABELS.get(tipo, tipo)
+
+        if m_o is None and m_p is None:
+            continue
+
+        if m_o is None and m_p is not None:
+            cambios.append({
+                'campo': label,
+                'antes': 'Sin registro',
+                'despues': _formatear_mov_snapshot(m_p, f_prop),
+                'tipo': 'agregado',
+            })
+            continue
+
+        if m_o is not None and m_p is None:
+            cambios.append({
+                'campo': label,
+                'antes': _formatear_mov_snapshot(m_o, f_orig),
+                'despues': 'Eliminado',
+                'tipo': 'eliminado',
+            })
+            continue
+
+        hora_o = (m_o.get('hora') or '')[:8]
+        hora_p = (m_p.get('hora') or '')[:8]
+        fecha_o = m_o.get('fecha') or f_orig
+        fecha_p = m_p.get('fecha') or f_prop
+        lat_o = (m_o.get('latitud') or '').strip()
+        lng_o = (m_o.get('longitud') or '').strip()
+        lat_p = (m_p.get('latitud') or '').strip()
+        lng_p = (m_p.get('longitud') or '').strip()
+
+        cambio_hora = (hora_o != hora_p) or (fecha_o != fecha_p)
+        cambio_gps = (lat_o != lat_p) or (lng_o != lng_p)
+
+        if cambio_hora or cambio_gps:
+            antes_txt = _formatear_mov_snapshot(m_o, f_orig)
+            despues_txt = _formatear_mov_snapshot(m_p, f_prop)
+            if cambio_gps and not cambio_hora:
+                antes_txt += f" (GPS: {lat_o or '--'}, {lng_o or '--'})"
+                despues_txt += f" (GPS: {lat_p or '--'}, {lng_p or '--'})"
+            cambios.append({
+                'campo': label,
+                'antes': antes_txt,
+                'despues': despues_txt,
+                'tipo': 'modificado',
+            })
+
+    notas_o = ((snap_orig or {}).get('notas') or '').strip()
+    notas_p = ((snap_prop or {}).get('notas') or '').strip()
+    if notas_o != notas_p and not cambios:
+        cambios.append({
+            'campo': 'Notas / Observaciones',
+            'antes': notas_o or 'Sin notas',
+            'despues': notas_p or 'Sin notas',
+            'tipo': 'modificado',
+        })
+
+    return cambios
+
+
+def _validar_firma_canvas_base64(firma_b64, filename_prefix):
+    """Valida que la firma en base64 sea una imagen válida con trazos visibles (no en blanco)."""
+    if not firma_b64 or ';base64,' not in firma_b64:
+        return None, 'Debes colocar tu firma en el recuadro para aceptar el cambio.'
+    try:
+        header, b64_data = firma_b64.split(';base64,', 1)
+        raw_bytes = base64.b64decode(b64_data)
+        if len(raw_bytes) < 200 or len(raw_bytes) > 2 * 1024 * 1024:
+            return None, 'La firma capturada no es válida. Vuelve a firmar.'
+        img = Image.open(BytesIO(raw_bytes)).convert('RGBA')
+        alpha = img.getchannel('A')
+        bbox = alpha.getbbox()
+        if not bbox:
+            return None, 'El recuadro de firma está vacío. Por favor dibuja tu firma.'
+        hist = alpha.histogram()
+        non_empty_px = sum(hist[25:])
+        if non_empty_px < 40:
+            return None, 'Tu firma es demasiado pequeña o está vacía. Dibuja tu firma completa.'
+
+        max_w = 600
+        if img.width > max_w:
+            ratio = max_w / float(img.width)
+            resample = getattr(Image, 'Resampling', Image).LANCZOS
+            img = img.resize((max_w, max(1, int(img.height * ratio))), resample)
+
+        fondo = Image.new('RGB', img.size, (255, 255, 255))
+        fondo.paste(img, mask=img.split()[3])
+        buf = BytesIO()
+        fondo.save(buf, format='PNG', optimize=True)
+        return ContentFile(buf.getvalue(), name=f"{filename_prefix}_{uuid.uuid4().hex[:8]}.png"), None
+    except Exception:
+        return None, 'No se pudo procesar la imagen de tu firma. Intenta firmar nuevamente.'
+
+
+def _aplicar_cambio_asistencia_desde_solicitud(solicitud):
+    """Aplica los datos propuestos de una solicitud aprobada sobre AsistenciaEmpleado."""
+    empresa = solicitud.empresa
+    empleado = solicitud.empleado
+    fecha_original = solicitud.fecha_original
+    fecha_destino = solicitud.fecha_destino
+    prop = solicitud.datos_propuestos or {}
+    movs_prop = prop.get('movimientos') or {}
+    notas = (solicitud.notas_observaciones or prop.get('notas') or '').strip()
+    tz_actual = timezone.get_current_timezone()
+
+    registros_orig_qs = AsistenciaEmpleado.objects.filter(
+        empresa=empresa,
+        empleado=empleado,
+        fecha__in=[fecha_original, fecha_original + timedelta(days=1)]
+    ).order_by('fecha', 'fecha_hora')
+    dias, _ = _agrupar_asistencias_por_dia(registros_orig_qs)
+    dia_orig = next((d for d in dias if d['fecha'] == fecha_original), {})
+
+    entrada_prop = movs_prop.get('entrada_laboral')
+    entrada_hora_obj = _parsear_hora(entrada_prop['hora']) if (entrada_prop and entrada_prop.get('hora')) else None
+
+    for tipo in _TIPOS_ORDEN:
+        datos_mov = movs_prop.get(tipo)
+        reg_existente = dia_orig.get(tipo)
+
+        if not datos_mov or not datos_mov.get('hora'):
+            if reg_existente:
+                if reg_existente.foto:
+                    try:
+                        reg_existente.foto.delete(save=False)
+                    except Exception:
+                        pass
+                reg_existente.delete()
+            AsistenciaEmpleado.objects.filter(
+                empresa=empresa,
+                empleado=empleado,
+                fecha=fecha_original,
+                tipo=tipo
+            ).delete()
+            continue
+
+        hora_obj = _parsear_hora(datos_mov['hora'])
+        if not hora_obj:
+            continue
+
+        fecha_mov_str = (datos_mov.get('fecha') or '').strip()
+        fecha_dt_real = fecha_destino
+        if fecha_mov_str:
+            try:
+                fecha_dt_real = datetime.strptime(fecha_mov_str, '%Y-%m-%d').date()
+            except ValueError:
+                fecha_dt_real = fecha_destino
+        elif tipo != 'entrada_laboral' and entrada_hora_obj and hora_obj < entrada_hora_obj:
+            fecha_dt_real = fecha_destino + timedelta(days=1)
+
+        lat, lng, _ = _parsear_coordenadas(datos_mov.get('latitud'), datos_mov.get('longitud'))
+        aware_dt = timezone.make_aware(datetime.combine(fecha_dt_real, hora_obj), tz_actual)
+
+        if reg_existente:
+            reg = reg_existente
+            reg.fecha = fecha_destino
+            reg.fecha_hora = aware_dt
+            reg.latitud = lat
+            reg.longitud = lng
+            reg.notas = notas
+        else:
+            reg = AsistenciaEmpleado(
+                empresa=empresa,
+                empleado=empleado,
+                sucursal=empleado.sucursal,
+                tipo=tipo,
+                fecha=fecha_destino,
+                fecha_hora=aware_dt,
+                latitud=lat,
+                longitud=lng,
+                notas=notas,
+            )
+        reg.save()
+
+        if reg_existente:
+            AsistenciaEmpleado.objects.filter(
+                empresa=empresa,
+                empleado=empleado,
+                fecha=fecha_original,
+                tipo=tipo
+            ).exclude(id=reg.id).delete()
+
+    return _capturar_snapshot_dia(empresa, empleado, fecha_destino)
 
 
 def _parsear_hora(hora_str):
@@ -1847,7 +2146,11 @@ def obtener_asistencia_dia_json(request, id):
 @require_POST
 @require_hr_permission('empleados', 'editar_asistencias', json_response=True)
 def editar_asistencia_dia_ajax(request, id):
-    """Actualiza horarios, fecha, GPS, notas y fotografías de las checadas de un día."""
+    """
+    Crea una solicitud de cambio de asistencia pendiente de aprobación por el colaborador.
+    Los cambios NO se aplican hasta que el colaborador firme con su rostro y firma autógrafa
+    desde su módulo Comunicados en el mismo dispositivo vinculado.
+    """
     empresa_actual = get_empresa_actual(request)
     empleado = get_object_or_404(Empleado, id=id, empresa=empresa_actual)
 
@@ -1868,29 +2171,22 @@ def editar_asistencia_dia_ajax(request, id):
         }, status=400)
 
     notas = (request.POST.get('notas') or '').strip()
-    tz_actual = timezone.get_current_timezone()
-
-    registros_orig_qs = AsistenciaEmpleado.objects.filter(
-        empresa=empresa_actual,
-        empleado=empleado,
-        fecha__in=[fecha_original, fecha_original + timedelta(days=1)]
-    ).order_by('fecha', 'fecha_hora')
-    dias, _ = _agrupar_asistencias_por_dia(registros_orig_qs)
-    dia_orig = next((d for d in dias if d['fecha'] == fecha_original), {})
 
     al_menos_uno = False
-    parsed_movimientos = {}
+    movs_propuestos = {}
+    parsed_horas = {}
     for tipo in _TIPOS_ORDEN:
         hora_raw = (request.POST.get(f'{tipo}_hora') or '').strip()
         fecha_raw = (request.POST.get(f'{tipo}_fecha') or '').strip()
         if not hora_raw:
-            parsed_movimientos[tipo] = None
+            movs_propuestos[tipo] = None
             continue
 
         al_menos_uno = True
         hora_obj = _parsear_hora(hora_raw)
         if not hora_obj:
             return JsonResponse({'success': False, 'error': f'Hora inválida en {tipo.replace("_", " ")}.'}, status=400)
+        parsed_horas[tipo] = hora_obj
 
         fecha_mov = None
         if fecha_raw:
@@ -1906,11 +2202,11 @@ def editar_asistencia_dia_ajax(request, id):
         if gps_err:
             return JsonResponse({'success': False, 'error': gps_err}, status=400)
 
-        parsed_movimientos[tipo] = {
-            'hora': hora_obj,
-            'fecha': fecha_mov,
-            'lat': lat,
-            'lng': lng,
+        movs_propuestos[tipo] = {
+            'fecha': fecha_mov.strftime('%Y-%m-%d') if fecha_mov else '',
+            'hora': hora_obj.strftime('%H:%M:%S'),
+            'latitud': str(lat) if lat is not None else '',
+            'longitud': str(lng) if lng is not None else '',
         }
 
     if not al_menos_uno:
@@ -1919,81 +2215,296 @@ def editar_asistencia_dia_ajax(request, id):
             'error': 'Captura al menos un horario (para borrar el día completo usa el botón Eliminar).'
         }, status=400)
 
-    try:
-        with transaction.atomic():
-            for tipo in _TIPOS_ORDEN:
-                datos_mov = parsed_movimientos[tipo]
-                reg_existente = dia_orig.get(tipo)
+    entrada_hora = parsed_horas.get('entrada_laboral')
+    for tipo in _TIPOS_ORDEN:
+        m = movs_propuestos.get(tipo)
+        if m and not m['fecha']:
+            f_real = fecha_destino
+            if tipo != 'entrada_laboral' and entrada_hora and parsed_horas.get(tipo) and parsed_horas[tipo] < entrada_hora:
+                f_real = fecha_destino + timedelta(days=1)
+            m['fecha'] = f_real.strftime('%Y-%m-%d')
 
-                if datos_mov is None:
-                    if reg_existente:
-                        if reg_existente.foto:
-                            reg_existente.foto.delete(save=False)
-                        reg_existente.delete()
-                    AsistenciaEmpleado.objects.filter(
-                        empresa=empresa_actual,
-                        empleado=empleado,
-                        fecha=fecha_original,
-                        tipo=tipo
-                    ).delete()
-                    continue
+    snapshot_original = _capturar_snapshot_dia(empresa_actual, empleado, fecha_original)
+    snapshot_propuesto = {
+        'fecha': fecha_destino.strftime('%Y-%m-%d'),
+        'notas': notas,
+        'movimientos': movs_propuestos,
+    }
+    resumen_cambios = _construir_resumen_cambios(snapshot_original, snapshot_propuesto)
 
-                hora_obj = datos_mov['hora']
-                fecha_mov = datos_mov['fecha']
-                lat = datos_mov['lat']
-                lng = datos_mov['lng']
+    if not resumen_cambios:
+        return JsonResponse({
+            'success': False,
+            'error': 'No se detectaron cambios respecto a la asistencia actual.'
+        }, status=400)
 
-                if fecha_mov:
-                    fecha_dt_real = fecha_mov
-                else:
-                    entrada_mov = parsed_movimientos.get('entrada_laboral')
-                    fecha_dt_real = fecha_destino
-                    if tipo != 'entrada_laboral' and entrada_mov and hora_obj < entrada_mov['hora']:
-                        fecha_dt_real = fecha_destino + timedelta(days=1)
+    solicitante_nombre = (request.user.get_full_name() or '').strip() or request.user.username
 
-                aware_dt = timezone.make_aware(datetime.combine(fecha_dt_real, hora_obj), tz_actual)
+    solicitud = SolicitudCambioAsistencia.objects.create(
+        empresa=empresa_actual,
+        empleado=empleado,
+        fecha_original=fecha_original,
+        fecha_destino=fecha_destino,
+        estado='pendiente',
+        solicitado_por=request.user,
+        solicitante_nombre=solicitante_nombre,
+        notas_observaciones=notas,
+        datos_originales=snapshot_original,
+        datos_propuestos=snapshot_propuesto,
+        resumen_cambios=resumen_cambios,
+    )
 
-                if reg_existente:
-                    reg = reg_existente
-                    reg.fecha = fecha_destino
-                    reg.fecha_hora = aware_dt
-                    reg.latitud = lat
-                    reg.longitud = lng
-                    reg.notas = notas
-                else:
-                    reg = AsistenciaEmpleado(
-                        empresa=empresa_actual,
-                        empleado=empleado,
-                        sucursal=empleado.sucursal,
-                        tipo=tipo,
-                        fecha=fecha_destino,
-                        fecha_hora=aware_dt,
-                        latitud=lat,
-                        longitud=lng,
-                        notas=notas,
-                    )
+    nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno}".strip()
+    return JsonResponse({
+        'success': True,
+        'pendiente_aprobacion': True,
+        'solicitud_id': solicitud.id,
+        'message': (
+            f'Solicitud de cambio enviada a {nombre_emp} para la jornada del {fecha_original.strftime("%d/%m/%Y")}. '
+            'El cambio se aplicará cuando el colaborador lo apruebe con su rostro y firma en el módulo Comunicados.'
+        )
+    })
 
-                if tipo in ('entrada_laboral', 'salida_laboral'):
-                    foto_nueva = request.FILES.get(f'{tipo}_foto')
-                    eliminar_foto = request.POST.get(f'{tipo}_eliminar_foto') in ('1', 'true', 'on')
-                    if foto_nueva:
-                        if reg.foto:
-                            reg.foto.delete(save=False)
-                        ext = foto_nueva.name.rsplit('.', 1)[-1].lower() if '.' in foto_nueva.name else 'jpg'
-                        nombre_base = f"asistencia_{empleado.id}_{tipo}_{fecha_destino:%Y%m%d}_{hora_obj:%H%M%S}.{ext}"
-                        reg.foto = _optimizar_foto_asistencia(foto_nueva, nombre_base)
-                    elif eliminar_foto and reg.foto:
-                        reg.foto.delete(save=False)
-                        reg.foto = None
 
-                reg.save()
+@login_required(login_url='/login/')
+@require_POST
+@require_hr_permission('empleados', 'editar_asistencias', json_response=True)
+def cancelar_solicitud_cambio_ajax(request, id, solicitud_id):
+    """Permite al administrador cancelar una solicitud pendiente antes de ser firmada por el colaborador."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(Empleado, id=id, empresa=empresa_actual)
+    solicitud = get_object_or_404(
+        SolicitudCambioAsistencia,
+        id=solicitud_id,
+        empresa=empresa_actual,
+        empleado=empleado
+    )
+    if solicitud.estado != 'pendiente':
+        return JsonResponse({
+            'success': False,
+            'error': 'Solo se pueden cancelar solicitudes que aún estén pendientes de aprobación.'
+        }, status=400)
+    solicitud.delete()
+    return JsonResponse({'success': True, 'message': 'Solicitud de cambio pendiente cancelada correctamente.'})
 
-                if reg_existente:
-                    registros_orig_qs.filter(tipo=tipo).exclude(id=reg.id).delete()
 
+@login_required(login_url='/login/')
+def portal_comunicados_empleado(request):
+    """Módulo Comunicados en el portal del colaborador para revisar y firmar cambios de asistencia."""
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return redirect('dashboard_inicio')
+
+    empresa = empleado.empresa
+    solicitudes_qs = SolicitudCambioAsistencia.objects.filter(
+        empresa=empresa,
+        empleado=empleado
+    ).select_related('solicitado_por').order_by('-fecha_solicitud', '-id')
+
+    pendientes = []
+    historial = []
+    for sol in solicitudes_qs:
+        if sol.estado == 'pendiente':
+            pendientes.append(sol)
+        else:
+            historial.append(sol)
+
+    tiene_rostro_registrado = bool(
+        empleado.descriptor_facial
+        and isinstance(empleado.descriptor_facial, list)
+        and len(empleado.descriptor_facial) == _FACE_DESCRIPTOR_LEN
+    )
+
+    return render(request, 'recursos_humanos/portal_comunicados.html', {
+        'empresa': empresa,
+        'empleado': empleado,
+        'pendientes': pendientes,
+        'historial': historial[:60],
+        'tiene_rostro_registrado': tiene_rostro_registrado,
+        'tiene_dispositivo_vinculado': bool(empleado.dispositivo_token),
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+def responder_comunicado_cambio_ajax(request, solicitud_id):
+    """
+    Endpoint del colaborador para aprobar (con rostro + prueba de vida + firma autógrafa + mismo dispositivo)
+    o rechazar una solicitud de cambio de asistencia.
+    """
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return JsonResponse({'success': False, 'error': 'Tu usuario no está vinculado a un empleado.'}, status=403)
+
+    if empleado.estado != 'activo':
+        return JsonResponse({'success': False, 'error': 'Tu perfil de empleado no se encuentra activo.'}, status=403)
+
+    solicitud = get_object_or_404(
+        SolicitudCambioAsistencia,
+        id=solicitud_id,
+        empresa=empleado.empresa,
+        empleado=empleado
+    )
+
+    if solicitud.estado != 'pendiente':
+        return JsonResponse({
+            'success': False,
+            'error': 'Esta solicitud ya fue atendida anteriormente.'
+        }, status=409)
+
+    accion = (request.POST.get('accion') or 'aprobar').strip().lower()
+    if accion not in ('aprobar', 'rechazar'):
+        return JsonResponse({'success': False, 'error': 'Acción inválida.'}, status=400)
+
+    ahora = timezone.now()
+    user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:255]
+    dispositivo_nombre = _resumir_dispositivo(request.POST.get('dispositivo_nombre'), user_agent)
+    token_presentado = _leer_token_dispositivo_request(request, empleado)
+    ip_actual = _obtener_ip_cliente(request)
+    nombre_completo = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip()
+    num_emp = (empleado.num_empleado or '').strip()
+
+    # Validar mismo dispositivo con el que checa
+    if empleado.dispositivo_token:
+        if token_presentado != empleado.dispositivo_token:
+            return JsonResponse({
+                'success': False,
+                'error': (
+                    'Debes responder esta solicitud desde el mismo teléfono vinculado con el que checas tu asistencia. '
+                    'Si cambiaste de celular, solicita a Recursos Humanos desvincular tu dispositivo anterior.'
+                )
+            }, status=403)
+        token_final = empleado.dispositivo_token
+    else:
+        if accion == 'aprobar':
+            return JsonResponse({
+                'success': False,
+                'error': 'Aún no tienes un teléfono vinculado. Registra tu asistencia primero en "Mi Asistencia" desde tu teléfono autorizado.'
+            }, status=403)
+        token_final = ''
+
+    if accion == 'rechazar':
+        motivo = (request.POST.get('motivo_rechazo') or '').strip()[:500]
+        solicitud.estado = 'rechazada'
+        solicitud.respondido_en = ahora
+        solicitud.nombre_colaborador_snapshot = nombre_completo
+        solicitud.num_empleado_snapshot = num_emp
+        solicitud.dispositivo_token = token_final
+        solicitud.dispositivo_nombre = dispositivo_nombre
+        solicitud.ip_address = ip_actual
+        solicitud.user_agent = user_agent
+        solicitud.motivo_rechazo = motivo
+        solicitud.save()
         return JsonResponse({
             'success': True,
-            'message': f'Asistencia del {fecha_destino.strftime("%d/%m/%Y")} actualizada correctamente.'
+            'message': 'Has rechazado la solicitud de cambio. Tu asistencia original se mantiene sin modificaciones.'
         })
+
+    # --- FLUJO DE APROBACIÓN BILATERAL ---
+    descriptor_guardado = _parsear_descriptor_facial(empleado.descriptor_facial)
+    if descriptor_guardado is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'Aún no tienes un rostro registrado. Realiza tu registro facial primero en el módulo "Mi Asistencia".'
+        }, status=400)
+
+    liveness_ok = (request.POST.get('liveness_verified') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+    if not liveness_ok:
+        return JsonResponse({
+            'success': False,
+            'error': 'Debes completar la verificación facial (prueba de vida) antes de aprobar el cambio.'
+        }, status=400)
+
+    descriptor_actual = _parsear_descriptor_facial(request.POST.get('face_descriptor'))
+    if descriptor_actual is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'No se pudo analizar tu rostro correctamente. Intenta nuevamente con buena iluminación.'
+        }, status=400)
+
+    coincide, distancia, similitud_pct = _comparar_descriptores_faciales(descriptor_actual, descriptor_guardado)
+    if not coincide:
+        return JsonResponse({
+            'success': False,
+            'face_mismatch': True,
+            'similitud_facial': similitud_pct,
+            'error': (
+                f'Tu rostro no coincide con el perfil registrado (similitud: {similitud_pct:.0f}%). '
+                'No es posible aprobar el cambio hasta confirmar tu identidad.'
+            )
+        }, status=403)
+
+    firma_file, firma_err = _validar_firma_canvas_base64(
+        request.POST.get('firma_base64'),
+        f"firma_emp_{empleado.id}_sol_{solicitud.id}"
+    )
+    if firma_err:
+        return JsonResponse({'success': False, 'error': firma_err}, status=400)
+
+    if solicitud.fecha_destino != solicitud.fecha_original and AsistenciaEmpleado.objects.filter(
+        empresa=empleado.empresa,
+        empleado=empleado,
+        fecha=solicitud.fecha_destino
+    ).exists():
+        return JsonResponse({
+            'success': False,
+            'error': f'Ya existen registros en la fecha destino {solicitud.fecha_destino.strftime("%d/%m/%Y")}. Contacta a Recursos Humanos.'
+        }, status=409)
+
+    try:
+        with transaction.atomic():
+            sol_locked = SolicitudCambioAsistencia.objects.select_for_update().get(id=solicitud.id)
+            if sol_locked.estado != 'pendiente':
+                return JsonResponse({'success': False, 'error': 'Esta solicitud ya fue procesada.'}, status=409)
+
+            snapshot_antes = _capturar_snapshot_dia(empleado.empresa, empleado, sol_locked.fecha_original)
+            snapshot_despues = _aplicar_cambio_asistencia_desde_solicitud(sol_locked)
+            resumen_final = _construir_resumen_cambios(snapshot_antes, snapshot_despues) or sol_locked.resumen_cambios
+
+            hora_local_str = timezone.localtime(ahora).strftime('%d/%m/%Y %H:%M:%S')
+            leyenda = (
+                f"Yo, {nombre_completo}"
+                f"{f' (No. Empleado: {num_emp})' if num_emp else ''}, "
+                f"acepto y autorizo la modificación de mi asistencia correspondiente a la jornada del "
+                f"{sol_locked.fecha_original.strftime('%d/%m/%Y')}, firmada electrónicamente con verificación facial "
+                f"({similitud_pct:.1f}%) y firma autógrafa el {hora_local_str} desde mi dispositivo vinculado."
+            )
+
+            sol_locked.estado = 'aprobada'
+            sol_locked.datos_originales = snapshot_antes
+            sol_locked.datos_actuales = snapshot_despues
+            sol_locked.resumen_cambios = resumen_final
+            sol_locked.respondido_en = ahora
+            sol_locked.nombre_colaborador_snapshot = nombre_completo
+            sol_locked.num_empleado_snapshot = num_emp
+            sol_locked.firma_colaborador = firma_file
+            sol_locked.verificacion_facial_aprobada = True
+            sol_locked.similitud_facial = similitud_pct
+            sol_locked.prueba_vida_superada = True
+            sol_locked.dispositivo_token = token_final
+            sol_locked.dispositivo_nombre = dispositivo_nombre
+            sol_locked.ip_address = ip_actual
+            sol_locked.user_agent = user_agent
+            sol_locked.texto_consentimiento = leyenda
+            sol_locked.save()
     except Exception as e:
-        return JsonResponse({'success': False, 'error': f'Error al guardar la asistencia: {str(e)}'}, status=500)
+        return JsonResponse({'success': False, 'error': f'Error al aplicar el cambio de asistencia: {str(e)}'}, status=500)
+
+    signed_device_token = _firmar_token_dispositivo(empleado.id, token_final)
+    resp = JsonResponse({
+        'success': True,
+        'signed_device_token': signed_device_token,
+        'message': (
+            f'Cambio de asistencia aprobado y aplicado correctamente ({similitud_pct:.0f}% coincidencia facial). '
+            'Se guardó tu firma y el historial completo del cambio.'
+        )
+    })
+    resp.set_cookie(
+        _cookie_dispositivo_name(empleado.id),
+        signed_device_token,
+        max_age=60 * 60 * 24 * 365 * 5,
+        httponly=True,
+        samesite='Lax',
+        secure=request.is_secure(),
+    )
+    return resp

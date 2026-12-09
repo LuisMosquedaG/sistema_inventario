@@ -89,6 +89,14 @@
             <a href="{% url 'lista_empleados' %}" class="btn btn-light border btn-sm px-3 text-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Volver a Empleados
             </a>
+            <button type="button" class="btn btn-light border btn-sm px-3 text-dark position-relative" onclick="abrirHistorialCambios(null)" title="Ver solicitudes e historial de cambios de asistencia">
+                <i class="bi bi-journal-check me-1" style="color: #00b8b9;"></i> Historial de Cambios
+                {% if solicitudes_pendientes_count %}
+                <span class="badge rounded-pill bg-warning text-dark ms-1" style="font-size: 0.68rem;">{{ solicitudes_pendientes_count }} pend.</span>
+                {% elif solicitudes_aprobadas_count %}
+                <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 0.68rem;">{{ solicitudes_aprobadas_count }}</span>
+                {% endif %}
+            </button>
             {% if empleado.foto_referencia or empleado.descriptor_facial %}
             <button type="button" class="btn btn-outline-info btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalRostroReferencia" title="Ver foto facial de referencia del empleado">
                 <i class="bi bi-person-bounding-box me-1"></i> Rostro Registrado
@@ -186,6 +194,20 @@
                                 <span class="badge bg-dark text-white px-2 py-1 mt-1" style="font-size: 0.68rem;" title="Turno nocturno (cruza medianoche)">
                                     <i class="bi bi-moon-stars me-1 text-warning"></i>Nocturno
                                 </span>
+                                {% endif %}
+                                {% if dia.solicitud_pendiente %}
+                                <div class="mt-1">
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-0" style="font-size: 0.65rem; cursor: pointer;" onclick="abrirHistorialCambios('{{ dia.fecha|date:'Y-m-d' }}')" title="Cambio enviado al colaborador, pendiente de firma en Comunicados">
+                                        <i class="bi bi-hourglass-split me-1"></i>Cambio pendiente
+                                    </span>
+                                </div>
+                                {% endif %}
+                                {% if dia.cambios_aprobados_count %}
+                                <div class="mt-1">
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0" style="font-size: 0.65rem; cursor: pointer;" onclick="abrirHistorialCambios('{{ dia.fecha|date:'Y-m-d' }}')" title="Ver historial de cambios aprobados de esta jornada">
+                                        <i class="bi bi-journal-check me-1"></i>{{ dia.cambios_aprobados_count }} cambio{{ dia.cambios_aprobados_count|pluralize:"s" }}
+                                    </span>
+                                </div>
                                 {% endif %}
                             </td>
 
@@ -312,6 +334,143 @@
     </div>
 </div>
 
+<!-- Modal Historial de Cambios de Asistencia (Original vs Actual + Firma) -->
+<div class="modal fade" id="modalHistorialCambios" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0" id="tituloModalHistorialCambios">
+                        <i class="bi bi-journal-check me-2" style="color: #00b8b9;"></i>Historial de Cambios de Asistencia
+                    </h6>
+                    <small class="text-muted">Solicitudes pendientes y registro histórico de modificaciones aprobadas con rostro y firma</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-3 p-md-4">
+                <div id="filtroFechaHistorialBar" class="alert alert-info py-2 px-3 small d-none justify-content-between align-items-center mb-3">
+                    <span id="txtFiltroFechaHistorial"></span>
+                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none fw-bold" onclick="abrirHistorialCambios(null)">Ver todos</button>
+                </div>
+
+                {% if solicitudes_cambio %}
+                <div class="d-flex flex-column gap-3" id="listaSolicitudesHistorial">
+                    {% for sol in solicitudes_cambio %}
+                    <div class="card border-0 shadow-sm rounded-3 solicitud-historial-item"
+                         data-fecha-orig="{{ sol.fecha_original|date:'Y-m-d' }}"
+                         data-fecha-dest="{{ sol.fecha_destino|date:'Y-m-d' }}"
+                         style="border-left: 4px solid {% if sol.estado == 'aprobada' %}#10b981{% elif sol.estado == 'pendiente' %}#f59e0b{% else %}#ef4444{% endif %} !important;">
+                        <div class="card-body p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div class="fw-bold text-dark small">
+                                        Jornada {{ sol.fecha_original|date:"d/m/Y" }}{% if sol.fecha_destino != sol.fecha_original %} → {{ sol.fecha_destino|date:"d/m/Y" }}{% endif %}
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">
+                                        Solicitado por: <strong>{{ sol.solicitante_nombre|default:"Administrador" }}</strong> &middot; {{ sol.fecha_solicitud|date:"d/m/Y H:i:s" }}
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    {% if sol.estado == 'aprobada' %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                        <i class="bi bi-shield-check me-1"></i>Aprobada{% if sol.similitud_facial %} ({{ sol.similitud_facial|floatformat:1 }}%){% endif %}
+                                    </span>
+                                    {% elif sol.estado == 'pendiente' %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                        <i class="bi bi-hourglass-split me-1"></i>Pendiente de firma
+                                    </span>
+                                    {% if granular_hr_perms.empleados.editar_asistencias %}
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 0.7rem;" onclick="cancelarSolicitudCambio({{ sol.id }})">
+                                        Cancelar
+                                    </button>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                                        <i class="bi bi-x-circle me-1"></i>Rechazada
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Comparativo Original vs Actual/Propuesto -->
+                            <div class="table-responsive rounded-3 border mb-2">
+                                <table class="table table-sm mb-0 align-middle" style="font-size: 0.78rem;">
+                                    <thead class="table-light text-secondary">
+                                        <tr>
+                                            <th class="ps-2">Concepto</th>
+                                            <th>Original</th>
+                                            <th>{% if sol.estado == 'aprobada' %}Actual (Aplicado){% else %}Propuesto{% endif %}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for c in sol.resumen_cambios %}
+                                        <tr>
+                                            <td class="ps-2 fw-semibold text-dark">{{ c.campo }}</td>
+                                            <td class="text-muted text-decoration-line-through">{{ c.antes }}</td>
+                                            <td class="fw-bold {% if c.tipo == 'eliminado' %}text-danger{% else %}text-success{% endif %}">{{ c.despues }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {% if sol.notas_observaciones %}
+                            <div class="bg-light border rounded-2 px-2 py-1 mb-2 small text-dark">
+                                <strong class="text-secondary">Notas / Observaciones:</strong> {{ sol.notas_observaciones }}
+                            </div>
+                            {% endif %}
+
+                            {% if sol.estado == 'aprobada' %}
+                            <div class="bg-success bg-opacity-10 border border-success-subtle rounded-3 p-2 px-3 mt-2">
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-md-8" style="font-size: 0.74rem;">
+                                        <div class="fw-bold text-success mb-1">
+                                            <i class="bi bi-patch-check-fill me-1"></i>Constancia de Aceptación del Colaborador
+                                        </div>
+                                        <div><strong>Colaborador:</strong> {{ sol.nombre_colaborador_snapshot }}{% if sol.num_empleado_snapshot %} ({{ sol.num_empleado_snapshot }}){% endif %}</div>
+                                        <div><strong>Fecha y Hora de Aceptación:</strong> {{ sol.respondido_en|date:"d/m/Y H:i:s" }}</div>
+                                        <div><strong>Biometría:</strong> Rostro verificado ({{ sol.similitud_facial|floatformat:1 }}%){% if sol.prueba_vida_superada %} &middot; Prueba de vida OK{% endif %}</div>
+                                        <div><strong>Dispositivo:</strong> {{ sol.dispositivo_nombre|default:"Vinculado" }}{% if sol.dispositivo_token %} (ID: {{ sol.dispositivo_token|slice:":8"|upper }}){% endif %} &middot; <strong>IP:</strong> {{ sol.ip_address|default:"--" }}</div>
+                                        {% if sol.texto_consentimiento %}
+                                        <div class="text-muted fst-italic mt-1" style="font-size: 0.7rem;">"{{ sol.texto_consentimiento }}"</div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="col-md-4 text-center">
+                                        {% if sol.firma_colaborador %}
+                                        <div class="text-muted mb-1" style="font-size: 0.68rem;">Firma Autógrafa</div>
+                                        <a href="{{ sol.firma_colaborador.url }}" target="_blank" rel="noopener" title="Abrir firma en grande">
+                                            <img src="{{ sol.firma_colaborador.url }}" alt="Firma del colaborador" class="bg-white border rounded-3 p-1 shadow-xs" style="max-width: 100%; max-height: 82px; object-fit: contain;">
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% elif sol.estado == 'rechazada' %}
+                            <div class="bg-danger bg-opacity-10 border border-danger-subtle rounded-3 p-2 px-3 mt-2 small text-danger">
+                                <div><strong>Rechazada el:</strong> {{ sol.respondido_en|date:"d/m/Y H:i:s" }} por {{ sol.nombre_colaborador_snapshot }}</div>
+                                {% if sol.motivo_rechazo %}
+                                <div><strong>Motivo:</strong> {{ sol.motivo_rechazo }}</div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-journal-x fs-1 opacity-50 d-block mb-2"></i>
+                    <div class="small">Aún no existen solicitudes ni cambios registrados para este empleado.</div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer bg-white border-top py-2">
+                <button type="button" class="btn btn-light border btn-sm text-secondary px-3" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Editar Asistencia del Día -->
 <div class="modal fade" id="modalEditarAsistencia" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -321,9 +480,9 @@
             <div class="modal-header bg-white border-bottom py-3">
                 <div>
                     <h6 class="modal-title fw-bold text-dark mb-0">
-                        <i class="bi bi-pencil-square me-2" style="color: #00b8b9;"></i>Editar Registro de Asistencia
+                        <i class="bi bi-pencil-square me-2" style="color: #00b8b9;"></i>Solicitar Cambio de Asistencia
                     </h6>
-                    <small class="text-muted">Modifica fecha, horarios, ubicación GPS, notas o fotografías</small>
+                    <small class="text-muted">Al guardar se enviará a Comunicados del colaborador; el cambio se aplicará cuando lo apruebe con su rostro y firma</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -336,8 +495,8 @@
                                 <input type="date" name="fecha" id="edit_fecha" class="form-control form-control-sm" required>
                             </div>
                             <div class="col-md-8">
-                                <label class="form-label-custom" for="edit_notas">Notas / Observaciones</label>
-                                <input type="text" name="notas" id="edit_notas" class="form-control form-control-sm" placeholder="Opcional...">
+                                <label class="form-label-custom" for="edit_notas">Notas / Observaciones (visible para el colaborador)</label>
+                                <input type="text" name="notas" id="edit_notas" class="form-control form-control-sm" placeholder="Motivo u observación del ajuste...">
                             </div>
                         </div>
                     </div>
@@ -348,7 +507,7 @@
             <div class="modal-footer bg-white border-top py-3">
                 <button type="button" class="btn btn-light text-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-brand text-white btn-sm px-4 fw-bold shadow-sm" id="btnGuardarAsistencia" onclick="guardarEdicionAsistencia()">
-                    <i class="bi bi-save me-1"></i> Guardar Cambios
+                    <i class="bi bi-send-check me-1"></i> Enviar Solicitud de Cambio
                 </button>
             </div>
         </form>
@@ -359,17 +518,17 @@
 {% block extra_js %}
 <script>
 const MOVIMIENTOS_EDIT_CONFIG = [
-    { key: 'entrada_laboral', label: 'Entrada Laboral', conFoto: true },
-    { key: 'salida_comer', label: 'Salida a Comer', conFoto: false },
-    { key: 'regreso_comer', label: 'Entrada a Comer', conFoto: false },
-    { key: 'salida_laboral', label: 'Salida Laboral', conFoto: true },
+    { key: 'entrada_laboral', label: 'Entrada Laboral' },
+    { key: 'salida_comer', label: 'Salida a Comer' },
+    { key: 'regreso_comer', label: 'Entrada a Comer' },
+    { key: 'salida_laboral', label: 'Salida Laboral' },
 ];
 
 function _renderFormularioMovimientos(movimientos, fechaJornada) {
     const cont = document.getElementById('contenedorMovimientosEditar');
     cont.innerHTML = '';
     for (const cfg of MOVIMIENTOS_EDIT_CONFIG) {
-        const mov = (movimientos && movimientos[cfg.key]) || { fecha: fechaJornada || '', hora: '', es_dia_siguiente: false, latitud: '', longitud: '', foto_url: '' };
+        const mov = (movimientos && movimientos[cfg.key]) || { fecha: fechaJornada || '', hora: '', es_dia_siguiente: false, latitud: '', longitud: '' };
         const col = document.createElement('div');
         col.className = 'col-md-6';
         col.innerHTML = `
@@ -399,21 +558,6 @@ function _renderFormularioMovimientos(movimientos, fechaJornada) {
                             <label class="form-label-custom">Longitud</label>
                             <input type="text" name="${cfg.key}_longitud" class="form-control form-control-sm" placeholder="Ej. -99.133209" value="${mov.longitud || ''}">
                         </div>
-                        ${cfg.conFoto ? `
-                        <div class="col-12 mt-2">
-                            <label class="form-label-custom">Fotografía</label>
-                            <input type="file" name="${cfg.key}_foto" accept="image/*" class="form-control form-control-sm">
-                            ${mov.foto_url ? `
-                            <div class="d-flex align-items-center justify-content-between mt-2 gap-2">
-                                <a href="${mov.foto_url}" target="_blank" rel="noopener" class="att-gps-link" style="font-size: 0.76rem;">
-                                    <i class="bi bi-image me-1"></i>Ver foto actual
-                                </a>
-                                <div class="form-check form-check-inline mb-0">
-                                    <input class="form-check-input" type="checkbox" name="${cfg.key}_eliminar_foto" id="chk_del_${cfg.key}" value="1">
-                                    <label class="form-check-label small text-danger" for="chk_del_${cfg.key}">Quitar foto</label>
-                                </div>
-                            </div>` : ''}
-                        </div>` : ''}
                     </div>
                 </div>
             </div>
@@ -446,7 +590,7 @@ function guardarEdicionAsistencia() {
     const btn = document.getElementById('btnGuardarAsistencia');
     const formData = new FormData(form);
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando solicitud...';
 
     fetch("{% url 'editar_asistencia_dia_ajax' empleado.id %}", {
         method: 'POST',
@@ -459,19 +603,75 @@ function guardarEdicionAsistencia() {
     .then(r => r.json())
     .then(data => {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-save me-1"></i> Guardar Cambios';
+        btn.innerHTML = '<i class="bi bi-send-check me-1"></i> Enviar Solicitud de Cambio';
         if (data.success) {
             alert(data.message);
             location.reload();
         } else {
-            alert('Error: ' + (data.error || 'No se pudieron guardar los cambios.'));
+            alert('Error: ' + (data.error || 'No se pudo enviar la solicitud de cambio.'));
         }
     })
     .catch(() => {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-save me-1"></i> Guardar Cambios';
-        alert('Error de red al guardar los cambios.');
+        btn.innerHTML = '<i class="bi bi-send-check me-1"></i> Enviar Solicitud de Cambio';
+        alert('Error de red al enviar la solicitud de cambio.');
     });
+}
+
+function abrirHistorialCambios(fechaIso) {
+    const items = document.querySelectorAll('.solicitud-historial-item');
+    const bar = document.getElementById('filtroFechaHistorialBar');
+    const txt = document.getElementById('txtFiltroFechaHistorial');
+
+    items.forEach(card => {
+        if (!fechaIso) {
+            card.classList.remove('d-none');
+        } else {
+            const orig = card.getAttribute('data-fecha-orig');
+            const dest = card.getAttribute('data-fecha-dest');
+            if (orig === fechaIso || dest === fechaIso) {
+                card.classList.remove('d-none');
+            } else {
+                card.classList.add('d-none');
+            }
+        }
+    });
+
+    if (fechaIso && bar && txt) {
+        const partes = fechaIso.split('-');
+        txt.textContent = `Mostrando cambios de la jornada ${partes[2]}/${partes[1]}/${partes[0]}`;
+        bar.classList.remove('d-none');
+        bar.classList.add('d-flex');
+    } else if (bar) {
+        bar.classList.add('d-none');
+        bar.classList.remove('d-flex');
+    }
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalHistorialCambios'));
+    modal.show();
+}
+
+function cancelarSolicitudCambio(solicitudId) {
+    if (!confirm('¿Cancelar esta solicitud pendiente de aprobación?')) {
+        return;
+    }
+    fetch(`/recursos-humanos/empleados/{{ empleado.id }}/asistencias/solicitudes/${solicitudId}/cancelar/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'No se pudo cancelar la solicitud.'));
+        }
+    })
+    .catch(() => alert('Error de red al cancelar la solicitud.'));
 }
 
 function eliminarAsistenciaDia(fechaIso, fechaMostrar) {
