@@ -33,20 +33,24 @@
         transform: scale(0.95);
     }
 
-    .status-pill {
+    .status-icon-circle {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
         display: inline-flex;
         align-items: center;
-        font-size: 0.7rem;
+        justify-content: center;
+        font-size: 0.72rem;
+        flex-shrink: 0;
         line-height: 1;
-        padding: 0.25em 0.6em;
-        font-weight: 600;
-        text-align: center;
-        white-space: nowrap;
-        vertical-align: middle;
-        border-radius: 50px;
-        text-transform: capitalize;
-        letter-spacing: 0.3px;
         transition: all 0.2s ease-in-out;
+    }
+    .status-icon-clickable {
+        cursor: pointer;
+    }
+    .status-icon-clickable:hover {
+        transform: scale(1.15);
+        box-shadow: 0 2px 6px rgba(224, 49, 49, 0.25);
     }
     .status-activo {
         background-color: #ebfbee;
@@ -104,19 +108,17 @@
             {% if items_expediente %}
             <div class="card-body p-0 bg-white">
                 <div class="table-responsive">
-                    <table class="table table-pro mb-0">
+                    <table class="table table-pro mb-0 align-middle">
                         <thead>
                             <tr>
-                                <th class="text-center" style="width: 110px;">Acciones</th>
-                                <th class="text-center">Nombre</th>
-                                <th class="text-center" style="width: 120px;">Requisito</th>
-                                <th class="text-center" style="width: 120px;">Estado</th>
+                                <th class="text-center" style="width: 100px;">Acciones</th>
+                                <th class="text-start">Nombre</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for item in items_expediente %}
                             <tr>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     <div class="d-flex justify-content-center align-items-center gap-1">
                                         {% if item.estatus != 'aprobado' %}
                                         <span class="icon-action" title="{% if item.subido %}Reemplazar{% else %}Subir{% endif %}" onclick="seleccionarArchivoExpediente({{ item.doc_req_id }})">
@@ -134,25 +136,24 @@
                                         {% endif %}
                                     </div>
                                 </td>
-                                <td class="text-center">
-                                    <div class="text-dark small fw-bold">{{ item.nombre }}</div>
-                                    {% if item.estatus == 'rechazado' and item.comentario_rechazo %}
-                                    <div class="text-danger small mt-1" style="font-size: 0.7rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Motivo:</strong> {{ item.comentario_rechazo }}</div>
-                                    {% endif %}
-                                </td>
-                                <td class="text-center">
-                                    <span class="text-muted small">{% if item.obligatorio %}Obligatorio{% else %}Opcional{% endif %}</span>
-                                </td>
-                                <td class="text-center">
-                                    {% if item.estatus == 'aprobado' %}
-                                        <span class="status-pill status-activo">{{ item.estatus_display }}</span>
-                                    {% elif item.estatus == 'revision' %}
-                                        <span class="status-pill status-suspendido">{{ item.estatus_display }}</span>
-                                    {% elif item.estatus == 'rechazado' %}
-                                        <span class="status-pill status-baja">{{ item.estatus_display }}</span>
-                                    {% else %}
-                                        <span class="status-pill status-inactivo">{{ item.estatus_display }}</span>
-                                    {% endif %}
+                                <td class="text-start text-nowrap">
+                                    <div class="d-inline-flex align-items-center gap-2 text-nowrap">
+                                        {% if item.estatus == 'aprobado' %}
+                                            <span class="status-icon-circle status-activo" title="{{ item.estatus_display }}"><i class="bi bi-check-lg"></i></span>
+                                        {% elif item.estatus == 'revision' %}
+                                            <span class="status-icon-circle status-suspendido" title="{{ item.estatus_display }}"><i class="bi bi-clock"></i></span>
+                                        {% elif item.estatus == 'rechazado' %}
+                                            <span class="status-icon-circle status-baja status-icon-clickable"
+                                                  role="button"
+                                                  title="Ver motivo de rechazo"
+                                                  onclick="verMotivoRechazoDoc('{{ item.nombre|escapejs }}', '{{ item.comentario_rechazo|default:"Sin motivo especificado."|escapejs }}')">
+                                                <i class="bi bi-x-lg"></i>
+                                            </span>
+                                        {% else %}
+                                            <span class="status-icon-circle status-inactivo" title="{{ item.estatus_display }}"><i class="bi bi-dash-lg"></i></span>
+                                        {% endif %}
+                                        <span class="text-dark small fw-bold text-nowrap">{{ item.nombre }}</span>
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -193,9 +194,41 @@
     </div>
 </div>
 
+<!-- Modal Motivo de Rechazo Documento -->
+<div class="modal fade" id="modalMotivoRechazoExp" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-exclamation-circle me-2 text-danger"></i>Documento Rechazado
+                    </h6>
+                    <small class="text-muted" id="motivoRechazoDocNombre">Documento</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-3 bg-light">
+                <div class="bg-white border rounded-3 p-3">
+                    <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.7rem; letter-spacing: 1px;">Motivo del rechazo</h6>
+                    <p class="small text-dark mb-0" id="motivoRechazoDocTexto" style="white-space: pre-wrap;"></p>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2 justify-content-end">
+                <button type="button" class="btn btn-light btn-sm text-secondary px-3" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     let docRequeridoSeleccionado = null;
     const inputArchivoExp = document.getElementById('inputArchivoExpedientePortal');
+
+    function verMotivoRechazoDoc(nombreDoc, motivo) {
+        document.getElementById('motivoRechazoDocNombre').textContent = nombreDoc || 'Documento';
+        document.getElementById('motivoRechazoDocTexto').textContent = motivo || 'Sin motivo especificado.';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMotivoRechazoExp')).show();
+    }
 
     function verDocumentoPortal(url, nombre, esImagen) {
         const img = document.getElementById('previewPortalImg');

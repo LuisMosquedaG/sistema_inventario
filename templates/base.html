@@ -69,6 +69,14 @@
             justify-content: space-between;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
+        .mobile-top-bar a {
+            color: #adb5bd;
+            text-decoration: none;
+            transition: color 0.25s ease;
+        }
+        .mobile-top-bar a:hover {
+            color: #ffffff;
+        }
 
         /* RESPONSIVIDAD */
         @media (min-width: 992px) {
@@ -539,7 +547,7 @@
         </div>
         <div class="d-flex align-items-center gap-3">
             {% if request.user.empleado %}
-                <a href="/recursos-humanos/asistencias/portal/comunicados/" class="text-white position-relative d-inline-flex align-items-center text-decoration-none" title="Comunicados">
+                <a href="/recursos-humanos/asistencias/portal/comunicados/" class="position-relative d-inline-flex align-items-center" title="Comunicados">
                     <i class="bi bi-megaphone fs-5" {% if '/asistencias/portal/comunicados/' in request.path %}style="color: #00b8b9;"{% endif %}></i>
                     {% if comunicados_pendientes_count %}
                     <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill" style="background-color: #00b8b9; color: #ffffff; font-size: 0.6rem; padding: 0.22em 0.45em;">
@@ -549,15 +557,15 @@
                 </a>
             {% elif not request.user.beneficiario and not request.user.proveedor_rh %}
                 {% if user.username != 'madmin@crossoversuite' %}
-                <a href="/notificaciones/historial/" class="text-white" title="Notificaciones"><i class="bi bi-bell fs-5"></i></a>
+                <a href="/notificaciones/historial/" title="Notificaciones"><i class="bi bi-bell fs-5"></i></a>
                 {% endif %}
                 {% if user.username != 'madmin@crossoversuite' %}
                     {% if user.is_superuser or user.is_staff %}
-                    <a href="/preferencias/" class="text-white" title="Preferencias"><i class="bi bi-gear fs-5"></i></a>
+                    <a href="/preferencias/" title="Preferencias"><i class="bi bi-gear fs-5"></i></a>
                     {% endif %}
                 {% endif %}
             {% endif %}
-            <a href="/logout/" class="text-white" title="Cerrar Sesión"><i class="bi bi-door-open fs-4"></i></a>
+            <a href="/logout/" title="Cerrar Sesión"><i class="bi bi-door-open fs-4"></i></a>
         </div>
     </div>
 

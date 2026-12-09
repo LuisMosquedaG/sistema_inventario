@@ -2318,6 +2318,7 @@ def portal_comunicados_empleado(request):
     return render(request, 'recursos_humanos/portal_comunicados.html', {
         'empresa': empresa,
         'empleado': empleado,
+        'hoy': timezone.localdate(),
         'pendientes': pendientes,
         'historial': historial[:60],
         'tiene_rostro_registrado': tiene_rostro_registrado,
