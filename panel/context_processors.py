@@ -12,36 +12,52 @@ def empresa_actual(request):
     if '@' in username:
         subdominio = username.split('@')[1]
         try:
-            empresa = Empresa.objects.get(subdominio=subdominio)
-            sucursales = Sucursal.objects.filter(empresa=empresa).order_by('nombre')
-            
-            # Filtrar sucursales si el usuario tiene asignaciones específicas
-            asignadas = AsignacionSucursalUsuario.objects.filter(usuario=request.user)
+            if getattr(request, '_cached_empresa_loaded', False):
+                empresa = getattr(request, '_cached_empresa', None)
+                if empresa is None:
+                    return {}
+            else:
+                empresa = Empresa.objects.get(subdominio=subdominio)
+                request._cached_empresa = empresa
+                request._cached_empresa_loaded = True
+
+            asignadas = list(
+                AsignacionSucursalUsuario.objects.filter(usuario=request.user)
+                .values('sucursal_id', 'es_predeterminada')
+            )
             default_sucursal_id = None
-            if asignadas.exists():
-                sucursales_ids = list(asignadas.values_list('sucursal_id', flat=True))
-                sucursales = sucursales.filter(id__in=sucursales_ids)
-                
-                # Buscar la predeterminada
-                pred = asignadas.filter(es_predeterminada=True).first()
-                if pred and pred.sucursal_id in sucursales_ids:
-                    default_sucursal_id = pred.sucursal_id
+            if asignadas:
+                sucursales_ids = [a['sucursal_id'] for a in asignadas]
+                sucursales = list(
+                    Sucursal.objects.filter(empresa=empresa, id__in=sucursales_ids).order_by('nombre')
+                )
+                pred = next((a['sucursal_id'] for a in asignadas if a['es_predeterminada']), None)
+                if pred and pred in sucursales_ids:
+                    default_sucursal_id = pred
                 else:
                     default_sucursal_id = sucursales_ids[0]
             else:
-                if sucursales.exists():
-                    default_sucursal_id = sucursales.first().id
-            
+                sucursales = list(Sucursal.objects.filter(empresa=empresa).order_by('nombre'))
+                if sucursales:
+                    default_sucursal_id = sucursales[0].id
+
             # Obtener sucursal seleccionada de la sesión
             sucursal_id = request.session.get('sucursal_id')
             sucursal_actual = None
-            
-            if sucursal_id and sucursales.filter(id=sucursal_id).exists():
-                sucursal_actual = int(sucursal_id)
-            elif default_sucursal_id:
+            valid_ids = {s.id for s in sucursales}
+
+            if sucursal_id is not None:
+                try:
+                    suc_id_int = int(sucursal_id)
+                except (TypeError, ValueError):
+                    suc_id_int = None
+                if suc_id_int in valid_ids:
+                    sucursal_actual = suc_id_int
+
+            if sucursal_actual is None and default_sucursal_id:
                 sucursal_actual = default_sucursal_id
                 request.session['sucursal_id'] = sucursal_actual
-            
+
             return {
                 'empresa': empresa,
                 'sucursales_list': sucursales,

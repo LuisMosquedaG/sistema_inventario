@@ -9,12 +9,17 @@ class LicenseAutoRenewalMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path.startswith(('/static/', '/media/')):
+            return self.get_response(request)
+
         if request.user.is_authenticated:
             username = request.user.username
             if '@' in username:
                 subdominio = username.split('@')[1]
                 try:
                     empresa = Empresa.objects.get(subdominio=subdominio)
+                    request._cached_empresa = empresa
+                    request._cached_empresa_loaded = True
                     
                     if empresa.fecha_vencimiento_licencia:
                         today = date.today()
@@ -100,7 +105,14 @@ class TenantStatusMiddleware:
                 subdominio = parts[1]
                 
                 try:
-                    empresa = Empresa.objects.get(subdominio=subdominio)
+                    if getattr(request, '_cached_empresa_loaded', False):
+                        empresa = getattr(request, '_cached_empresa', None)
+                        if empresa is None:
+                            raise Empresa.DoesNotExist()
+                    else:
+                        empresa = Empresa.objects.get(subdominio=subdominio)
+                        request._cached_empresa = empresa
+                        request._cached_empresa_loaded = True
                     
                     # 3. REGLA: INACTIVA (Bloqueo Total)
                     if empresa.estado_servicio == 'inactiva':
@@ -142,7 +154,14 @@ class UserDefaultSucursalMiddleware:
                             from panel.models import Empresa
                             from preferencias.models import Sucursal, AsignacionSucursalUsuario
                             
-                            empresa = Empresa.objects.get(subdominio=subdominio)
+                            if getattr(request, '_cached_empresa_loaded', False):
+                                empresa = getattr(request, '_cached_empresa', None)
+                                if empresa is None:
+                                    raise Empresa.DoesNotExist()
+                            else:
+                                empresa = Empresa.objects.get(subdominio=subdominio)
+                                request._cached_empresa = empresa
+                                request._cached_empresa_loaded = True
                             asignadas = AsignacionSucursalUsuario.objects.filter(usuario=request.user)
                             
                             default_sucursal_id = None

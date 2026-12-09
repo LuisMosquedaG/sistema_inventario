@@ -90,14 +90,62 @@ def is_admin_or_superuser(user):
 def get_empresa_actual(request):
     if not hasattr(request, 'user') or not request.user.is_authenticated:
         return None
+    if getattr(request, '_cached_empresa_loaded', False):
+        return getattr(request, '_cached_empresa', None)
+    empresa = None
     username = getattr(request.user, 'username', '')
     if '@' in username:
         subdominio = username.split('@')[1]
         try:
-            return Empresa.objects.get(subdominio=subdominio)
+            empresa = Empresa.objects.get(subdominio=subdominio)
         except Empresa.DoesNotExist:
-            return None
-    return None
+            empresa = None
+    request._cached_empresa = empresa
+    request._cached_empresa_loaded = True
+    return empresa
+
+
+def _get_user_asignacion(request, empresa):
+    cache_key = (getattr(request.user, 'pk', None), getattr(empresa, 'pk', None))
+    if getattr(request, '_cached_rol_asignacion_key', None) == cache_key:
+        return getattr(request, '_cached_rol_asignacion', None)
+    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
+        usuario=request.user,
+        empresa=empresa
+    ).first()
+    request._cached_rol_asignacion_key = cache_key
+    request._cached_rol_asignacion = asignacion
+    return asignacion
+
+
+def _get_rol_permisos_modulo(request, rol):
+    rol_id = getattr(rol, 'pk', None)
+    if getattr(request, '_cached_permisos_modulo_rol_id', None) == rol_id:
+        return getattr(request, '_cached_permisos_modulo', {})
+    permisos = {p.modulo: p for p in PermisoRolModulo.objects.filter(rol=rol)}
+    request._cached_permisos_modulo_rol_id = rol_id
+    request._cached_permisos_modulo = permisos
+    return permisos
+
+
+def _get_rol_permisos_accion(request, rol):
+    rol_id = getattr(rol, 'pk', None)
+    if getattr(request, '_cached_permisos_accion_rol_id', None) == rol_id:
+        return (
+            getattr(request, '_cached_permisos_accion', {}),
+            getattr(request, '_cached_areas_con_permisos', set()),
+        )
+    mapa = {}
+    areas = set()
+    for area, submodulo, accion, permitido in PermisoRolAccion.objects.filter(rol=rol).values_list(
+        'area', 'submodulo', 'accion', 'permitido'
+    ):
+        mapa[(area, submodulo, accion)] = bool(permitido)
+        areas.add(area)
+    request._cached_permisos_accion_rol_id = rol_id
+    request._cached_permisos_accion = mapa
+    request._cached_areas_con_permisos = areas
+    return mapa, areas
 
 
 def user_has_module_permission(request, modulo, accion):
@@ -127,18 +175,12 @@ def user_has_module_permission(request, modulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso = PermisoRolModulo.objects.filter(
-        rol=asignacion.rol,
-        modulo=modulo
-    ).first()
+    permisos_mod = _get_rol_permisos_modulo(request, asignacion.rol)
+    permiso = permisos_mod.get(modulo)
     if not permiso:
         return False
 
@@ -180,29 +222,18 @@ def user_has_sales_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='ventas',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    key = ('ventas', submodulo, accion)
+    if key in permisos_accion:
+        return permisos_accion[key]
 
     # Fallback para salidas ya existentes en PermisoRolModulo
     if submodulo == 'salidas':
-        permiso_modulo = PermisoRolModulo.objects.filter(
-            rol=asignacion.rol,
-            modulo='ventas'
-        ).first()
+        permiso_modulo = _get_rol_permisos_modulo(request, asignacion.rol).get('ventas')
         if permiso_modulo:
             return bool(getattr(permiso_modulo, f'puede_{accion}', False))
 
@@ -261,44 +292,26 @@ def user_has_purchase_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='compras',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    key = ('compras', submodulo, accion)
+    if key in permisos_accion:
+        return permisos_accion[key]
 
     # Compatibilidad con roles existentes: si es 'aprobar' o 'rechazar' en solicitudes y aún no se guardó explícitamente,
     # hereda el valor que tenga 'autorizar'
     if submodulo == 'solicitudes' and accion in ['aprobar', 'rechazar']:
-        permiso_aut = PermisoRolAccion.objects.filter(
-            rol=asignacion.rol,
-            area='compras',
-            submodulo='solicitudes',
-            accion='autorizar'
-        ).first()
-        if permiso_aut is not None:
-            return bool(permiso_aut.permitido)
+        aut_key = ('compras', 'solicitudes', 'autorizar')
+        if aut_key in permisos_accion:
+            return permisos_accion[aut_key]
 
     if submodulo == 'devoluciones':
-        permiso_rec = PermisoRolAccion.objects.filter(
-            rol=asignacion.rol,
-            area='compras',
-            submodulo='recepciones',
-            accion=accion
-        ).first()
-        if permiso_rec is not None:
-            return bool(permiso_rec.permitido)
+        rec_key = ('compras', 'recepciones', accion)
+        if rec_key in permisos_accion:
+            return permisos_accion[rec_key]
 
     return False
 
@@ -344,24 +357,12 @@ def user_has_production_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='produccion',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
-
-    return False
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    return permisos_accion.get(('produccion', submodulo, accion), False)
 
 
 def require_production_permission(submodulo, accion, json_response=False):
@@ -405,24 +406,12 @@ def user_has_inventory_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='inventario',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
-
-    return False
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    return permisos_accion.get(('inventario', submodulo, accion), False)
 
 
 def require_inventory_permission(submodulo, accion, json_response=False):
@@ -486,21 +475,11 @@ def user_has_treasury_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='tesoreria',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
-    return False
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    return permisos_accion.get(('tesoreria', submodulo, accion), False)
 
 
 def require_treasury_permission(submodulo, accion, json_response=False):
@@ -540,36 +519,23 @@ def user_has_hr_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='recursos_humanos',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
+    permisos_accion, areas_con_permisos = _get_rol_permisos_accion(request, asignacion.rol)
+    key = ('recursos_humanos', submodulo, accion)
+    if key in permisos_accion:
+        return permisos_accion[key]
 
     # Fallback para roles existentes que tenían configurado el permiso legado 'importar'
     if submodulo == 'sua' and accion in ('sua_bim', 'sua_men'):
-        perm_importar = PermisoRolAccion.objects.filter(
-            rol=asignacion.rol,
-            area='recursos_humanos',
-            submodulo='sua',
-            accion='importar'
-        ).first()
-        if perm_importar is not None:
-            return bool(perm_importar.permitido)
+        imp_key = ('recursos_humanos', 'sua', 'importar')
+        if imp_key in permisos_accion:
+            return permisos_accion[imp_key]
 
     # Fallback: si el rol asignado aún no tiene registros de permisos en recursos_humanos
-    if not PermisoRolAccion.objects.filter(rol=asignacion.rol, area='recursos_humanos').exists():
+    if 'recursos_humanos' not in areas_con_permisos:
         if accion == 'ver':
             return True
 
@@ -613,24 +579,12 @@ def user_has_inicio_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='inicio',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
-
-    return False
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    return permisos_accion.get(('inicio', submodulo, accion), False)
 
 
 def require_inicio_permission(submodulo, accion, json_response=False):
@@ -679,24 +633,12 @@ def user_has_centros_costos_permission(request, submodulo, accion):
     if is_admin_or_superuser(user):
         return True
 
-    asignacion = AsignacionRolUsuario.objects.select_related('rol').filter(
-        usuario=user,
-        empresa=empresa
-    ).first()
-
+    asignacion = _get_user_asignacion(request, empresa)
     if not asignacion:
         return False
 
-    permiso_accion = PermisoRolAccion.objects.filter(
-        rol=asignacion.rol,
-        area='centros_costos',
-        submodulo=submodulo,
-        accion=accion
-    ).first()
-    if permiso_accion is not None:
-        return bool(permiso_accion.permitido)
-
-    return False
+    permisos_accion, _ = _get_rol_permisos_accion(request, asignacion.rol)
+    return permisos_accion.get(('centros_costos', submodulo, accion), False)
 
 
 def require_centros_costos_permission(submodulo, accion, json_response=False):

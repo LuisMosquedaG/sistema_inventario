@@ -6,12 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CrossoverSuite</title>
     <link rel="icon" type="image/png" href="{% static 'img/Logo.png' %}">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <!-- Estilos Globales -->
-    <link rel="stylesheet" href="{% static 'css/global.css' %}?v={% now 'U' %}">
+    <link rel="stylesheet" href="{% static 'css/global.css' %}?v=20261208">
     
     <style>
         :root {
@@ -200,19 +201,30 @@
             filter: drop-shadow(0 0 6px rgba(0, 184, 185, 0.55));
         }
 
-        /* LÍNEA TIPO ÁRBOL A LA IZQUIERDA PARA SUBMÓDULOS */
-        .sidebar-menu-wrapper .collapse > ul {
-            position: relative;
-            margin: 2px 12px 6px 32px !important;
-            padding-left: 12px !important;
+        /* LÍNEA TIPO ÁRBOL A LA IZQUIERDA PARA SUBMÓDULOS (DESPLIEGUE SUAVE ARRIBA -> ABAJO) */
+        .sidebar-menu-wrapper .collapsing {
+            transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+            overflow: hidden !important;
+            will-change: height;
         }
-        .sidebar-menu-wrapper .collapse > ul > li {
+        .sidebar-link .bi-chevron-down {
+            transition: transform 0.22s ease;
+        }
+        .sidebar-link[aria-expanded="true"] .bi-chevron-down {
+            transform: rotate(180deg);
+        }
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul {
+            position: relative;
+            margin: 0 12px 0 32px !important;
+            padding: 2px 0 6px 12px !important;
+        }
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li {
             position: relative;
             margin: 0;
             padding: 1.5px 0;
         }
         /* Tronco vertical apagado (segmento por ítem) */
-        .sidebar-menu-wrapper .collapse > ul > li::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li::after {
             content: "";
             position: absolute;
             left: -12px;
@@ -224,12 +236,12 @@
             z-index: 1;
             transition: background-color 0.2s ease, filter 0.2s ease;
         }
-        .sidebar-menu-wrapper .collapse > ul > li:last-child::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li:last-child::after {
             bottom: auto;
             height: 20px;
         }
         /* Ramita horizontal apagada */
-        .sidebar-menu-wrapper .collapse > ul > li::before {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li::before {
             content: "";
             position: absolute;
             left: -10px;
@@ -242,13 +254,13 @@
             transition: all 0.2s ease;
         }
         /* Tronco vertical ENCENDIDO en todos los submódulos anteriores al activo */
-        .sidebar-menu-wrapper .collapse > ul > li:has(~ li .sidebar-sub-active)::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li:has(~ li .sidebar-sub-active)::after {
             background: var(--brand-color);
             filter: drop-shadow(0 0 3px rgba(0, 184, 185, 0.65));
             z-index: 2;
         }
         /* Tramo vertical superior + curva hacia el submódulo activo ENCENDIDOS */
-        .sidebar-menu-wrapper .collapse > ul > li:has(.sidebar-sub-active)::before {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li:has(.sidebar-sub-active)::before {
             top: 0;
             left: -12px;
             width: 11px;
@@ -261,13 +273,13 @@
             z-index: 3;
         }
         /* Debajo del submódulo activo, el tronco continúa apagado si hay más elementos */
-        .sidebar-menu-wrapper .collapse > ul > li:has(.sidebar-sub-active):not(:last-child)::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li:has(.sidebar-sub-active):not(:last-child)::after {
             top: 14px;
             background: rgba(255, 255, 255, 0.16);
             filter: none;
             z-index: 1;
         }
-        .sidebar-menu-wrapper .collapse > ul > li:has(.sidebar-sub-active):last-child::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li:has(.sidebar-sub-active):last-child::after {
             display: none;
         }
         /* Submenú padre (ej. Catálogos) encendido en azulito cuando un hijo está activo */
@@ -279,17 +291,17 @@
             color: var(--brand-color) !important;
         }
         /* Nivel 3 (Catálogos) */
-        .sidebar-menu-wrapper .collapse .collapse > ul {
-            margin: 2px 0 4px 18px !important;
-            padding-left: 12px !important;
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) :is(.collapse, .collapsing) > ul {
+            margin: 0 0 0 18px !important;
+            padding: 2px 0 4px 12px !important;
         }
-        .sidebar-menu-wrapper .collapse .collapse > ul > li::before {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) :is(.collapse, .collapsing) > ul > li::before {
             top: 16px;
         }
-        .sidebar-menu-wrapper .collapse .collapse > ul > li:last-child::after {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) :is(.collapse, .collapsing) > ul > li:last-child::after {
             height: 18px;
         }
-        .sidebar-menu-wrapper .collapse .collapse > ul > li:has(.sidebar-sub-active)::before {
+        .sidebar-menu-wrapper :is(.collapse, .collapsing) :is(.collapse, .collapsing) > ul > li:has(.sidebar-sub-active)::before {
             top: 0;
             height: 18px;
         }
@@ -449,13 +461,13 @@
                 top: auto !important;
                 margin: 0 auto !important;
             }
-            body.sidebar-collapsed .sidebar-menu-wrapper .collapse > ul {
+            body.sidebar-collapsed .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul {
                 margin: 2px 0 !important;
-                padding-left: 0 !important;
+                padding: 0 !important;
                 border-left: none !important;
             }
-            body.sidebar-collapsed .sidebar-menu-wrapper .collapse > ul > li::before,
-            body.sidebar-collapsed .sidebar-menu-wrapper .collapse > ul > li::after {
+            body.sidebar-collapsed .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li::before,
+            body.sidebar-collapsed .sidebar-menu-wrapper :is(.collapse, .collapsing) > ul > li::after {
                 display: none !important;
             }
             body.sidebar-collapsed .sidebar-link {
@@ -998,10 +1010,10 @@
             }
 
             {% if user.is_authenticated and user.username != 'madmin@crossoversuite' %}
+                // Diferir la primera consulta para no competir con la carga inicial del módulo
+                setTimeout(fetchNotificaciones, 1500);
                 // Polling cada 10 segundos para balancear realismo y carga
-                setInterval(fetchNotificaciones, 10000); 
-                // Carga inicial inmediata
-                fetchNotificaciones(); 
+                setInterval(fetchNotificaciones, 10000);
             {% endif %}
 
             const sidebar = document.getElementById('sidebarMenu');
