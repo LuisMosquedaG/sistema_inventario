@@ -1492,10 +1492,11 @@ def portal_ecommerce(request, slug_empresa):
     if not sucursal_seleccionada and sucursales:
         sucursal_seleccionada = sucursales[0]
 
-    # Obtener productos activos de la empresa
+    # Obtener productos activos de la empresa visibles en POS / E-commerce
     productos_qs = Producto.objects.filter(
         empresa=empresa,
-        estado='activo'
+        estado='activo',
+        mostrar_en_pos=True
     ).order_by('nombre')
 
     # Mapeo de stock físico disponible por producto según almacenes de la sucursal seleccionada
@@ -1789,7 +1790,7 @@ def crear_pedido_ecommerce_ajax(request, slug_empresa):
             if cant <= 0:
                 continue
 
-            producto = Producto.objects.filter(id=prod_id, empresa=empresa, estado='activo').first()
+            producto = Producto.objects.filter(id=prod_id, empresa=empresa, estado='activo', mostrar_en_pos=True).first()
             if not producto:
                 continue
 
