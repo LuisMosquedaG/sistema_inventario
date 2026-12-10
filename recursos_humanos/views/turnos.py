@@ -11,7 +11,7 @@ from .utils import get_empresa_actual
 
 @login_required(login_url='/login/')
 @require_POST
-@require_hr_permission('empleados', 'editar', json_response=True)
+@require_hr_permission('empleados', 'tipos_turno', json_response=True)
 def guardar_tipo_turno_ajax(request):
     """Crea o edita un Tipo de Turno para la empresa."""
     empresa_actual = get_empresa_actual(request)
@@ -76,7 +76,7 @@ def guardar_tipo_turno_ajax(request):
 
 @login_required(login_url='/login/')
 @require_GET
-@require_hr_permission('empleados', 'ver', json_response=True)
+@require_hr_permission('empleados', 'tipos_turno', json_response=True)
 def obtener_tipo_turno_json(request, id):
     """Retorna los datos de un tipo de turno en JSON para rellenar el modal."""
     empresa_actual = get_empresa_actual(request)
@@ -107,7 +107,7 @@ def obtener_tipo_turno_json(request, id):
 
 @login_required(login_url='/login/')
 @require_POST
-@require_hr_permission('empleados', 'eliminar', json_response=True)
+@require_hr_permission('empleados', 'tipos_turno', json_response=True)
 def eliminar_tipo_turno_ajax(request, id):
     """Elimina un tipo de turno y desasocia a los empleados vinculados."""
     empresa_actual = get_empresa_actual(request)

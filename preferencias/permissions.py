@@ -60,7 +60,7 @@ INVENTORY_PERMISSION_MATRIX = {
 HR_PERMISSION_MATRIX = {
     'empleados': [
         'ver', 'crear', 'editar', 'ver_registro', 'eliminar',
-        'ver_asistencias', 'editar_asistencias',
+        'tipos_turno', 'ver_asistencias', 'editar_asistencias',
         'eliminar_asistencia', 'exportar_excel_asistencias',
     ],
     'asistencias': [

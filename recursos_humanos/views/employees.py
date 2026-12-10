@@ -1,4 +1,5 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import JsonResponse
@@ -10,7 +11,7 @@ from decimal import Decimal
 
 from ..models import Empleado, Contrato, Contratista, Beneficiario, TipoTurno
 from preferencias.models import Sucursal
-from preferencias.permissions import require_hr_permission
+from preferencias.permissions import require_hr_permission, user_has_hr_permission
 from .utils import get_empresa_actual
 from notificaciones.utils import crear_notificacion
 
@@ -143,6 +144,9 @@ def lista_empleados(request):
     contratos_disponibles = Contrato.objects.filter(empresa=empresa_actual).select_related('contratista', 'beneficiario')
     tipos_turno = TipoTurno.objects.filter(empresa=empresa_actual).annotate(num_empleados=Count('empleados')).order_by('nombre')
     vista = request.GET.get('vista', 'empleados')
+    if vista == 'turnos' and not user_has_hr_permission(request, 'empleados', 'tipos_turno'):
+        messages.error(request, 'No cuentas con permiso para gestionar Tipos de Turno.')
+        return redirect('lista_empleados')
 
     # PAGINACIÓN
     turnos_paginator = Paginator(tipos_turno, 20)
