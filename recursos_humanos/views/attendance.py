@@ -426,9 +426,33 @@ def _obtener_jornada_activa(empleado, ahora=None):
     return hoy, registros_hoy
 
 
-def _obtener_estado_jornada(registros_hoy):
+def _jornada_del_dia_cerrada(empleado, fecha_dia):
+    """True si el empleado ya registró una Salida Laboral en la jornada de esa fecha.
+    Bloquea nuevas checadas del mismo día hasta que RH elimine la asistencia en sistema.
+    """
+    return AsistenciaEmpleado.objects.filter(
+        empleado=empleado,
+        fecha=fecha_dia,
+        tipo='salida_laboral',
+    ).exists()
+
+
+def _obtener_estado_jornada(registros_hoy, dia_cerrado=False):
     """Determina estado actual de la jornada, siguiente acción sugerida y acciones permitidas."""
     ultimo_registro = registros_hoy[-1] if registros_hoy else None
+
+    if dia_cerrado and (not ultimo_registro or ultimo_registro.tipo == 'salida_laboral'):
+        hora_cierre = (
+            timezone.localtime(ultimo_registro.fecha_hora).strftime('%H:%M')
+            if ultimo_registro else '--:--'
+        )
+        return (
+            'dia_cerrado',
+            f'Jornada del día registrada ({hora_cierre})',
+            None,
+            set(),
+            ultimo_registro,
+        )
 
     if not ultimo_registro:
         return (
@@ -475,6 +499,9 @@ def _obtener_estado_jornada(registros_hoy):
 
 
 def _mensaje_movimiento_no_permitido(estado_jornada, tipo):
+    if estado_jornada == 'dia_cerrado':
+        return ('Ya registraste tu jornada completa del día. No es posible volver a checar; '
+                'solicita a Recursos Humanos eliminar tu asistencia en sistema para registrar nuevamente.')
     if estado_jornada == 'sin_iniciar':
         return 'Primero debes registrar tu Entrada Laboral antes de marcar comida o salida.'
     if estado_jornada == 'en_comida':
@@ -503,7 +530,7 @@ def portal_asistencias_empleado(request):
         siguiente_sugerido,
         acciones_permitidas,
         ultimo_registro,
-    ) = _obtener_estado_jornada(registros_hoy)
+    ) = _obtener_estado_jornada(registros_hoy, dia_cerrado=_jornada_del_dia_cerrada(empleado, hoy))
 
     hace_7_dias = hoy - timedelta(days=7)
     historial_qs = AsistenciaEmpleado.objects.filter(
@@ -555,7 +582,8 @@ def registrar_asistencia_ajax(request):
 
     ahora = timezone.now()
     fecha_local, registros_hoy = _obtener_jornada_activa(empleado, ahora)
-    estado_jornada, _, _, acciones_permitidas, _ = _obtener_estado_jornada(registros_hoy)
+    dia_cerrado = _jornada_del_dia_cerrada(empleado, timezone.localdate(ahora))
+    estado_jornada, _, _, acciones_permitidas, _ = _obtener_estado_jornada(registros_hoy, dia_cerrado=dia_cerrado)
     if tipo not in acciones_permitidas:
         return JsonResponse({
             'success': False,
