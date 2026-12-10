@@ -111,6 +111,7 @@ def app_permissions(request):
     # Permisos de Recursos Humanos
     p_hr_ui = {
         'empleados': user_has_hr_permission(request, 'empleados', 'ver'),
+        'asistencias': user_has_hr_permission(request, 'asistencias', 'ver'),
         'contratos': user_has_hr_permission(request, 'contratos', 'ver'),
         'contratistas': user_has_hr_permission(request, 'contratistas', 'ver'),
         'beneficiarios': user_has_hr_permission(request, 'beneficiarios', 'ver'),

@@ -128,13 +128,6 @@
                     <label for="fecha_fin" class="form-label-custom">Hasta</label>
                     <input type="date" id="fecha_fin" name="fecha_fin" value="{{ fecha_fin }}" class="form-control form-control-sm" onchange="if (this.value) this.form.submit()">
                 </div>
-                <div class="col text-md-end small text-muted pe-md-2">
-                    Días: <strong class="text-dark">{{ total_dias }}</strong>
-                    <span class="mx-2">|</span>
-                    Horas Netas: <strong class="text-dark">{{ total_horas_str }}</strong>
-                    <span class="mx-2">|</span>
-                    Registros: <strong class="text-dark">{{ total_registros }}</strong>
-                </div>
             </form>
         </div>
     </div>
@@ -170,11 +163,6 @@
                                         <i class="bi bi-pencil-square"></i>
                                     </span>
                                     {% endif %}
-                                    <span class="icon-action"
-                                          title="Registro (Rostro, Teléfono e Historial de cambios)"
-                                          onclick="abrirModalRegistroEmpleado('{{ dia.fecha|date:'Y-m-d' }}', 'registro')">
-                                        <i class="bi bi-person-vcard"></i>
-                                    </span>
                                     {% if granular_hr_perms.empleados.eliminar_asistencia %}
                                     <span class="icon-action icon-action-danger"
                                           title="Eliminar registro del {{ dia.fecha|date:'d/m/Y' }}"

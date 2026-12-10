@@ -24,6 +24,22 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from preferencias.permissions import require_hr_permission, user_has_hr_permission
+from functools import wraps
+
+
+def _require_any_hr_permission(perm_pairs, json_response=False):
+    """Permite el acceso si el usuario cumple al menos uno de los pares (submodulo, accion)."""
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapped(request, *args, **kwargs):
+            if any(user_has_hr_permission(request, sub, acc) for sub, acc in perm_pairs):
+                return view_func(request, *args, **kwargs)
+            if json_response:
+                return JsonResponse({'success': False, 'error': 'No cuentas con permiso para esta acción.'}, status=403)
+            messages.error(request, 'No cuentas con permiso para esta acción.')
+            return redirect('dashboard_inicio')
+        return wrapped
+    return decorator
 from ..models import (
     AsistenciaEmpleado,
     ConfiguracionJornadaLaboral,
@@ -824,7 +840,7 @@ def _parsear_rango_fechas(request):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('empleados', 'ver_asistencias')
+@_require_any_hr_permission([('empleados', 'ver_asistencias'), ('asistencias', 'ver_historial')])
 def asistencias_empleado_detalle(request, id):
     """Vista administrativa de control de asistencias por empleado dentro de Obligaciones Patronales -> Empleados."""
     empresa_actual = get_empresa_actual(request)
@@ -851,7 +867,10 @@ def asistencias_empleado_detalle(request, id):
 
     # Exportación a Excel si se solicita
     if request.GET.get('export') == 'excel':
-        if not user_has_hr_permission(request, 'empleados', 'exportar_excel_asistencias'):
+        if not (
+            user_has_hr_permission(request, 'empleados', 'exportar_excel_asistencias')
+            or user_has_hr_permission(request, 'asistencias', 'exportador_asistencias')
+        ):
             messages.error(request, 'No cuentas con permiso para exportar asistencias a Excel.')
             return redirect(f"{request.path}?fecha_inicio={fecha_inicio:%Y-%m-%d}&fecha_fin={fecha_fin:%Y-%m-%d}")
         return _exportar_asistencias_excel(empleado, resumen_dias, fecha_inicio, fecha_fin, total_horas_str, config_jornada=config_jornada)
@@ -1712,7 +1731,7 @@ def _exportar_asistencias_contratista_workbook(
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('empleados', 'exportar_excel_asistencias')
+@_require_any_hr_permission([('empleados', 'exportar_excel_asistencias'), ('asistencias', 'exportador_asistencias')])
 def exportar_asistencias_contratista_excel(request):
     """Exporta a Excel las asistencias por contratista, por empleado o de toda la empresa."""
     empresa_actual = get_empresa_actual(request)
@@ -1816,7 +1835,7 @@ def exportar_asistencias_contratista_excel(request):
 
 @login_required(login_url='/login/')
 @require_POST
-@require_hr_permission('empleados', 'eliminar_asistencia', json_response=True)
+@_require_any_hr_permission([('empleados', 'eliminar_asistencia'), ('asistencias', 'eliminar')], json_response=True)
 def eliminar_asistencia_dia_ajax(request, id):
     """Elimina los registros de asistencia de un día específico para que el empleado pueda volver a checar."""
     empresa_actual = get_empresa_actual(request)
@@ -2213,7 +2232,7 @@ def _parsear_coordenadas(lat_raw, lng_raw):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('empleados', 'editar_asistencias', json_response=True)
+@_require_any_hr_permission([('empleados', 'editar_asistencias'), ('asistencias', 'editar')], json_response=True)
 def obtener_asistencia_dia_json(request, id):
     """Devuelve los registros editables de asistencia de un empleado para una fecha."""
     empresa_actual = get_empresa_actual(request)
@@ -2237,7 +2256,6 @@ def obtener_asistencia_dia_json(request, id):
     if not dia and dias:
         dia = dias[0]
 
-    puede_ver_fotos = user_has_hr_permission(request, 'empleados', 'ver_fotos')
     movimientos = {}
     notas = ''
     for tipo in _TIPOS_ORDEN:
@@ -2253,7 +2271,7 @@ def obtener_asistencia_dia_json(request, id):
                 'es_dia_siguiente': es_dia_sig,
                 'latitud': str(reg.latitud) if reg.latitud is not None else '',
                 'longitud': str(reg.longitud) if reg.longitud is not None else '',
-                'foto_url': (reg.foto.url if reg.foto else '') if puede_ver_fotos else '',
+                'foto_url': '',
             }
         else:
             movimientos[tipo] = {
@@ -2278,7 +2296,7 @@ def obtener_asistencia_dia_json(request, id):
 
 @login_required(login_url='/login/')
 @require_POST
-@require_hr_permission('empleados', 'editar_asistencias', json_response=True)
+@_require_any_hr_permission([('empleados', 'editar_asistencias'), ('asistencias', 'editar')], json_response=True)
 def editar_asistencia_dia_ajax(request, id):
     """
     Crea una solicitud de cambio de asistencia pendiente de aprobación por el colaborador.
@@ -2643,3 +2661,161 @@ def responder_comunicado_cambio_ajax(request, solicitud_id):
         secure=request.is_secure(),
     )
     return resp
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'ver')
+def lista_asistencias_dia(request):
+    """Módulo general de Asistencias: muestra las asistencias checadas en el día (por defecto hoy)."""
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+    from preferencias.models import Sucursal
+
+    empresa_actual = get_empresa_actual(request)
+    hoy = timezone.localdate()
+
+    fecha_raw = (request.GET.get('fecha') or '').strip()
+    if fecha_raw:
+        try:
+            fecha_consulta = datetime.strptime(fecha_raw, '%Y-%m-%d').date()
+        except ValueError:
+            fecha_consulta = hoy
+    else:
+        fecha_consulta = hoy
+
+    q = (request.GET.get('q') or '').strip()
+    f_contratista = (request.GET.get('contratista') or '').strip()
+    f_sucursal = request.GET.get('sucursal')
+    if f_sucursal is None:
+        f_sucursal = str(request.session.get('sucursal_id') or '')
+
+    fechas_ventana = [
+        fecha_consulta - timedelta(days=1),
+        fecha_consulta,
+        fecha_consulta + timedelta(days=1),
+    ]
+
+    registros_qs = (
+        AsistenciaEmpleado.objects.filter(
+            empresa=empresa_actual,
+            fecha__in=fechas_ventana,
+        )
+        .select_related('empleado', 'empleado__contratista', 'empleado__sucursal')
+        .order_by('empleado_id', 'fecha', 'fecha_hora')
+    )
+
+    if q:
+        registros_qs = registros_qs.filter(
+            Q(empleado__nombre__icontains=q)
+            | Q(empleado__apellido_paterno__icontains=q)
+            | Q(empleado__apellido_materno__icontains=q)
+            | Q(empleado__num_empleado__icontains=q)
+            | Q(empleado__nss__icontains=q)
+            | Q(empleado__curp__icontains=q)
+        )
+    if f_contratista:
+        registros_qs = registros_qs.filter(empleado__contratista_id=f_contratista)
+    if f_sucursal:
+        registros_qs = registros_qs.filter(empleado__sucursal_id=f_sucursal)
+
+    regs_por_empleado = defaultdict(list)
+    empleados_map = {}
+    for reg in registros_qs:
+        regs_por_empleado[reg.empleado_id].append(reg)
+        empleados_map[reg.empleado_id] = reg.empleado
+
+    filas_dia = []
+    for emp_id, regs_emp in regs_por_empleado.items():
+        dias_emp, _ = _agrupar_asistencias_por_dia(regs_emp)
+        dia_hoy = next((d for d in dias_emp if d['fecha'] == fecha_consulta), None)
+        if dia_hoy and dia_hoy.get('todos'):
+            ultima_dt = max(r.fecha_hora for r in dia_hoy['todos'])
+            filas_dia.append({
+                'empleado': empleados_map[emp_id],
+                'dia': dia_hoy,
+                'ultima_dt': ultima_dt,
+            })
+
+    filas_dia.sort(key=lambda item: item['ultima_dt'], reverse=True)
+
+    paginator = Paginator(filas_dia, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    contratistas = Contratista.objects.filter(empresa=empresa_actual).order_by('nombre_razon_social')
+    sucursales = Sucursal.objects.filter(empresa=empresa_actual).order_by('nombre')
+
+    return render(request, 'recursos_humanos/lista_asistencias_dia.html', {
+        'empresa': empresa_actual,
+        'page_obj': page_obj,
+        'total_asistencias_dia': len(filas_dia),
+        'fecha_consulta': fecha_consulta.strftime('%Y-%m-%d'),
+        'fecha_consulta_obj': fecha_consulta,
+        'es_hoy': fecha_consulta == hoy,
+        'contratistas': contratistas,
+        'sucursales': sucursales,
+        'filtros': {
+            'fecha': fecha_consulta.strftime('%Y-%m-%d'),
+            'q': q,
+            'contratista': f_contratista,
+            'sucursal': f_sucursal,
+        },
+    })
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('empleados', 'ver_registro', json_response=True)
+def obtener_registro_empleado_json(request, id):
+    """Retorna en JSON los datos de biometría, dispositivo e historial de cambios para el modal Registro."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(Empleado, id=id, empresa=empresa_actual)
+
+    solicitudes_qs = (
+        SolicitudCambioAsistencia.objects.filter(empresa=empresa_actual, empleado=empleado)
+        .select_related('solicitado_por')
+        .order_by('-fecha_solicitud', '-id')
+    )
+
+    solicitudes_data = []
+    for sol in solicitudes_qs:
+        solicitudes_data.append({
+            'id': sol.id,
+            'estado': sol.estado,
+            'fecha_orig_iso': sol.fecha_original.strftime('%Y-%m-%d'),
+            'fecha_dest_iso': sol.fecha_destino.strftime('%Y-%m-%d'),
+            'fecha_orig_str': sol.fecha_original.strftime('%d/%m/%Y'),
+            'fecha_dest_str': sol.fecha_destino.strftime('%d/%m/%Y'),
+            'misma_fecha': sol.fecha_original == sol.fecha_destino,
+            'solicitante': sol.solicitante_nombre or 'Administrador',
+            'fecha_solicitud': timezone.localtime(sol.fecha_solicitud).strftime('%d/%m/%Y %H:%M:%S') if sol.fecha_solicitud else '',
+            'notas': sol.notas_observaciones or '',
+            'resumen_cambios': sol.resumen_cambios or [],
+            'similitud_facial': round(float(sol.similitud_facial), 1) if sol.similitud_facial is not None else None,
+            'prueba_vida_superada': bool(sol.prueba_vida_superada),
+            'nombre_colaborador_snapshot': sol.nombre_colaborador_snapshot or '',
+            'num_empleado_snapshot': sol.num_empleado_snapshot or '',
+            'respondido_en': timezone.localtime(sol.respondido_en).strftime('%d/%m/%Y %H:%M:%S') if sol.respondido_en else '',
+            'dispositivo_nombre': sol.dispositivo_nombre or 'Vinculado',
+            'dispositivo_token_corto': (sol.dispositivo_token[:8].upper() if sol.dispositivo_token else ''),
+            'ip_address': sol.ip_address or '--',
+            'texto_consentimiento': sol.texto_consentimiento or '',
+            'firma_url': sol.firma_colaborador.url if sol.firma_colaborador else '',
+            'motivo_rechazo': sol.motivo_rechazo or '',
+        })
+
+    nombre_completo = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip()
+    return JsonResponse({
+        'success': True,
+        'empleado': {
+            'id': empleado.id,
+            'nombre_completo': nombre_completo,
+            'num_empleado': empleado.num_empleado or '',
+            'foto_referencia_url': empleado.foto_referencia.url if empleado.foto_referencia else '',
+            'tiene_descriptor': bool(empleado.descriptor_facial),
+            'rostro_registrado_en': timezone.localtime(empleado.rostro_registrado_en).strftime('%d/%m/%Y %H:%M') if empleado.rostro_registrado_en else '',
+            'tiene_dispositivo': bool(empleado.dispositivo_token),
+            'dispositivo_nombre': empleado.dispositivo_nombre or 'Teléfono Vinculado',
+            'dispositivo_token_corto': empleado.dispositivo_token[:8].upper() if empleado.dispositivo_token else '',
+            'dispositivo_vinculado_en': timezone.localtime(empleado.dispositivo_vinculado_en).strftime('%d/%m/%Y %H:%M') if empleado.dispositivo_vinculado_en else '',
+        },
+        'solicitudes': solicitudes_data,
+    })

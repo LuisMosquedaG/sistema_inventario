@@ -161,6 +161,25 @@
     .table.table-pro tbody tr:hover td {
         background-color: #f1f3f5 !important; /* Gris claro al pasar el puntero */
     }
+
+    .registro-tabs .nav-link {
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.84rem;
+        border: none;
+        border-bottom: 2.5px solid transparent;
+        border-radius: 0;
+        padding: 0.65rem 1rem;
+        background: transparent;
+    }
+    .registro-tabs .nav-link:hover {
+        color: #1e293b;
+    }
+    .registro-tabs .nav-link.active {
+        color: #00999a;
+        border-bottom-color: #00b8b9;
+        background: transparent;
+    }
 </style>
 
 <div class="container-fluid py-2 px-3 px-lg-4">
@@ -501,7 +520,7 @@
                 <table class="table table-pro mb-0">
                     <thead>
                         <tr>
-                            <th class="text-center" style="width: 140px;">Acciones</th>
+                            <th class="text-center" style="width: 165px;">Acciones</th>
                             <th class="text-center" style="width: 120px;">NSS</th>
                             <th class="text-center" style="width: 150px;">Empleado / CURP</th>
                             <th class="text-center" style="width: 180px;">Contratista / Beneficiario</th>
@@ -522,6 +541,11 @@
                                     {% if granular_hr_perms.empleados.ver %}
                                     <span class="icon-action" title="Expediente Digital" onclick="abrirExpedienteDigital({{ empleado.id }})">
                                         <i class="bi bi-folder-check"></i>
+                                    </span>
+                                    {% endif %}
+                                    {% if granular_hr_perms.empleados.ver_registro %}
+                                    <span class="icon-action" title="Registro (Rostro, Teléfono e Historial de cambios)" onclick="abrirModalRegistroEmpleado({{ empleado.id }}, 'registro')">
+                                        <i class="bi bi-person-vcard"></i>
                                     </span>
                                     {% endif %}
                                     {% if granular_hr_perms.empleados.ver_asistencias %}
@@ -1393,6 +1417,105 @@
     </div>
 </div>
 
+<!-- Modal Registro del Colaborador (Rostro, Teléfono e Historial de Cambios) -->
+<div class="modal fade" id="modalRegistroEmpleado" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white border-bottom pb-0 pt-3 px-4 flex-column align-items-stretch">
+                <div class="d-flex justify-content-between align-items-start w-100 mb-2">
+                    <div>
+                        <h6 class="modal-title fw-bold text-dark mb-0">
+                            <i class="bi bi-person-vcard me-2" style="color: #00b8b9;"></i>Registro del Colaborador
+                        </h6>
+                        <small class="text-muted" id="regEmpSubtitulo">Cargando...</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <ul class="nav nav-tabs registro-tabs border-0" id="registroEmpleadoTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tabBtnRegistroBio" data-bs-toggle="tab" data-bs-target="#tabPaneRegistroBio" type="button" role="tab">
+                            <i class="bi bi-person-bounding-box me-1"></i>Registro
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tabBtnHistorialCambios" data-bs-toggle="tab" data-bs-target="#tabPaneHistorialCambios" type="button" role="tab">
+                            <i class="bi bi-journal-check me-1"></i>Historial de Cambios
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="modal-body bg-light p-3 p-md-4">
+                <div class="tab-content">
+                    <!-- PESTAÑA 1: ROSTRO + TELÉFONO -->
+                    <div class="tab-pane fade show active" id="tabPaneRegistroBio" role="tabpanel">
+                        <div class="row g-3 align-items-stretch">
+                            <div class="col-md-6">
+                                <div class="card border-0 shadow-sm rounded-4 h-100">
+                                    <div class="card-body p-3 text-center d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="text-uppercase fw-bold text-muted mb-2" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+                                                Foto Facial Registrada
+                                            </div>
+                                            <div id="regEmpFotoContenedor"></div>
+                                            <div id="regEmpFotoFecha" class="text-muted mb-2 d-none" style="font-size: 0.74rem;"></div>
+                                        </div>
+                                        {% if granular_hr_perms.empleados.editar_asistencias %}
+                                        <div class="pt-2 border-top mt-2">
+                                            <button type="button"
+                                                    id="btnRestablecerRostroModal"
+                                                    class="btn btn-light border btn-sm text-secondary px-3 w-100"
+                                                    onclick="restablecerRostroEmpleado()">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i> Restablecer Rostro
+                                            </button>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="card border-0 shadow-sm rounded-4 h-100">
+                                    <div class="card-body p-3 d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="text-uppercase fw-bold text-muted mb-3" style="font-size: 0.68rem; letter-spacing: 0.5px;">
+                                                Dispositivo Autorizado
+                                            </div>
+                                            <div id="regEmpDispositivoContenedor"></div>
+                                            <div class="p-2 px-3 rounded-3 bg-white border small text-muted" style="font-size: 0.75rem;">
+                                                <i class="bi bi-shield-check text-success me-1"></i>
+                                                Cada entrada, salida y aprobación de cambios en Comunicados se valida contra esta foto única y este dispositivo autorizado.
+                                            </div>
+                                        </div>
+                                        {% if granular_hr_perms.empleados.editar_asistencias %}
+                                        <div class="pt-2 border-top mt-3">
+                                            <button type="button"
+                                                    id="btnDesvincularTelModal"
+                                                    class="btn btn-light border btn-sm text-secondary px-3 w-100"
+                                                    onclick="desvincularDispositivoEmpleado()">
+                                                <i class="bi bi-phone-flip me-1"></i> Desvincular Teléfono
+                                            </button>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PESTAÑA 2: HISTORIAL DE CAMBIOS -->
+                    <div class="tab-pane fade" id="tabPaneHistorialCambios" role="tabpanel">
+                        <div id="listaSolicitudesHistorialWrap"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2">
+                <button type="button" class="btn btn-light border btn-sm text-secondary px-3" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -2021,6 +2144,264 @@
                 alert('Error: ' + (data.error || 'No se pudo eliminar el documento.'));
             }
         });
+    }
+
+    const PUEDE_EDITAR_ASISTENCIAS_EMP = {% if granular_hr_perms.empleados.editar_asistencias %}true{% else %}false{% endif %};
+    let registroEmpleadoActivoId = null;
+
+    function _escHtmlReg(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function abrirModalRegistroEmpleado(empId, pestanaInicial) {
+        registroEmpleadoActivoId = empId;
+        document.getElementById('regEmpSubtitulo').textContent = 'Cargando información...';
+        document.getElementById('regEmpFotoContenedor').innerHTML = '<div class="py-4 text-muted small"><span class="spinner-border spinner-border-sm me-2"></span>Cargando...</div>';
+        document.getElementById('regEmpFotoFecha').classList.add('d-none');
+        document.getElementById('regEmpDispositivoContenedor').innerHTML = '';
+        document.getElementById('listaSolicitudesHistorialWrap').innerHTML = '<div class="text-center py-4 text-muted small">Cargando historial...</div>';
+
+        const tabBtnId = pestanaInicial === 'historial' ? 'tabBtnHistorialCambios' : 'tabBtnRegistroBio';
+        const tabBtn = document.getElementById(tabBtnId);
+        if (tabBtn) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRegistroEmpleado')).show();
+
+        fetch(`/recursos-humanos/empleados/${empId}/asistencias/registro-info/`)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                document.getElementById('regEmpSubtitulo').textContent = 'No se pudo cargar la información.';
+                return;
+            }
+            const emp = data.empleado;
+            document.getElementById('regEmpSubtitulo').textContent = emp.num_empleado
+                ? `${emp.nombre_completo} · No. ${emp.num_empleado}`
+                : emp.nombre_completo;
+
+            const fotoBox = document.getElementById('regEmpFotoContenedor');
+            if (emp.foto_referencia_url) {
+                fotoBox.innerHTML = `<img src="${_escHtmlReg(emp.foto_referencia_url)}" alt="Foto registrada" class="rounded-4 border shadow-xs mb-2" style="width: 100%; max-height: 270px; object-fit: cover;">`;
+            } else if (emp.tiene_descriptor) {
+                fotoBox.innerHTML = `
+                    <div class="rounded-4 border bg-light d-flex flex-column align-items-center justify-content-center text-muted mb-2" style="height: 220px;">
+                        <i class="bi bi-person-check fs-1 text-success opacity-75 mb-1"></i>
+                        <span class="small fw-semibold">Firma facial registrada</span>
+                    </div>`;
+            } else {
+                fotoBox.innerHTML = `
+                    <div class="rounded-4 border bg-light d-flex flex-column align-items-center justify-content-center text-muted mb-2" style="height: 220px;">
+                        <i class="bi bi-person-bounding-box fs-1 opacity-25 mb-2"></i>
+                        <span class="small">Sin rostro registrado aún</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">Se capturará en su primera entrada laboral</span>
+                    </div>`;
+            }
+
+            const fechaFotoEl = document.getElementById('regEmpFotoFecha');
+            if (emp.rostro_registrado_en) {
+                fechaFotoEl.innerHTML = `<i class="bi bi-calendar-check me-1 text-success"></i>Registrado el ${_escHtmlReg(emp.rostro_registrado_en)}`;
+                fechaFotoEl.classList.remove('d-none');
+            } else {
+                fechaFotoEl.classList.add('d-none');
+            }
+
+            const btnRostro = document.getElementById('btnRestablecerRostroModal');
+            if (btnRostro) btnRostro.disabled = (!emp.tiene_descriptor && !emp.foto_referencia_url);
+
+            const dispBox = document.getElementById('regEmpDispositivoContenedor');
+            if (emp.tiene_dispositivo) {
+                dispBox.innerHTML = `
+                    <div class="d-flex align-items-center gap-3 p-3 rounded-3 bg-light border mb-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; background: rgba(0, 184, 185, 0.14); color: #00898a;">
+                            <i class="bi bi-phone-fill fs-5"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="fw-bold text-dark small text-truncate">${_escHtmlReg(emp.dispositivo_nombre)}</div>
+                            <div class="text-muted font-monospace" style="font-size: 0.72rem;">ID: ${_escHtmlReg(emp.dispositivo_token_corto)}</div>
+                            ${emp.dispositivo_vinculado_en ? `<div class="text-muted" style="font-size: 0.71rem;">Vinculado: ${_escHtmlReg(emp.dispositivo_vinculado_en)}</div>` : ''}
+                        </div>
+                    </div>`;
+            } else {
+                dispBox.innerHTML = `
+                    <div class="p-3 rounded-3 bg-light border text-center text-muted mb-3">
+                        <i class="bi bi-phone fs-2 opacity-25 d-block mb-1"></i>
+                        <div class="small fw-semibold">Sin teléfono vinculado</div>
+                        <div style="font-size: 0.72rem;">Se vinculará automáticamente al checar</div>
+                    </div>`;
+            }
+
+            const btnTel = document.getElementById('btnDesvincularTelModal');
+            if (btnTel) btnTel.disabled = !emp.tiene_dispositivo;
+
+            const histWrap = document.getElementById('listaSolicitudesHistorialWrap');
+            const sols = data.solicitudes || [];
+            if (!sols.length) {
+                histWrap.innerHTML = `
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-journal-x fs-1 opacity-50 d-block mb-2"></i>
+                        <div class="small">Aún no existen solicitudes ni cambios registrados para este empleado.</div>
+                    </div>`;
+                return;
+            }
+
+            histWrap.innerHTML = `<div class="d-flex flex-column gap-3">` + sols.map(sol => {
+                const borderColor = sol.estado === 'aprobada' ? '#10b981' : (sol.estado === 'pendiente' ? '#00b8b9' : '#ef4444');
+                let badgeHtml = '';
+                if (sol.estado === 'aprobada') {
+                    const simTxt = sol.similitud_facial !== null ? ` (${sol.similitud_facial}%)` : '';
+                    badgeHtml = `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;"><i class="bi bi-shield-check me-1"></i>Aprobada${simTxt}</span>`;
+                } else if (sol.estado === 'pendiente') {
+                    badgeHtml = `
+                        <span class="btn btn-light border btn-sm text-secondary px-2 py-1 pe-none" style="font-size: 0.72rem;">
+                            <i class="bi bi-hourglass-split me-1" style="color: #00b8b9;"></i>Pendiente de firma
+                        </span>
+                        ${PUEDE_EDITAR_ASISTENCIAS_EMP ? `<span class="icon-action icon-action-danger" title="Cancelar solicitud pendiente" onclick="cancelarSolicitudCambio(${sol.id})"><i class="bi bi-x-circle"></i></span>` : ''}`;
+                } else {
+                    badgeHtml = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;"><i class="bi bi-x-circle me-1"></i>Rechazada</span>`;
+                }
+
+                const rowsHtml = (sol.resumen_cambios || []).map(c => `
+                    <tr>
+                        <td class="ps-2 fw-semibold text-dark">${_escHtmlReg(c.campo)}</td>
+                        <td class="text-muted text-decoration-line-through">${_escHtmlReg(c.antes)}</td>
+                        <td class="fw-semibold text-dark">${_escHtmlReg(c.despues)}</td>
+                    </tr>`).join('');
+
+                let constanciaHtml = '';
+                if (sol.estado === 'aprobada') {
+                    constanciaHtml = `
+                        <div class="bg-success bg-opacity-10 border border-success-subtle rounded-3 p-2 px-3 mt-2">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-8" style="font-size: 0.74rem;">
+                                    <div class="fw-bold text-success mb-1"><i class="bi bi-patch-check-fill me-1"></i>Constancia de Aceptación del Colaborador</div>
+                                    <div><strong>Colaborador:</strong> ${_escHtmlReg(sol.nombre_colaborador_snapshot)}${sol.num_empleado_snapshot ? ` (${_escHtmlReg(sol.num_empleado_snapshot)})` : ''}</div>
+                                    <div><strong>Fecha y Hora de Aceptación:</strong> ${_escHtmlReg(sol.respondido_en)}</div>
+                                    <div><strong>Biometría:</strong> Rostro verificado${sol.similitud_facial !== null ? ` (${sol.similitud_facial}%)` : ''}${sol.prueba_vida_superada ? ' &middot; Prueba de vida OK' : ''}</div>
+                                    <div><strong>Dispositivo:</strong> ${_escHtmlReg(sol.dispositivo_nombre)}${sol.dispositivo_token_corto ? ` (ID: ${_escHtmlReg(sol.dispositivo_token_corto)})` : ''} &middot; <strong>IP:</strong> ${_escHtmlReg(sol.ip_address)}</div>
+                                </div>
+                                <div class="col-md-4 text-center">
+                                    ${sol.firma_url ? `<div class="text-muted mb-1" style="font-size: 0.68rem;">Firma Autógrafa</div><a href="${_escHtmlReg(sol.firma_url)}" target="_blank" rel="noopener"><img src="${_escHtmlReg(sol.firma_url)}" alt="Firma" class="bg-white border rounded-3 p-1 shadow-xs" style="max-width: 100%; max-height: 82px; object-fit: contain;"></a>` : ''}
+                                </div>
+                            </div>
+                        </div>`;
+                } else if (sol.estado === 'rechazada') {
+                    constanciaHtml = `
+                        <div class="bg-danger bg-opacity-10 border border-danger-subtle rounded-3 p-2 px-3 mt-2 small text-danger">
+                            <div><strong>Rechazada el:</strong> ${_escHtmlReg(sol.respondido_en)} por ${_escHtmlReg(sol.nombre_colaborador_snapshot)}</div>
+                            ${sol.motivo_rechazo ? `<div><strong>Motivo:</strong> ${_escHtmlReg(sol.motivo_rechazo)}</div>` : ''}
+                        </div>`;
+                }
+
+                return `
+                    <div class="card border-0 shadow-sm rounded-3" style="border-left: 4px solid ${borderColor} !important;">
+                        <div class="card-body p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div class="fw-bold text-dark small">
+                                        Jornada ${_escHtmlReg(sol.fecha_orig_str)}${!sol.misma_fecha ? ` → ${_escHtmlReg(sol.fecha_dest_str)}` : ''}
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">
+                                        Solicitado por: <strong>${_escHtmlReg(sol.solicitante)}</strong> &middot; ${_escHtmlReg(sol.fecha_solicitud)}
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">${badgeHtml}</div>
+                            </div>
+                            <div class="table-responsive rounded-3 border mb-2">
+                                <table class="table table-sm mb-0 align-middle" style="font-size: 0.78rem;">
+                                    <thead class="table-light text-secondary">
+                                        <tr>
+                                            <th class="ps-2">Concepto</th>
+                                            <th>Original</th>
+                                            <th>${sol.estado === 'aprobada' ? 'Actual (Aplicado)' : 'Propuesto'}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rowsHtml}</tbody>
+                                </table>
+                            </div>
+                            ${sol.notas ? `<div class="bg-light border rounded-2 px-2 py-1 mb-2 small text-dark"><strong class="text-secondary">Notas / Observaciones:</strong> ${_escHtmlReg(sol.notas)}</div>` : ''}
+                            ${constanciaHtml}
+                        </div>
+                    </div>`;
+            }).join('') + `</div>`;
+        })
+        .catch(() => {
+            document.getElementById('regEmpSubtitulo').textContent = 'Error de red al consultar el registro.';
+        });
+    }
+
+    function cancelarSolicitudCambio(solicitudId) {
+        if (!registroEmpleadoActivoId) return;
+        if (!confirm('¿Cancelar esta solicitud pendiente de aprobación?')) return;
+        fetch(`/recursos-humanos/empleados/${registroEmpleadoActivoId}/asistencias/solicitudes/${solicitudId}/cancelar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                abrirModalRegistroEmpleado(registroEmpleadoActivoId, 'historial');
+            } else {
+                alert('Error: ' + (data.error || 'No se pudo cancelar la solicitud.'));
+            }
+        })
+        .catch(() => alert('Error de red al cancelar la solicitud.'));
+    }
+
+    function desvincularDispositivoEmpleado() {
+        if (!registroEmpleadoActivoId) return;
+        if (!confirm('¿Desvincular el teléfono autorizado de este empleado? Su próximo registro vinculará el nuevo celular desde el que ingrese.')) {
+            return;
+        }
+        fetch(`/recursos-humanos/empleados/${registroEmpleadoActivoId}/asistencias/desvincular-dispositivo/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                abrirModalRegistroEmpleado(registroEmpleadoActivoId, 'registro');
+            } else {
+                alert('Error: ' + (data.error || 'No se pudo desvincular el teléfono.'));
+            }
+        })
+        .catch(() => alert('Ocurrió un error de red al intentar desvincular el teléfono.'));
+    }
+
+    function restablecerRostroEmpleado() {
+        if (!registroEmpleadoActivoId) return;
+        if (!confirm('¿Restablecer el rostro registrado de este empleado? Se eliminará su foto de referencia actual y deberá registrar su rostro nuevamente en su próxima entrada o salida laboral.')) {
+            return;
+        }
+        fetch(`/recursos-humanos/empleados/${registroEmpleadoActivoId}/asistencias/restablecer-rostro/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                abrirModalRegistroEmpleado(registroEmpleadoActivoId, 'registro');
+            } else {
+                alert('Error: ' + (data.error || 'No se pudo restablecer el rostro.'));
+            }
+        })
+        .catch(() => alert('Ocurrió un error de red al intentar restablecer el rostro.'));
     }
 </script>
 {% endblock %}

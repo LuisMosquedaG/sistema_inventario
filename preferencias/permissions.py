@@ -59,9 +59,12 @@ INVENTORY_PERMISSION_MATRIX = {
 
 HR_PERMISSION_MATRIX = {
     'empleados': [
-        'ver', 'crear', 'editar', 'eliminar',
-        'ver_asistencias', 'editar_asistencias', 'ver_fotos',
+        'ver', 'crear', 'editar', 'ver_registro', 'eliminar',
+        'ver_asistencias', 'editar_asistencias',
         'eliminar_asistencia', 'exportar_excel_asistencias',
+    ],
+    'asistencias': [
+        'ver', 'editar', 'ver_historial', 'eliminar', 'exportador_asistencias',
     ],
     'contratos': ['ver', 'crear', 'editar', 'eliminar', 'importador'],
     'contratistas': ['ver', 'crear', 'editar', 'eliminar', 'importador', 'reporte_contratos', 'reporte_informacion', 'reporte_trabajadores', 'reporte_carga_trabajadores'],
