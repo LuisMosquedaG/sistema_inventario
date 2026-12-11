@@ -48,6 +48,7 @@ from ..models import (
     Empleado,
     SolicitudCambioAsistencia,
     TipoTurno,
+    VigenciaJornadaLaboral,
 )
 from .utils import get_empresa_actual
 
@@ -530,6 +531,83 @@ def _mensaje_movimiento_no_permitido(estado_jornada, tipo):
     return 'Este movimiento no corresponde al estado actual de tu jornada.'
 
 
+_AVISO_PRIVACIDAD_BIOMETRICO_VERSION = 'v1.0-LFPDPPP'
+
+
+def _construir_aviso_privacidad_biometrico(empresa):
+    """Genera el texto íntegro del Aviso de Privacidad y Consentimiento Biométrico (LFPDPPP)."""
+    nombre_emp = (getattr(empresa, 'nombre', '') or 'LA EMPRESA').strip()
+    rfc_emp = (getattr(empresa, 'rfc', '') or 'N/D').strip()
+    correo_emp = (getattr(empresa, 'correo_contacto', '') or 'recursoshumanos@empresa.com').strip()
+    partes_dir = [
+        p for p in [
+            getattr(empresa, 'calle', ''),
+            f"No. {getattr(empresa, 'numero', '')}" if getattr(empresa, 'numero', '') else '',
+            getattr(empresa, 'colonia', ''),
+            getattr(empresa, 'municipio', '') or getattr(empresa, 'ciudad', ''),
+            getattr(empresa, 'estado', ''),
+            f"C.P. {getattr(empresa, 'cp', '')}" if getattr(empresa, 'cp', '') else '',
+        ] if str(p or '').strip()
+    ]
+    domicilio_emp = ', '.join(str(p).strip() for p in partes_dir) if partes_dir else 'Domicilio fiscal registrado de la empresa'
+
+    return (
+        f"AVISO DE PRIVACIDAD INTEGRAL Y CONSENTIMIENTO EXPRESO PARA EL TRATAMIENTO DE DATOS PERSONALES BIOMÉTRICOS "
+        f"(VERSIÓN {_AVISO_PRIVACIDAD_BIOMETRICO_VERSION})\n\n"
+        f"I. IDENTIDAD Y DOMICILIO DEL RESPONSABLE.\n"
+        f"{nombre_emp} (en lo sucesivo, 'EL RESPONSABLE'), con Registro Federal de Contribuyentes (RFC) {rfc_emp} "
+        f"y domicilio en {domicilio_emp}, es responsable del uso, resguardo y protección de sus datos personales, "
+        f"incluidos los datos personales sensibles de carácter biométrico, de conformidad con la Ley Federal de "
+        f"Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), su Reglamento y los Lineamientos "
+        f"del Aviso de Privacidad aplicables.\n\n"
+        f"II. DATOS PERSONALES Y DATOS BIOMÉTRICOS SENSIBLES RECABADOS.\n"
+        f"Para el cumplimiento estricto de la relación laboral, EL RESPONSABLE recabará exclusivamente:\n"
+        f"1. Datos biométricos faciales (artículos 3 fracción VI y 9 de la LFPDPPP): una (1) fotografía facial de "
+        f"referencia única y su correspondiente vector o descriptor matemático facial (128 dimensiones), así como "
+        f"validación de prueba de vida en tiempo real al momento de registrar entrada o salida laboral.\n"
+        f"2. Datos de geolocalización y dispositivo: coordenadas GPS (latitud, longitud y precisión) capturadas única "
+        f"y exclusivamente en el instante de la checada, dirección IP, navegador/dispositivo y token identificador "
+        f"del equipo móvil vinculado.\n"
+        f"EL RESPONSABLE no realiza rastreo GPS continuo fuera del acto de registro de asistencia.\n\n"
+        f"III. FINALIDADES PRIMARIAS DEL TRATAMIENTO.\n"
+        f"Sus datos biométricos y de asistencia serán tratados única y exclusivamente para las siguientes finalidades "
+        f"primarias, necesarias para la existencia, mantenimiento y cumplimiento de la relación laboral:\n"
+        f"a) Verificar de manera inequívoca la identidad del trabajador en el reloj checador digital y prevenir "
+        f"suplantaciones de identidad;\n"
+        f"b) Llevar el registro fehaciente de entradas, salidas, pausas de comida, retardos, faltas, días de descanso "
+        f"y tiempo extraordinario conforme a los artículos 24, 25, 66, 67, 68 y 804 de la Ley Federal del Trabajo (LFT);\n"
+        f"c) Integrar el expediente laboral digital y atender requerimientos o inspecciones de la Secretaría del Trabajo "
+        f"y Previsión Social (STPS), IMSS, INFONAVIT u otras autoridades competentes; y\n"
+        f"d) Calcular percepciones, incidencias y nómina correspondiente.\n"
+        f"No existen finalidades secundarias, publicitarias ni mercadotécnicas.\n\n"
+        f"IV. CONSENTIMIENTO EXPRESO Y POR ESCRITO (ART. 9 LFPDPPP).\n"
+        f"De conformidad con el artículo 9 de la LFPDPPP, el tratamiento de datos personales sensibles requiere el "
+        f"consentimiento expreso y por escrito de su titular. Al marcar la casilla de aceptación y continuar con su "
+        f"enrolamiento facial, usted manifiesta su consentimiento libre, específico, informado e inequívoco, quedando "
+        f"registrada electrónicamente la fecha, hora exacta, dirección IP, dispositivo y versión de este Aviso.\n\n"
+        f"V. TRANSFERENCIAS Y CONFIDENCIALIDAD.\n"
+        f"EL RESPONSABLE no vende, cede ni comercializa sus datos biométricos con terceros. Únicamente podrán ser "
+        f"transferidos sin requerir consentimiento adicional en los supuestos previstos por el artículo 37 de la LFPDPPP "
+        f"(por ejemplo, a autoridades laborales, fiscales o judiciales mediante requerimiento legal fundado y motivado).\n\n"
+        f"VI. MEDIDAS DE SEGURIDAD Y PLAZO DE CONSERVACIÓN.\n"
+        f"Los datos biométricos se almacenan bajo controles de acceso restringido, autenticación de sesión y resguardo "
+        f"en infraestructura controlada por EL RESPONSABLE. Se conservarán únicamente durante la vigencia de la relación "
+        f"laboral y durante los plazos legales de conservación documental exigidos por la LFT y el Código Fiscal de la "
+        f"Federación, tras lo cual serán bloqueados y suprimidos de forma segura.\n\n"
+        f"VII. DERECHOS ARCO Y REVOCACIÓN DEL CONSENTIMIENTO.\n"
+        f"Usted tiene derecho a Acceder, Rectificar, Cancelar u Oponerse al tratamiento de sus datos personales (Derechos "
+        f"ARCO), así como a revocar su consentimiento, enviando una solicitud por escrito al área de Recursos Humanos "
+        f"al correo electrónico {correo_emp}, acreditando su identidad (nombre completo, número de empleado e identificación "
+        f"oficial) y describiendo con claridad su petición. EL RESPONSABLE responderá en un plazo máximo de veinte (20) "
+        f"días hábiles y, de resultar procedente, hará efectiva la medida dentro de los quince (15) días hábiles "
+        f"siguientes, conforme a los artículos 28 al 34 de la LFPDPPP. Asimismo, si considera que su derecho a la "
+        f"protección de datos ha sido vulnerado, puede acudir ante la autoridad garante competente.\n\n"
+        f"VIII. MODIFICACIONES AL AVISO DE PRIVACIDAD.\n"
+        f"Cualquier cambio sustancial al presente Aviso será notificado oportunamente a través del portal del colaborador "
+        f"o por escrito en el centro de trabajo."
+    )
+
+
 @login_required(login_url='/login/')
 def portal_asistencias_empleado(request):
     """Vista móvil simplificada (Reloj Checador) exclusiva para empleados."""
@@ -604,6 +682,9 @@ def portal_asistencias_empleado(request):
         'resumen_reciente': resumen_reciente,
         'bloqueo_ausencia_titulo': bloqueo_ausencia_titulo,
         'bloqueo_ausencia_detalle': bloqueo_ausencia_detalle,
+        'consentimiento_biometrico_aceptado': bool(empleado.consentimiento_biometrico_aceptado),
+        'aviso_biometrico_version': _AVISO_PRIVACIDAD_BIOMETRICO_VERSION,
+        'aviso_biometrico_texto': _construir_aviso_privacidad_biometrico(empresa),
         'tiene_rostro_registrado': bool(
             empleado.descriptor_facial
             and isinstance(empleado.descriptor_facial, list)
@@ -738,7 +819,15 @@ def registrar_asistencia_ajax(request):
         descriptor_guardado = _parsear_descriptor_facial(empleado.descriptor_facial)
 
         if descriptor_guardado is None:
-            # PRIMER REGISTRO (ENROLAMIENTO ÚNICO): guarda 1 sola foto de referencia + firma facial en Empleado
+            # PRIMER REGISTRO (ENROLAMIENTO ÚNICO): exige aceptación del Aviso de Privacidad Biométrico
+            consent_ok = (request.POST.get('consentimiento_biometrico_aceptado') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+            if not consent_ok and not empleado.consentimiento_biometrico_aceptado:
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Debes leer y aceptar el Aviso de Privacidad Biométrico antes de registrar tu rostro.'
+                }, status=400)
+
+            # guarda 1 sola foto de referencia + firma facial en Empleado
             foto_file = request.FILES.get('foto')
             if not foto_file and request.POST.get('foto_base64'):
                 try:
@@ -801,6 +890,23 @@ def registrar_asistencia_ajax(request):
             empleado.descriptor_facial = descriptor_nuevo
             empleado.rostro_registrado_en = ahora
             campos_emp.extend(['foto_referencia', 'descriptor_facial', 'rostro_registrado_en'])
+
+            consent_ok = (request.POST.get('consentimiento_biometrico_aceptado') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+            if consent_ok or not empleado.consentimiento_biometrico_aceptado:
+                empleado.consentimiento_biometrico_aceptado = True
+                empleado.consentimiento_biometrico_fecha = ahora
+                empleado.consentimiento_biometrico_ip = _obtener_ip_cliente(request)
+                empleado.consentimiento_biometrico_user_agent = user_agent
+                empleado.consentimiento_biometrico_version = _AVISO_PRIVACIDAD_BIOMETRICO_VERSION
+                empleado.consentimiento_biometrico_texto = _construir_aviso_privacidad_biometrico(empleado.empresa)
+                campos_emp.extend([
+                    'consentimiento_biometrico_aceptado',
+                    'consentimiento_biometrico_fecha',
+                    'consentimiento_biometrico_ip',
+                    'consentimiento_biometrico_user_agent',
+                    'consentimiento_biometrico_version',
+                    'consentimiento_biometrico_texto',
+                ])
 
         if campos_emp:
             empleado.save(update_fields=campos_emp)
@@ -1101,6 +1207,52 @@ def _resolver_tipo_turno_empleado(emp, empresa=None):
     return None
 
 
+def _resolver_regla_jornada_fecha(empresa, tipo_turno, fecha, config_jornada=None, vigencias_cache=None):
+    """Retorna (jornada_diaria_sec, ord_semanal_sec, dias_laborales_set) vigente en una fecha."""
+    turno_id = tipo_turno.id if tipo_turno and getattr(tipo_turno, 'id', None) else None
+    cache_key = (getattr(empresa, 'id', None), turno_id)
+    vigencias = None
+    if vigencias_cache is not None and cache_key in vigencias_cache:
+        vigencias = vigencias_cache[cache_key]
+    elif empresa and getattr(empresa, 'id', None):
+        qs = VigenciaJornadaLaboral.objects.filter(empresa=empresa)
+        if turno_id:
+            qs = qs.filter(tipo_turno_id=turno_id)
+        else:
+            qs = qs.filter(tipo_turno__isnull=True)
+        vigencias = list(qs.order_by('-fecha_inicio_vigencia', '-id'))
+        if vigencias_cache is not None:
+            vigencias_cache[cache_key] = vigencias
+
+    vigencia = None
+    if vigencias and fecha:
+        for v in vigencias:
+            if v.fecha_inicio_vigencia <= fecha:
+                vigencia = v
+                break
+
+    if vigencia:
+        diaria_sec = max(0, int(round(float(vigencia.jornada_diaria_horas or 8) * 3600)))
+        semanal_sec = max(0, int(round(float(vigencia.jornada_semanal_horas or 48) * 3600)))
+        dias_set = vigencia.dias_laborales_set
+        return diaria_sec, semanal_sec, dias_set
+
+    if tipo_turno:
+        diaria_sec = max(0, int(round(float(tipo_turno.jornada_diaria_horas or 8) * 3600)))
+        semanal_sec = max(0, int(round(float(tipo_turno.jornada_semanal_horas or 48) * 3600)))
+        dias_set = tipo_turno.dias_laborales_set
+        return diaria_sec, semanal_sec, dias_set
+
+    semanal_sec = max(0, int(round(float(config_jornada.horas_ordinarias_semanales or 48) * 3600))) if config_jornada else 48 * 3600
+    dias_set = config_jornada.dias_laborales_set if config_jornada and hasattr(config_jornada, 'dias_laborales_set') else {0, 1, 2, 3, 4, 5}
+    if config_jornada and getattr(config_jornada, 'jornada_total_diaria', None) is not None:
+        diaria_sec = max(0, int(round(float(config_jornada.jornada_total_diaria) * 3600)))
+    else:
+        dias_cnt = max(1, len(dias_set))
+        diaria_sec = int(round(semanal_sec / dias_cnt)) if semanal_sec > 0 else 8 * 3600
+    return diaria_sec, semanal_sec, dias_set
+
+
 def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None):
     """Clasifica las horas netas de cada día en ordinarias, extras dobles, extras triples y excedentes,
     calculando además la diferencia contra horario programado, cumplimiento porcentual y estatus de la jornada.
@@ -1159,7 +1311,22 @@ def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None)
     period_tri_limit = tri_limit_sec * period_factor
 
     estado_periodos = {}
+    vigencias_cache = {}
+    empresa_obj = (getattr(tipo_turno, 'empresa', None) if tipo_turno else None) or (getattr(config_jornada, 'empresa', None) if config_jornada else None)
     for dia in sorted(resumen_dias, key=lambda d: d['fecha']):
+        diaria_fecha_sec, semanal_fecha_sec, dias_lab_set = _resolver_regla_jornada_fecha(
+            empresa_obj, tipo_turno, dia['fecha'], config_jornada=config_jornada, vigencias_cache=vigencias_cache
+        )
+        if periodo == 'diario':
+            dias_cnt = max(1, len(dias_lab_set))
+            period_ord_limit_dia = semanal_fecha_sec if semanal_fecha_sec <= 86400 else (semanal_fecha_sec // dias_cnt)
+        elif periodo == 'quincenal':
+            period_ord_limit_dia = semanal_fecha_sec * 2
+        elif periodo == 'mensual':
+            period_ord_limit_dia = semanal_fecha_sec * 4
+        else:
+            period_ord_limit_dia = semanal_fecha_sec
+
         key = _periodo_key_jornada(dia['fecha'], periodo, dia_inicio)
         st = estado_periodos.setdefault(key, {
             'ord_usado': 0,
@@ -1168,10 +1335,15 @@ def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None)
             'dias_con_extra': 0,
         })
 
+        es_descanso = dia['fecha'].weekday() not in dias_lab_set
+        dia['es_dia_descanso'] = es_descanso
         net_sec = max(0, int(dia.get('segundos_laborados') or 0))
-        ord_disp = max(0, period_ord_limit - st['ord_usado'])
-        ord_sec = min(net_sec, jornada_diaria_sec, ord_disp)
-        st['ord_usado'] += ord_sec
+        if es_descanso:
+            ord_sec = 0
+        else:
+            ord_disp = max(0, period_ord_limit_dia - st['ord_usado'])
+            ord_sec = min(net_sec, diaria_fecha_sec, ord_disp)
+            st['ord_usado'] += ord_sec
 
         rem_sec = net_sec - ord_sec
         if 0 < rem_sec <= tolerancia_sec:
@@ -1222,7 +1394,7 @@ def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None)
             dia['tipo_turno_nombre'] = turno_nombre
 
         # 1. Diferencia "Tiempo trabajado contra programado"
-        programado_sec = jornada_diaria_sec
+        programado_sec = 0 if dia.get('es_dia_descanso') else diaria_fecha_sec
         diff_sec = net_sec - programado_sec
         if net_sec == 0:
             if programado_sec > 0:
@@ -1247,7 +1419,9 @@ def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None)
         tiene_entrada = bool(dia.get('entrada_laboral'))
         tiene_salida = bool(dia.get('salida_laboral'))
 
-        if tiene_entrada and not tiene_salida:
+        if dia.get('es_dia_descanso') and net_sec > 0:
+            dia['estatus_jornada'] = "Descanso Laborado"
+        elif tiene_entrada and not tiene_salida:
             dia['estatus_jornada'] = "Incompleta"
         elif net_sec == 0:
             dia['estatus_jornada'] = "Incompleta"
@@ -2051,7 +2225,13 @@ def restablecer_rostro_empleado_ajax(request, id):
     empleado.foto_referencia = None
     empleado.descriptor_facial = None
     empleado.rostro_registrado_en = None
-    empleado.save(update_fields=['foto_referencia', 'descriptor_facial', 'rostro_registrado_en'])
+    empleado.consentimiento_biometrico_aceptado = False
+    empleado.save(update_fields=[
+        'foto_referencia',
+        'descriptor_facial',
+        'rostro_registrado_en',
+        'consentimiento_biometrico_aceptado',
+    ])
 
     return JsonResponse({
         'success': True,
@@ -3049,6 +3229,7 @@ def dashboard_asistencias(request):
                 cur_a += timedelta(days=1)
 
     # Clasificación por día evaluado (Asistencias, Retardos, Faltas, Vacaciones/Permisos/Otros)
+    vigencias_dash_cache = {}
     for d_cur in dias_rango:
         d_cur_str = d_cur.strftime('%d/%m/%Y')
         for emp in empleados_list:
@@ -3149,8 +3330,11 @@ def dashboard_asistencias(request):
                     'turno': turno_nom,
                 })
             else:
-                # Día hábil estándar (Lun-Sáb) sin registro para empleado activo
-                if d_cur.weekday() != 6:
+                # Día hábil configurado en el turno/empresa sin registro para empleado activo
+                _, _, dias_lab_set = _resolver_regla_jornada_fecha(
+                    empresa_actual, turno_emp, d_cur, config_jornada=config_jornada, vigencias_cache=vigencias_dash_cache
+                )
+                if d_cur.weekday() in dias_lab_set:
                     faltas += 1
                     depto_stats[depto_nom]['faltas'] += 1
                     kpi_detalles['faltas'].append({
@@ -3307,6 +3491,10 @@ def obtener_registro_empleado_json(request, id):
             'foto_referencia_url': empleado.foto_referencia.url if empleado.foto_referencia else '',
             'tiene_descriptor': bool(empleado.descriptor_facial),
             'rostro_registrado_en': timezone.localtime(empleado.rostro_registrado_en).strftime('%d/%m/%Y %H:%M') if empleado.rostro_registrado_en else '',
+            'consentimiento_biometrico_aceptado': bool(empleado.consentimiento_biometrico_aceptado),
+            'consentimiento_biometrico_fecha': timezone.localtime(empleado.consentimiento_biometrico_fecha).strftime('%d/%m/%Y %H:%M') if empleado.consentimiento_biometrico_fecha else '',
+            'consentimiento_biometrico_ip': empleado.consentimiento_biometrico_ip or '',
+            'consentimiento_biometrico_version': empleado.consentimiento_biometrico_version or '',
             'tiene_dispositivo': bool(empleado.dispositivo_token),
             'dispositivo_nombre': empleado.dispositivo_nombre or 'Teléfono Vinculado',
             'dispositivo_token_corto': empleado.dispositivo_token[:8].upper() if empleado.dispositivo_token else '',
@@ -3717,5 +3905,183 @@ def crear_asistencia_dia_ajax(request, id):
             f'Solicitud de nueva asistencia enviada a {nombre_emp} para la jornada del {fecha_jornada.strftime("%d/%m/%Y")}. '
             'Se aplicará cuando el colaborador la apruebe con su rostro y firma en el módulo Comunicados.'
         )
+    })
+
+
+@login_required(login_url='/login/')
+@_require_any_hr_permission([
+    ('empleados', 'ver_asistencias'),
+    ('empleados', 'exportar_excel_asistencias'),
+    ('asistencias', 'ver'),
+    ('asistencias', 'exportador_asistencias'),
+])
+def acuse_jornada_stps(request, id):
+    """Expediente y Acuse de Registro de Jornada para Inspección STPS (Art. 804 LFT)."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(
+        Empleado.objects.select_related('sucursal', 'contratista', 'tipo_turno'),
+        id=id,
+        empresa=empresa_actual,
+    )
+
+    fecha_inicio, fecha_fin = _parsear_rango_fechas(request)
+    fecha_alta = empleado.fecha_ingreso or empleado.fecha_antiguedad
+    if fecha_alta and fecha_inicio < fecha_alta:
+        fecha_inicio = fecha_alta
+
+    registros_qs = AsistenciaEmpleado.objects.filter(
+        empresa=empresa_actual,
+        empleado=empleado,
+        fecha__gte=fecha_inicio,
+        fecha__lte=fecha_fin,
+    ).order_by('fecha', 'fecha_hora') if fecha_inicio <= fecha_fin else AsistenciaEmpleado.objects.none()
+
+    resumen_dias, total_segundos = _agrupar_asistencias_por_dia(registros_qs)
+    config_jornada = ConfiguracionJornadaLaboral.para_empresa(empresa_actual)
+    turno_emp = _resolver_tipo_turno_empleado(empleado, empresa_actual)
+    _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=turno_emp)
+
+    resumen_map = {d['fecha']: d for d in resumen_dias}
+
+    ausencias_map = {}
+    aus_qs = AusenciaEmpleado.objects.filter(
+        empresa=empresa_actual,
+        empleado=empleado,
+        fecha_inicio__lte=fecha_fin,
+        fecha_fin__gte=fecha_inicio,
+    ).order_by('fecha_inicio', 'id')
+    for aus in aus_qs:
+        cur_a = max(fecha_inicio, aus.fecha_inicio)
+        end_a = min(fecha_fin, aus.fecha_fin)
+        while cur_a <= end_a:
+            ausencias_map[cur_a] = aus.get_tipo_display()
+            cur_a += timedelta(days=1)
+
+    dias_semana = {0: 'Lunes', 1: 'Martes', 2: 'Miércoles', 3: 'Jueves', 4: 'Viernes', 5: 'Sábado', 6: 'Domingo'}
+    vig_cache = {}
+    filas_stps = []
+
+    total_ord_sec = 0
+    total_ext_sec = 0
+    dias_laborados = 0
+    dias_descanso = 0
+    dias_ausencia = 0
+    dias_falta = 0
+
+    hoy = timezone.localdate()
+
+    cursor = fecha_inicio
+    while cursor <= fecha_fin:
+        dia_info = resumen_map.get(cursor)
+        _, _, dias_lab_set = _resolver_regla_jornada_fecha(
+            empresa_actual, turno_emp, cursor, config_jornada=config_jornada, vigencias_cache=vig_cache
+        )
+        es_descanso_prog = cursor.weekday() not in dias_lab_set
+
+        if dia_info and dia_info.get('todos'):
+            dias_laborados += 1
+            total_ord_sec += int(dia_info.get('segundos_ordinarios') or 0)
+            total_ext_sec += int(dia_info.get('segundos_total_extras') or 0)
+
+            def _fmt_mov(reg):
+                if not reg:
+                    return '--', ''
+                h = timezone.localtime(reg.fecha_hora).strftime('%H:%M:%S')
+                gps = f"{reg.latitud}, {reg.longitud}" if (reg.latitud is not None and reg.longitud is not None) else ''
+                return h, gps
+
+            ent_h, ent_gps = _fmt_mov(dia_info.get('entrada_laboral'))
+            sal_c_h, _ = _fmt_mov(dia_info.get('salida_comer'))
+            reg_c_h, _ = _fmt_mov(dia_info.get('regreso_comer'))
+            sal_h, sal_gps = _fmt_mov(dia_info.get('salida_laboral'))
+            reg_ref = dia_info['todos'][0]
+
+            filas_stps.append({
+                'fecha': cursor,
+                'dia_nombre': dias_semana.get(cursor.weekday(), ''),
+                'tipo_fila': 'laborado',
+                'estatus': dia_info.get('estatus_jornada') or 'Normal',
+                'entrada': ent_h,
+                'salida_comer': sal_c_h,
+                'regreso_comer': reg_c_h,
+                'salida': sal_h,
+                'gps': ent_gps or sal_gps or '--',
+                'dispositivo': reg_ref.dispositivo_nombre or '--',
+                'ip': reg_ref.ip_address or '--',
+                'horas_netas': dia_info.get('horas_trabajadas') or '0h 00m',
+                'horas_ord': dia_info.get('horas_ordinarias') or '0h 00m',
+                'horas_ext': dia_info.get('horas_total_extras') or '0h 00m',
+            })
+        else:
+            aus_label = ausencias_map.get(cursor)
+            if not aus_label and empleado.estado in ('vacaciones', 'incapacidades', 'permiso'):
+                aus_label = _ESTADOS_REPORTE_LABELS.get(empleado.estado, empleado.get_estado_display())
+
+            if fecha_alta and cursor < fecha_alta:
+                estatus_txt = 'Previo a ingreso'
+                tipo_fila = 'descanso'
+            elif aus_label:
+                dias_ausencia += 1
+                estatus_txt = aus_label
+                tipo_fila = 'ausencia'
+            elif es_descanso_prog:
+                dias_descanso += 1
+                estatus_txt = 'Descanso'
+                tipo_fila = 'descanso'
+            elif cursor <= hoy:
+                dias_falta += 1
+                estatus_txt = 'Falta'
+                tipo_fila = 'falta'
+            else:
+                estatus_txt = 'Programado'
+                tipo_fila = 'descanso'
+
+            filas_stps.append({
+                'fecha': cursor,
+                'dia_nombre': dias_semana.get(cursor.weekday(), ''),
+                'tipo_fila': tipo_fila,
+                'estatus': estatus_txt,
+                'entrada': '--',
+                'salida_comer': '--',
+                'regreso_comer': '--',
+                'salida': '--',
+                'gps': '--',
+                'dispositivo': '--',
+                'ip': '--',
+                'horas_netas': '0h 00m',
+                'horas_ord': '0h 00m',
+                'horas_ext': '0h 00m',
+            })
+
+        cursor += timedelta(days=1)
+
+    solicitudes_aprobadas = list(
+        SolicitudCambioAsistencia.objects.filter(
+            empresa=empresa_actual,
+            empleado=empleado,
+            estado='aprobada',
+            fecha_destino__gte=fecha_inicio,
+            fecha_destino__lte=fecha_fin,
+        ).order_by('fecha_destino', 'id')
+    )
+
+    return render(request, 'recursos_humanos/acuse_jornada_stps.html', {
+        'empresa': empresa_actual,
+        'empleado': empleado,
+        'turno_emp': turno_emp,
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin,
+        'filas_stps': filas_stps,
+        'solicitudes_aprobadas': solicitudes_aprobadas,
+        'resumen': {
+            'dias_laborados': dias_laborados,
+            'dias_descanso': dias_descanso,
+            'dias_ausencia': dias_ausencia,
+            'dias_falta': dias_falta,
+            'total_netas': _formatear_duracion(timedelta(seconds=total_segundos)) if total_segundos else '0h 00m',
+            'total_ordinarias': _fmt_horas_jornada(total_ord_sec),
+            'total_extras': _fmt_horas_jornada(total_ext_sec),
+        },
+        'generado_en': timezone.localtime(),
     })
 

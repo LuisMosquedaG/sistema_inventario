@@ -51,7 +51,20 @@ def _sincronizar_usuario_empleado(empresa_actual, data, empleado=None):
     if user_obj:
         dup_qs = dup_qs.exclude(id=user_obj.id)
     if dup_qs.exists():
-        return None, f'El usuario {username_completo} ya existe.'
+        dup_user = dup_qs.first()
+        es_huerfano_empleado = (
+            dup_user is not None
+            and not dup_user.is_superuser
+            and not dup_user.is_staff
+            and not Empleado.objects.filter(usuario=dup_user).exists()
+            and not dup_user.groups.exists()
+            and not getattr(dup_user, 'perfilusuario', None)
+            and not getattr(dup_user, 'perfil', None)
+        )
+        if es_huerfano_empleado:
+            dup_user.delete()
+        else:
+            return None, f'El usuario {username_completo} ya existe.'
 
     email = (data.get('correo_personal') or '').strip()
     first_name = (data.get('nombre') or '').strip()[:150]
@@ -370,7 +383,15 @@ def eliminar_empleado_ajax(request, id):
             link='/recursos-humanos/empleados/',
             propietario=emp.creado_por or request.user
         )
+        usuario_asociado = emp.usuario if emp.usuario_id else None
         emp.delete()
+        if (
+            usuario_asociado is not None
+            and usuario_asociado.id != request.user.id
+            and not usuario_asociado.is_superuser
+            and not usuario_asociado.is_staff
+        ):
+            usuario_asociado.delete()
         return JsonResponse({'success': True, 'message': 'Empleado eliminado correctamente.'})
     except Empleado.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Empleado no encontrado.'})

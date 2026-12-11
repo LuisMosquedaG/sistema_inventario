@@ -113,6 +113,11 @@
                 <i class="bi bi-download me-1" style="color: #00b8b9;"></i><span>Exportar Excel</span>
             </a>
             {% endif %}
+            <button type="button"
+                    onclick="abrirModalAcuseStps()"
+                    class="btn btn-light text-secondary btn-pro shadow-sm border" title="Expediente / Acuse de Jornada STPS">
+                <i class="bi bi-file-earmark-check me-1" style="color: #00b8b9;"></i><span>Acuse STPS</span>
+            </button>
             {% if granular_hr_perms.empleados.editar_asistencias %}
             <button type="button" class="btn text-white btn-pro shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="abrirModalNuevaAsistencia()">
                 <i class="bi bi-plus-lg me-1"></i><span>Nueva Asistencia</span>
@@ -331,6 +336,16 @@
                                                 <i class="bi bi-calendar-check me-1 text-success"></i>Registrado el {{ empleado.rostro_registrado_en|date:"d/m/Y H:i" }}
                                             </div>
                                             {% endif %}
+                                            <div class="p-2 px-3 rounded-3 bg-light border small text-muted mb-2" style="font-size: 0.72rem;">
+                                                {% if empleado.consentimiento_biometrico_aceptado %}
+                                                    <i class="bi bi-shield-check text-success me-1"></i>
+                                                    <strong>Aviso de Privacidad Aceptado</strong> ({{ empleado.consentimiento_biometrico_version|default:"LFPDPPP" }})<br>
+                                                    <span>Fecha: {{ empleado.consentimiento_biometrico_fecha|date:"d/m/Y H:i"|default:"--" }} · IP: {{ empleado.consentimiento_biometrico_ip|default:"--" }}</span>
+                                                {% else %}
+                                                    <i class="bi bi-shield-exclamation text-warning me-1"></i>
+                                                    Aviso de privacidad biométrico pendiente de aceptación.
+                                                {% endif %}
+                                            </div>
                                         </div>
 
                                         {% if granular_hr_perms.empleados.editar_asistencias %}
@@ -616,6 +631,50 @@
         </form>
     </div>
 </div>
+<!-- Modal Seleccionar Periodo para Acuse STPS -->
+<div class="modal fade" id="modalAcuseStps" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="formAcuseStps" class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;" onsubmit="generarAcuseStps(event)">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-file-earmark-check me-2" style="color: #00b8b9;"></i>Imprimir Acuse STPS
+                    </h6>
+                    <small class="text-muted">Selecciona el periodo de jornada a imprimir</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-4">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label-custom" for="stps_fecha_inicio">Fecha Desde *</label>
+                        <input type="date" id="stps_fecha_inicio" class="form-control form-control-sm"
+                               {% if empleado.fecha_ingreso %}min="{{ empleado.fecha_ingreso|date:'Y-m-d' }}"{% endif %}
+                               required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label-custom" for="stps_fecha_fin">Fecha Hasta *</label>
+                        <input type="date" id="stps_fecha_fin" class="form-control form-control-sm"
+                               {% if empleado.fecha_ingreso %}min="{{ empleado.fecha_ingreso|date:'Y-m-d' }}"{% endif %}
+                               required>
+                    </div>
+                </div>
+                {% if empleado.fecha_ingreso %}
+                <div class="mt-3 small text-muted bg-white border rounded-3 p-2 px-3">
+                    <i class="bi bi-info-circle me-1" style="color: #00b8b9;"></i>
+                    Fecha de ingreso del colaborador: <strong class="text-dark">{{ empleado.fecha_ingreso|date:"d/m/Y" }}</strong>. No se mostrarán fechas anteriores a su ingreso.
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer bg-white border-top py-2">
+                <button type="button" class="btn btn-light text-secondary btn-sm border px-3" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn text-white btn-sm px-4 fw-semibold" style="background-color: #00b8b9; border-color: #00b8b9;">
+                    <i class="bi bi-printer me-1"></i> Generar Acuse
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -667,6 +726,33 @@ function _renderFormularioMovimientos(movimientos, fechaJornada) {
         `;
         cont.appendChild(col);
     }
+}
+
+function abrirModalAcuseStps() {
+    const fechaIngreso = "{{ empleado.fecha_ingreso|date:'Y-m-d'|default:'' }}";
+    let fIni = "{{ fecha_inicio|default:'' }}";
+    const fFin = "{{ fecha_fin|default:'' }}";
+    if (fechaIngreso && (!fIni || fIni < fechaIngreso)) {
+        fIni = fechaIngreso;
+    }
+    document.getElementById('stps_fecha_inicio').value = fIni;
+    document.getElementById('stps_fecha_fin').value = (fechaIngreso && fFin && fFin < fechaIngreso) ? fechaIngreso : fFin;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAcuseStps')).show();
+}
+
+function generarAcuseStps(e) {
+    e.preventDefault();
+    const fIni = document.getElementById('stps_fecha_inicio').value;
+    const fFin = document.getElementById('stps_fecha_fin').value;
+    if (!fIni || !fFin) return;
+    if (fFin < fIni) {
+        alert('La fecha final no puede ser anterior a la fecha inicial.');
+        return;
+    }
+    const baseUrl = "{% url 'acuse_jornada_stps' empleado.id %}";
+    window.open(`${baseUrl}?fecha_inicio=${encodeURIComponent(fIni)}&fecha_fin=${encodeURIComponent(fFin)}`, '_blank');
+    const modal = bootstrap.Modal.getInstance(document.getElementById('modalAcuseStps'));
+    if (modal) modal.hide();
 }
 
 function abrirModalNuevaAsistencia() {

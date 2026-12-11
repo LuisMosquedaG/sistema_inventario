@@ -1182,8 +1182,8 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label-custom">Jornada semanal (Horas) <span class="text-danger">*</span></label>
-                                    <input type="number" step="0.01" min="0" max="168" name="jornada_semanal_horas" id="turnoJornadaSemanal" class="form-control form-control-sm bg-light" value="48.00" readonly required>
-                                    <small class="text-muted" style="font-size: 0.65rem;">Calculado (Jornada diaria × 6)</small>
+                                    <input type="number" step="0.01" min="0" max="168" name="jornada_semanal_horas" id="turnoJornadaSemanal" class="form-control form-control-sm" value="48.00" required>
+                                    <small class="text-muted" style="font-size: 0.65rem;">Ej. 40.00 (5 días) o 48.00 (6 días)</small>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label-custom">Inicio de semana</label>
@@ -1213,6 +1213,45 @@
                                         <option value="true">Sí (Cuenta como tiempo efectivo laborado)</option>
                                     </select>
                                     <small class="text-muted" style="font-size: 0.65rem;">Ej. No</small>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label-custom d-block">Días Laborales de la Semana</label>
+                                    <div class="d-flex flex-wrap gap-2 mt-1">
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="0" id="turnoDia0" checked>
+                                            <label class="form-check-label small" for="turnoDia0">Lun</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="1" id="turnoDia1" checked>
+                                            <label class="form-check-label small" for="turnoDia1">Mar</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="2" id="turnoDia2" checked>
+                                            <label class="form-check-label small" for="turnoDia2">Mié</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="3" id="turnoDia3" checked>
+                                            <label class="form-check-label small" for="turnoDia3">Jue</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="4" id="turnoDia4" checked>
+                                            <label class="form-check-label small" for="turnoDia4">Vie</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="5" id="turnoDia5" checked>
+                                            <label class="form-check-label small" for="turnoDia5">Sáb</label>
+                                        </div>
+                                        <div class="form-check form-check-inline m-0">
+                                            <input class="form-check-input turno-dia-lab" type="checkbox" name="dias_laborales" value="6" id="turnoDia6">
+                                            <label class="form-check-label small" for="turnoDia6">Dom</label>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted" style="font-size: 0.65rem;">Los días desmarcados cuentan como descanso (sin faltas).</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label-custom" for="turnoFechaVigencia">Vigente desde</label>
+                                    <input type="date" name="fecha_inicio_vigencia" id="turnoFechaVigencia" class="form-control form-control-sm">
+                                    <small class="text-muted" style="font-size: 0.65rem;">Para transición gradual (48h → 40h).</small>
                                 </div>
                             </div>
                         </div>
@@ -1461,6 +1500,7 @@
                                             </div>
                                             <div id="regEmpFotoContenedor"></div>
                                             <div id="regEmpFotoFecha" class="text-muted mb-2 d-none" style="font-size: 0.74rem;"></div>
+                                            <div id="regEmpConsentimientoBox" class="p-2 px-3 rounded-3 bg-light border small text-muted mb-2 d-none" style="font-size: 0.72rem;"></div>
                                         </div>
                                         {% if granular_hr_perms.empleados.editar_asistencias %}
                                         <div class="pt-2 border-top mt-2">
@@ -1710,6 +1750,12 @@
         document.getElementById('turnoInicioSemana').value = '0';
         document.getElementById('turnoTiempoComida').value = '60';
         document.getElementById('turnoComidaComputable').value = 'false';
+        document.querySelectorAll('.turno-dia-lab').forEach(cb => {
+            cb.checked = parseInt(cb.value, 10) <= 5;
+        });
+        const hoyTurno = new Date().toISOString().split('T')[0];
+        const vigInput = document.getElementById('turnoFechaVigencia');
+        if (vigInput) vigInput.value = hoyTurno;
 
         // 3. Horas extraordinarias
         document.getElementById('turnoHorasDobles').value = '9.00';
@@ -1745,6 +1791,12 @@
                     document.getElementById('turnoInicioSemana').value = (res.inicio_semana !== undefined && res.inicio_semana !== null) ? res.inicio_semana : '0';
                     document.getElementById('turnoTiempoComida').value = (res.tiempo_comida_minutos !== undefined && res.tiempo_comida_minutos !== null) ? res.tiempo_comida_minutos : '60';
                     document.getElementById('turnoComidaComputable').value = res.comida_computable ? 'true' : 'false';
+                    const diasLab = Array.isArray(res.dias_laborales) ? res.dias_laborales.map(Number) : [0, 1, 2, 3, 4, 5];
+                    document.querySelectorAll('.turno-dia-lab').forEach(cb => {
+                        cb.checked = diasLab.includes(parseInt(cb.value, 10));
+                    });
+                    const vigInput = document.getElementById('turnoFechaVigencia');
+                    if (vigInput) vigInput.value = res.fecha_inicio_vigencia || new Date().toISOString().split('T')[0];
 
                     document.getElementById('turnoHorasDobles').value = res.horas_dobles || '9.00';
                     document.getElementById('turnoHorasTriples').value = res.horas_triples_adicionales || '4.00';
@@ -1828,12 +1880,16 @@
     if (inpTurnoJornadaDiaria && inpTurnoJornadaSemanal) {
         const recalcularTurnoSemanal = () => {
             const val = parseFloat(inpTurnoJornadaDiaria.value);
+            const diasCnt = document.querySelectorAll('.turno-dia-lab:checked').length || 6;
             if (!isNaN(val) && val >= 0) {
-                inpTurnoJornadaSemanal.value = (val * 6).toFixed(2);
+                inpTurnoJornadaSemanal.value = (val * diasCnt).toFixed(2);
             }
         };
         inpTurnoJornadaDiaria.addEventListener('input', recalcularTurnoSemanal);
         inpTurnoJornadaDiaria.addEventListener('change', recalcularTurnoSemanal);
+        document.querySelectorAll('.turno-dia-lab').forEach(cb => {
+            cb.addEventListener('change', recalcularTurnoSemanal);
+        });
     }
 
     // Lógica básica para cálculo de SDI (Ejemplo simplificado)
@@ -2210,6 +2266,16 @@
                 fechaFotoEl.classList.remove('d-none');
             } else {
                 fechaFotoEl.classList.add('d-none');
+            }
+
+            const consentBox = document.getElementById('regEmpConsentimientoBox');
+            if (consentBox) {
+                if (emp.consentimiento_biometrico_aceptado) {
+                    consentBox.innerHTML = `<i class="bi bi-shield-check text-success me-1"></i><strong>Aviso de Privacidad Aceptado</strong> (${_escHtmlReg(emp.consentimiento_biometrico_version || 'LFPDPPP')})<br><span class="text-muted">Fecha: ${_escHtmlReg(emp.consentimiento_biometrico_fecha || '--')} · IP: ${_escHtmlReg(emp.consentimiento_biometrico_ip || '--')}</span>`;
+                } else {
+                    consentBox.innerHTML = `<i class="bi bi-shield-exclamation text-warning me-1"></i>Aviso de privacidad biométrico pendiente de aceptación.`;
+                }
+                consentBox.classList.remove('d-none');
             }
 
             const btnRostro = document.getElementById('btnRestablecerRostroModal');

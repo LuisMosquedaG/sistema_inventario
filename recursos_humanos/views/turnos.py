@@ -1,11 +1,13 @@
+from datetime import datetime
 from decimal import Decimal
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from preferencias.permissions import require_hr_permission
-from ..models import Empleado, TipoTurno
+from ..models import Empleado, TipoTurno, VigenciaJornadaLaboral
 from .utils import get_empresa_actual
 
 
@@ -40,9 +42,20 @@ def guardar_tipo_turno_ajax(request):
         turno.hora_regreso_comida = data.get('hora_regreso_comida') or None
         turno.hora_salida = data.get('hora_salida') or '17:00'
 
-        # 2. Configuración de jornada
+        # 2. Configuración de jornada (sin forzar * 6; soporta 40h, 42h, 44h, 46h, 48h y días laborales)
+        dias_raw = data.getlist('dias_laborales') if hasattr(data, 'getlist') else []
+        dias_laborales = sorted({
+            int(d) for d in dias_raw
+            if str(d).strip().isdigit() and 0 <= int(d) <= 6
+        }) or [0, 1, 2, 3, 4, 5]
+        turno.dias_laborales = dias_laborales
+
         turno.jornada_diaria_horas = Decimal(str(data.get('jornada_diaria_horas') or '8.00'))
-        turno.jornada_semanal_horas = (turno.jornada_diaria_horas * Decimal('6.00')).quantize(Decimal('0.01'))
+        sem_raw = (data.get('jornada_semanal_horas') or '').strip()
+        if sem_raw:
+            turno.jornada_semanal_horas = Decimal(sem_raw).quantize(Decimal('0.01'))
+        else:
+            turno.jornada_semanal_horas = (turno.jornada_diaria_horas * Decimal(str(len(dias_laborales)))).quantize(Decimal('0.01'))
         turno.inicio_semana = int(data.get('inicio_semana') or 0)
         turno.tiempo_comida_minutos = int(data.get('tiempo_comida_minutos') or 60)
         turno.comida_computable = data.get('comida_computable') in ('true', '1', 'on', True)
@@ -58,6 +71,26 @@ def guardar_tipo_turno_ajax(request):
         turno.tolerancia_salida_minutos = int(data.get('tolerancia_salida_minutos') or 0)
 
         turno.save()
+
+        # Registrar / actualizar vigencia de jornada por fecha (transición gradual 48h -> 40h)
+        vig_raw = (data.get('fecha_inicio_vigencia') or '').strip()
+        try:
+            fecha_vig = datetime.strptime(vig_raw, '%Y-%m-%d').date() if vig_raw else timezone.localdate()
+        except ValueError:
+            fecha_vig = timezone.localdate()
+
+        VigenciaJornadaLaboral.objects.update_or_create(
+            empresa=empresa_actual,
+            tipo_turno=turno,
+            fecha_inicio_vigencia=fecha_vig,
+            defaults={
+                'jornada_diaria_horas': turno.jornada_diaria_horas,
+                'jornada_semanal_horas': turno.jornada_semanal_horas,
+                'dias_laborales': turno.dias_laborales,
+                'registrado_por': request.user,
+            }
+        )
+
         return JsonResponse({
             'success': True,
             'message': f'Tipo de turno "{turno.nombre}" guardado correctamente.',
@@ -68,6 +101,7 @@ def guardar_tipo_turno_ajax(request):
                 'hora_salida': turno.hora_salida.strftime('%H:%M') if hasattr(turno.hora_salida, 'strftime') else str(turno.hora_salida),
                 'jornada_diaria': float(turno.jornada_diaria_horas),
                 'jornada_semanal': float(turno.jornada_semanal_horas),
+                'dias_laborales': turno.dias_laborales,
             }
         })
     except Exception as e:
@@ -81,6 +115,7 @@ def obtener_tipo_turno_json(request, id):
     """Retorna los datos de un tipo de turno en JSON para rellenar el modal."""
     empresa_actual = get_empresa_actual(request)
     turno = get_object_or_404(TipoTurno, id=id, empresa=empresa_actual)
+    vigencia_actual = turno.vigencias.order_by('-fecha_inicio_vigencia', '-id').first()
     return JsonResponse({
         'success': True,
         'id': turno.id,
@@ -93,6 +128,8 @@ def obtener_tipo_turno_json(request, id):
         'hora_salida': turno.hora_salida.strftime('%H:%M') if hasattr(turno.hora_salida, 'strftime') else str(turno.hora_salida),
         'jornada_diaria_horas': str(turno.jornada_diaria_horas),
         'jornada_semanal_horas': str(turno.jornada_semanal_horas),
+        'dias_laborales': sorted(turno.dias_laborales_set),
+        'fecha_inicio_vigencia': vigencia_actual.fecha_inicio_vigencia.strftime('%Y-%m-%d') if vigencia_actual else timezone.localdate().strftime('%Y-%m-%d'),
         'inicio_semana': turno.inicio_semana,
         'tiempo_comida_minutos': turno.tiempo_comida_minutos,
         'comida_computable': turno.comida_computable,

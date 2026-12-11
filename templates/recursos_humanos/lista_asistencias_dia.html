@@ -370,6 +370,7 @@
                                             </div>
                                             <div id="regEmpFotoContenedor"></div>
                                             <div id="regEmpFotoFecha" class="text-muted mb-2 d-none" style="font-size: 0.74rem;"></div>
+                                            <div id="regEmpConsentimientoBox" class="p-2 px-3 rounded-3 bg-light border small text-muted mb-2 d-none" style="font-size: 0.72rem;"></div>
                                         </div>
                                         {% if granular_hr_perms.empleados.editar_asistencias %}
                                         <div class="pt-2 border-top mt-2">
@@ -685,6 +686,16 @@ function abrirModalRegistroEmpleado(empId, fechaIso, pestanaInicial) {
             fechaFotoEl.classList.remove('d-none');
         } else {
             fechaFotoEl.classList.add('d-none');
+        }
+
+        const consentBox = document.getElementById('regEmpConsentimientoBox');
+        if (consentBox) {
+            if (emp.consentimiento_biometrico_aceptado) {
+                consentBox.innerHTML = `<i class="bi bi-shield-check text-success me-1"></i><strong>Aviso de Privacidad Aceptado</strong> (${escaparHtml(emp.consentimiento_biometrico_version || 'LFPDPPP')})<br><span class="text-muted">Fecha: ${escaparHtml(emp.consentimiento_biometrico_fecha || '--')} · IP: ${escaparHtml(emp.consentimiento_biometrico_ip || '--')}</span>`;
+            } else {
+                consentBox.innerHTML = `<i class="bi bi-shield-exclamation text-warning me-1"></i>Aviso de privacidad biométrico pendiente de aceptación.`;
+            }
+            consentBox.classList.remove('d-none');
         }
 
         const btnRostro = document.getElementById('btnRestablecerRostroModal');

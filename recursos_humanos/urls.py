@@ -13,6 +13,7 @@ urlpatterns = [
     path('empleados/turnos/obtener/<int:id>/', views.obtener_tipo_turno_json, name='obtener_tipo_turno_json'),
     path('empleados/turnos/eliminar/<int:id>/', views.eliminar_tipo_turno_ajax, name='eliminar_tipo_turno_ajax'),
     path('empleados/<int:id>/asistencias/', views.asistencias_empleado_detalle, name='asistencias_empleado_detalle'),
+    path('empleados/<int:id>/asistencias/acuse-stps/', views.acuse_jornada_stps, name='acuse_jornada_stps'),
     path('empleados/<int:id>/asistencias/registro-info/', views.obtener_registro_empleado_json, name='obtener_registro_empleado_json'),
     path('empleados/<int:id>/asistencias/obtener/', views.obtener_asistencia_dia_json, name='obtener_asistencia_dia_json'),
     path('empleados/<int:id>/asistencias/crear/', views.crear_asistencia_dia_ajax, name='crear_asistencia_dia_ajax'),

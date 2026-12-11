@@ -456,6 +456,38 @@
     </div>
 </div>
 
+<!-- MODAL AVISO DE PRIVACIDAD BIOMÉTRICO (LFPDPPP) -->
+<div class="modal fade" id="modalAvisoPrivacidadBiometrico" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-shield-lock-fill me-2" style="color: #00b8b9;"></i>Aviso de Privacidad Biométrico
+                    </h6>
+                    <small class="text-muted">Consentimiento expreso conforme a la LFPDPPP ({{ aviso_biometrico_version }})</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-3 p-md-4">
+                <div class="bg-white border rounded-3 p-3 mb-3 small text-dark" style="max-height: 300px; overflow-y: auto; white-space: pre-line; line-height: 1.55; font-size: 0.78rem;">{{ aviso_biometrico_texto }}</div>
+                <div class="form-check bg-white border rounded-3 p-3 ps-5 mb-0">
+                    <input class="form-check-input" type="checkbox" id="chkAceptoAvisoBiometrico" onchange="toggleBtnAceptarAvisoBiometrico()">
+                    <label class="form-check-label small fw-semibold text-dark" for="chkAceptoAvisoBiometrico" style="cursor: pointer;">
+                        He leído íntegramente el Aviso de Privacidad Integral y otorgo mi consentimiento expreso y por escrito (Art. 9 LFPDPPP) para el tratamiento de mis datos biométricos faciales y de geolocalización exclusivamente para control de asistencia laboral.
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-3">
+                <button type="button" class="btn btn-light text-secondary btn-sm border px-3" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn text-white btn-sm px-4 fw-bold shadow-sm" id="btnAceptarAvisoBiometrico" style="background-color: #00b8b9; border-color: #00b8b9;" disabled onclick="confirmarAvisoPrivacidadBiometrico()">
+                    <i class="bi bi-check-circle me-1"></i> Aceptar y Continuar a Registro Facial
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL DETALLE DE SENSOR (UBICACIÓN / TELÉFONO / ROSTRO) -->
 <div class="modal fade" id="modalDetalleSensor" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
@@ -645,6 +677,8 @@
 
 <script>
     const TIENE_ROSTRO_REGISTRADO = {% if tiene_rostro_registrado %}true{% else %}false{% endif %};
+    let CONSENTIMIENTO_BIOMETRICO_ACEPTADO = {% if consentimiento_biometrico_aceptado %}true{% else %}false{% endif %};
+    let pendingChecadaAfterAviso = null;
     const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
 
     let streamCamara = null;
@@ -1000,6 +1034,39 @@
             return;
         }
 
+        if (!TIENE_ROSTRO_REGISTRADO || !CONSENTIMIENTO_BIOMETRICO_ACEPTADO) {
+            pendingChecadaAfterAviso = { tipo, coords };
+            const chk = document.getElementById('chkAceptoAvisoBiometrico');
+            const btn = document.getElementById('btnAceptarAvisoBiometrico');
+            if (chk) chk.checked = false;
+            if (btn) btn.disabled = true;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAvisoPrivacidadBiometrico')).show();
+            return;
+        }
+
+        await _abrirCamaraChecada(tipo);
+    }
+
+    function toggleBtnAceptarAvisoBiometrico() {
+        const chk = document.getElementById('chkAceptoAvisoBiometrico');
+        const btn = document.getElementById('btnAceptarAvisoBiometrico');
+        if (btn) btn.disabled = !(chk && chk.checked);
+    }
+
+    async function confirmarAvisoPrivacidadBiometrico() {
+        const chk = document.getElementById('chkAceptoAvisoBiometrico');
+        if (!chk || !chk.checked) return;
+        CONSENTIMIENTO_BIOMETRICO_ACEPTADO = true;
+        const modalAviso = bootstrap.Modal.getInstance(document.getElementById('modalAvisoPrivacidadBiometrico'));
+        if (modalAviso) modalAviso.hide();
+        const pending = pendingChecadaAfterAviso;
+        pendingChecadaAfterAviso = null;
+        if (pending && pending.tipo) {
+            await _abrirCamaraChecada(pending.tipo);
+        }
+    }
+
+    async function _abrirCamaraChecada(tipo) {
         // Entrada / Salida laboral: abrir verificación facial + prueba de vida
         const modalEl = document.getElementById('modalCamaraChecada');
         const titulo = document.getElementById('tituloModalCamara');
@@ -1406,6 +1473,9 @@
         }
         if (livenessVerified) {
             formData.append('liveness_verified', '1');
+        }
+        if (CONSENTIMIENTO_BIOMETRICO_ACEPTADO) {
+            formData.append('consentimiento_biometrico_aceptado', '1');
         }
 
         try {

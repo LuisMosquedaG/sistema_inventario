@@ -192,6 +192,37 @@ class Empleado(models.Model):
         null=True,
         verbose_name="Fecha de Registro Facial"
     )
+    consentimiento_biometrico_aceptado = models.BooleanField(
+        default=False,
+        verbose_name="Consentimiento Biométrico Aceptado"
+    )
+    consentimiento_biometrico_fecha = models.DateTimeField(
+        blank=True,
+        null=True,
+        verbose_name="Fecha de Aceptación Biométrica"
+    )
+    consentimiento_biometrico_ip = models.GenericIPAddressField(
+        blank=True,
+        null=True,
+        verbose_name="IP de Aceptación Biométrica"
+    )
+    consentimiento_biometrico_user_agent = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name="Dispositivo / Navegador de Aceptación Biométrica"
+    )
+    consentimiento_biometrico_version = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        verbose_name="Versión del Aviso Biométrico"
+    )
+    consentimiento_biometrico_texto = models.TextField(
+        blank=True,
+        default='',
+        verbose_name="Texto del Aviso de Privacidad Aceptado"
+    )
 
     def __str__(self):
         return f"{self.num_empleado} - {self.nombre} {self.apellido_paterno}"
@@ -1389,6 +1420,10 @@ def eliminar_archivo_fisico_expediente_empleado(sender, instance, **kwargs):
             pass
 
 
+def _default_dias_laborales():
+    return [0, 1, 2, 3, 4, 5]
+
+
 class ConfiguracionJornadaLaboral(models.Model):
     """Parámetros por empresa para cálculo de horas ordinarias y extras en reportes de asistencia."""
     PERIODO_ACUMULACION_CHOICES = [
@@ -1460,15 +1495,26 @@ class ConfiguracionJornadaLaboral(models.Model):
         default=10,
         verbose_name="Minutos de tolerancia",
     )
+    dias_laborales = models.JSONField(
+        default=_default_dias_laborales,
+        verbose_name="Días laborales",
+    )
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Configuración de Jornada Laboral"
         verbose_name_plural = "Configuraciones de Jornadas Laborales"
 
+    @property
+    def dias_laborales_set(self):
+        vals = self.dias_laborales if isinstance(self.dias_laborales, list) else [0, 1, 2, 3, 4, 5]
+        parsed = {int(d) for d in vals if str(d).isdigit() and 0 <= int(d) <= 6}
+        return parsed or {0, 1, 2, 3, 4, 5}
+
     def save(self, *args, **kwargs):
-        if self.jornada_total_diaria is not None:
-            self.horas_ordinarias_semanales = (self.jornada_total_diaria * Decimal('6.00')).quantize(Decimal('0.01'))
+        if self.horas_ordinarias_semanales is None and self.jornada_total_diaria is not None:
+            dias_cnt = max(1, len(self.dias_laborales_set))
+            self.horas_ordinarias_semanales = (self.jornada_total_diaria * Decimal(str(dias_cnt))).quantize(Decimal('0.01'))
         self.periodo_acumulacion = 'semanal'
         super().save(*args, **kwargs)
 
@@ -1522,6 +1568,7 @@ class TipoTurno(models.Model):
     # 4. Control de asistencia
     tolerancia_entrada_minutos = models.PositiveIntegerField(default=10, verbose_name="Tolerancia entrada (Minutos)")
     tolerancia_salida_minutos = models.PositiveIntegerField(default=0, verbose_name="Tolerancia salida (Minutos)")
+    dias_laborales = models.JSONField(default=_default_dias_laborales, verbose_name="Días laborales")
 
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
@@ -1531,15 +1578,66 @@ class TipoTurno(models.Model):
         verbose_name_plural = "Tipos de Turno"
         ordering = ['nombre']
 
+    @property
+    def dias_laborales_set(self):
+        vals = self.dias_laborales if isinstance(self.dias_laborales, list) else [0, 1, 2, 3, 4, 5]
+        parsed = {int(d) for d in vals if str(d).isdigit() and 0 <= int(d) <= 6}
+        return parsed or {0, 1, 2, 3, 4, 5}
+
     def save(self, *args, **kwargs):
-        if self.jornada_diaria_horas is not None:
-            self.jornada_semanal_horas = (self.jornada_diaria_horas * Decimal('6.00')).quantize(Decimal('0.01'))
+        if self.jornada_semanal_horas is None and self.jornada_diaria_horas is not None:
+            dias_cnt = max(1, len(self.dias_laborales_set))
+            self.jornada_semanal_horas = (self.jornada_diaria_horas * Decimal(str(dias_cnt))).quantize(Decimal('0.01'))
         super().save(*args, **kwargs)
 
     def __str__(self):
         ent = self.hora_entrada.strftime('%H:%M') if hasattr(self.hora_entrada, 'strftime') else str(self.hora_entrada)
         sal = self.hora_salida.strftime('%H:%M') if hasattr(self.hora_salida, 'strftime') else str(self.hora_salida)
         return f"{self.nombre} ({ent} - {sal})"
+
+
+class VigenciaJornadaLaboral(models.Model):
+    """Historial con fecha de vigencia para la transición gradual de jornada semanal (48h -> 40h)."""
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='vigencias_jornada', verbose_name="Empresa")
+    tipo_turno = models.ForeignKey(
+        TipoTurno,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='vigencias',
+        verbose_name="Tipo de Turno",
+    )
+    fecha_inicio_vigencia = models.DateField(db_index=True, verbose_name="Vigente desde")
+    jornada_diaria_horas = models.DecimalField(max_digits=5, decimal_places=2, verbose_name="Jornada diaria (Horas)")
+    jornada_semanal_horas = models.DecimalField(max_digits=5, decimal_places=2, verbose_name="Jornada semanal (Horas)")
+    dias_laborales = models.JSONField(default=_default_dias_laborales, verbose_name="Días laborales")
+    registrado_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vigencias_jornada_registradas',
+        verbose_name="Registrado por",
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Vigencia de Jornada Laboral"
+        verbose_name_plural = "Vigencias de Jornada Laboral"
+        ordering = ['-fecha_inicio_vigencia', '-id']
+        indexes = [
+            models.Index(fields=['empresa', 'tipo_turno', 'fecha_inicio_vigencia']),
+        ]
+
+    @property
+    def dias_laborales_set(self):
+        vals = self.dias_laborales if isinstance(self.dias_laborales, list) else [0, 1, 2, 3, 4, 5]
+        parsed = {int(d) for d in vals if str(d).isdigit() and 0 <= int(d) <= 6}
+        return parsed or {0, 1, 2, 3, 4, 5}
+
+    def __str__(self):
+        target = self.tipo_turno.nombre if self.tipo_turno else "General"
+        return f"{target} ({self.jornada_semanal_horas}h desde {self.fecha_inicio_vigencia:%d/%m/%Y})"
 
 
 class AusenciaEmpleado(models.Model):
