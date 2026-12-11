@@ -3908,33 +3908,17 @@ def crear_asistencia_dia_ajax(request, id):
     })
 
 
-@login_required(login_url='/login/')
-@_require_any_hr_permission([
-    ('empleados', 'ver_asistencias'),
-    ('empleados', 'exportar_excel_asistencias'),
-    ('asistencias', 'ver'),
-    ('asistencias', 'exportador_asistencias'),
-])
-def acuse_jornada_stps(request, id):
-    """Expediente y Acuse de Registro de Jornada para Inspección STPS (Art. 804 LFT)."""
-    empresa_actual = get_empresa_actual(request)
-    empleado = get_object_or_404(
-        Empleado.objects.select_related('sucursal', 'contratista', 'tipo_turno'),
-        id=id,
-        empresa=empresa_actual,
-    )
-
-    fecha_inicio, fecha_fin = _parsear_rango_fechas(request)
+def _construir_contexto_acuse_stps(empresa_actual, empleado, fecha_inicio, fecha_fin):
+    """Construye el diccionario de contexto del Acuse STPS para un empleado y rango de fechas."""
     fecha_alta = empleado.fecha_ingreso or empleado.fecha_antiguedad
-    if fecha_alta and fecha_inicio < fecha_alta:
-        fecha_inicio = fecha_alta
+    f_ini = max(fecha_inicio, fecha_alta) if fecha_alta and fecha_inicio < fecha_alta else fecha_inicio
 
     registros_qs = AsistenciaEmpleado.objects.filter(
         empresa=empresa_actual,
         empleado=empleado,
-        fecha__gte=fecha_inicio,
+        fecha__gte=f_ini,
         fecha__lte=fecha_fin,
-    ).order_by('fecha', 'fecha_hora') if fecha_inicio <= fecha_fin else AsistenciaEmpleado.objects.none()
+    ).order_by('fecha', 'fecha_hora') if f_ini <= fecha_fin else AsistenciaEmpleado.objects.none()
 
     resumen_dias, total_segundos = _agrupar_asistencias_por_dia(registros_qs)
     config_jornada = ConfiguracionJornadaLaboral.para_empresa(empresa_actual)
@@ -3944,18 +3928,19 @@ def acuse_jornada_stps(request, id):
     resumen_map = {d['fecha']: d for d in resumen_dias}
 
     ausencias_map = {}
-    aus_qs = AusenciaEmpleado.objects.filter(
-        empresa=empresa_actual,
-        empleado=empleado,
-        fecha_inicio__lte=fecha_fin,
-        fecha_fin__gte=fecha_inicio,
-    ).order_by('fecha_inicio', 'id')
-    for aus in aus_qs:
-        cur_a = max(fecha_inicio, aus.fecha_inicio)
-        end_a = min(fecha_fin, aus.fecha_fin)
-        while cur_a <= end_a:
-            ausencias_map[cur_a] = aus.get_tipo_display()
-            cur_a += timedelta(days=1)
+    if f_ini <= fecha_fin:
+        aus_qs = AusenciaEmpleado.objects.filter(
+            empresa=empresa_actual,
+            empleado=empleado,
+            fecha_inicio__lte=fecha_fin,
+            fecha_fin__gte=f_ini,
+        ).order_by('fecha_inicio', 'id')
+        for aus in aus_qs:
+            cur_a = max(f_ini, aus.fecha_inicio)
+            end_a = min(fecha_fin, aus.fecha_fin)
+            while cur_a <= end_a:
+                ausencias_map[cur_a] = aus.get_tipo_display()
+                cur_a += timedelta(days=1)
 
     dias_semana = {0: 'Lunes', 1: 'Martes', 2: 'Miércoles', 3: 'Jueves', 4: 'Viernes', 5: 'Sábado', 6: 'Domingo'}
     vig_cache = {}
@@ -3967,10 +3952,9 @@ def acuse_jornada_stps(request, id):
     dias_descanso = 0
     dias_ausencia = 0
     dias_falta = 0
-
     hoy = timezone.localdate()
 
-    cursor = fecha_inicio
+    cursor = f_ini
     while cursor <= fecha_fin:
         dia_info = resumen_map.get(cursor)
         _, _, dias_lab_set = _resolver_regla_jornada_fecha(
@@ -4060,16 +4044,16 @@ def acuse_jornada_stps(request, id):
             empresa=empresa_actual,
             empleado=empleado,
             estado='aprobada',
-            fecha_destino__gte=fecha_inicio,
+            fecha_destino__gte=f_ini,
             fecha_destino__lte=fecha_fin,
         ).order_by('fecha_destino', 'id')
-    )
+    ) if f_ini <= fecha_fin else []
 
-    return render(request, 'recursos_humanos/acuse_jornada_stps.html', {
+    return {
         'empresa': empresa_actual,
         'empleado': empleado,
         'turno_emp': turno_emp,
-        'fecha_inicio': fecha_inicio,
+        'fecha_inicio': f_ini,
         'fecha_fin': fecha_fin,
         'filas_stps': filas_stps,
         'solicitudes_aprobadas': solicitudes_aprobadas,
@@ -4083,5 +4067,296 @@ def acuse_jornada_stps(request, id):
             'total_extras': _fmt_horas_jornada(total_ext_sec),
         },
         'generado_en': timezone.localtime(),
-    })
+    }
+
+
+def _generar_docx_acuse_stps(ctx):
+    """Genera los bytes de un documento Word (.docx) con el Acuse de Jornada STPS para un trabajador."""
+    from docx import Document
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt, RGBColor
+
+    def _set_cell_bg(cell, hex_color):
+        tcPr = cell._tc.get_or_add_tcPr()
+        shd = OxmlElement('w:shd')
+        shd.set(qn('w:val'), 'clear')
+        shd.set(qn('w:color'), 'auto')
+        shd.set(qn('w:fill'), hex_color)
+        tcPr.append(shd)
+
+    doc = Document()
+    for sec in doc.sections:
+        sec.top_margin = Inches(0.55)
+        sec.bottom_margin = Inches(0.55)
+        sec.left_margin = Inches(0.55)
+        sec.right_margin = Inches(0.55)
+
+    empresa = ctx['empresa']
+    empleado = ctx['empleado']
+    turno_emp = ctx['turno_emp']
+    resumen = ctx['resumen']
+    nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip()
+
+    p_tit = doc.add_paragraph()
+    p_tit.paragraph_format.space_after = Pt(2)
+    r_tit = p_tit.add_run("EXPEDIENTE Y ACUSE DE REGISTRO DE JORNADA LABORAL")
+    r_tit.bold = True
+    r_tit.font.size = Pt(13)
+    r_tit.font.color.rgb = RGBColor(0x1A, 0x25, 0x2F)
+
+    p_sub = doc.add_paragraph()
+    p_sub.paragraph_format.space_after = Pt(6)
+    r_sub = p_sub.add_run(
+        f"{empresa.nombre} | RFC: {empresa.rfc or '--'} | "
+        f"Periodo: {ctx['fecha_inicio']:%d/%m/%Y} al {ctx['fecha_fin']:%d/%m/%Y}"
+    )
+    r_sub.font.size = Pt(9)
+    r_sub.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
+
+    def _add_section(title_txt):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(8)
+        p.paragraph_format.space_after = Pt(4)
+        r = p.add_run(title_txt)
+        r.bold = True
+        r.font.size = Pt(10)
+        r.font.color.rgb = RGBColor(0x00, 0x8B, 0x8C)
+
+    # 1. Datos del trabajador y privacidad
+    _add_section("1. DATOS DEL TRABAJADOR Y EVIDENCIA BIOMÉTRICA (LFPDPPP)")
+    t_info = doc.add_table(rows=4, cols=2)
+    t_info.style = 'Table Grid'
+    turno_txt = f"{turno_emp.nombre} ({turno_emp.jornada_diaria_horas}h/día, {turno_emp.jornada_semanal_horas}h/sem)" if turno_emp else "Jornada General"
+    consent_txt = (
+        f"Aceptado ({empleado.consentimiento_biometrico_version or 'LFPDPPP'}) - "
+        f"{timezone.localtime(empleado.consentimiento_biometrico_fecha):%d/%m/%Y %H:%M}"
+        if empleado.consentimiento_biometrico_aceptado and empleado.consentimiento_biometrico_fecha
+        else ("Aceptado" if empleado.consentimiento_biometrico_aceptado else "Pendiente")
+    )
+    info_rows = [
+        (f"Nombre: {nombre_emp}", f"No. Empleado: {empleado.num_empleado or '--'}"),
+        (f"CURP: {empleado.curp or '--'} | NSS: {empleado.nss or '--'}", f"Puesto / Área: {empleado.puesto or '--'} / {empleado.departamento or '--'}"),
+        (f"Fecha Ingreso: {empleado.fecha_ingreso:%d/%m/%Y}" if empleado.fecha_ingreso else "Fecha Ingreso: --", f"Turno: {turno_txt}"),
+        (f"Aviso Privacidad Biométrico: {consent_txt}", f"IP / Dispositivo: {empleado.consentimiento_biometrico_ip or '--'} / {empleado.dispositivo_nombre or '--'}"),
+    ]
+    for idx, (c1, c2) in enumerate(info_rows):
+        for col_i, txt in enumerate((c1, c2)):
+            cell = t_info.rows[idx].cells[col_i]
+            _set_cell_bg(cell, "F8FAFC")
+            run = cell.paragraphs[0].add_run(txt)
+            run.font.size = Pt(8.5)
+
+    # 2. Resumen consolidado
+    _add_section("2. RESUMEN CONSOLIDADO DEL PERIODO")
+    t_res = doc.add_table(rows=2, cols=6)
+    t_res.style = 'Table Grid'
+    res_headers = ["Laborados", "Descansos", "Ausencias", "Faltas", "Horas Netas", "Ord. / Extras"]
+    res_vals = [
+        str(resumen['dias_laborados']),
+        str(resumen['dias_descanso']),
+        str(resumen['dias_ausencia']),
+        str(resumen['dias_falta']),
+        resumen['total_netas'],
+        f"{resumen['total_ordinarias']} / {resumen['total_extras']}",
+    ]
+    for i, h in enumerate(res_headers):
+        c = t_res.rows[0].cells[i]
+        _set_cell_bg(c, "1A252F")
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(h)
+        r.bold = True
+        r.font.size = Pt(8)
+        r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+        cv = t_res.rows[1].cells[i]
+        pv = cv.paragraphs[0]
+        pv.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        rv = pv.add_run(res_vals[i])
+        rv.bold = True
+        rv.font.size = Pt(8.5)
+
+    # 3. Bitácora diaria
+    _add_section("3. BITÁCORA DIARIA DE ASISTENCIAS Y TIEMPOS")
+    headers_dia = ["Fecha", "Día", "Estatus", "Entrada", "Sal. Comer", "Reg. Comer", "Salida", "Netas", "Ord.", "Ext."]
+    t_dia = doc.add_table(rows=1, cols=len(headers_dia))
+    t_dia.style = 'Table Grid'
+    t_dia.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for i, h in enumerate(headers_dia):
+        c = t_dia.rows[0].cells[i]
+        _set_cell_bg(c, "00B8B9")
+        p = c.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(h)
+        r.bold = True
+        r.font.size = Pt(7.5)
+        r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+    for f in ctx['filas_stps']:
+        row_cells = t_dia.add_row().cells
+        vals = [
+            f['fecha'].strftime('%d/%m/%Y'),
+            f['dia_nombre'],
+            f['estatus'],
+            f['entrada'],
+            f['salida_comer'],
+            f['regreso_comer'],
+            f['salida'],
+            f['horas_netas'],
+            f['horas_ord'],
+            f['horas_ext'],
+        ]
+        bg = "F1F5F9" if f['tipo_fila'] in ('ausencia', 'descanso') else ("FFF5F5" if f['tipo_fila'] == 'falta' else None)
+        for i, val in enumerate(vals):
+            if bg:
+                _set_cell_bg(row_cells[i], bg)
+            p = row_cells[i].paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(val)
+            r.font.size = Pt(7.5)
+            if f['tipo_fila'] in ('ausencia', 'descanso'):
+                r.italic = True
+                r.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+            elif f['tipo_fila'] == 'falta':
+                r.font.color.rgb = RGBColor(0xC9, 0x2A, 0x2A)
+
+    # 4. Modificaciones aprobadas
+    if ctx['solicitudes_aprobadas']:
+        _add_section("4. BITÁCORA DE MODIFICACIONES / ALTAS APROBADAS")
+        t_sol = doc.add_table(rows=1, cols=5)
+        t_sol.style = 'Table Grid'
+        for i, h in enumerate(["Jornada", "Solicitante", "Aprobación", "Cambios Autorizados", "Firma / Biometría"]):
+            c = t_sol.rows[0].cells[i]
+            _set_cell_bg(c, "1A252F")
+            p = c.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r = p.add_run(h)
+            r.bold = True
+            r.font.size = Pt(7.5)
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        for sol in ctx['solicitudes_aprobadas']:
+            rc = t_sol.add_row().cells
+            cambios_txt = "\n".join(
+                f"{ch.get('campo', '')}: {ch.get('antes') or 'Sin registro'} -> {ch.get('despues') or 'Sin registro'}"
+                for ch in (sol.resumen_cambios or [])
+            ) or "--"
+            if sol.notas_observaciones:
+                cambios_txt += f"\nNota: {sol.notas_observaciones}"
+            resp_txt = timezone.localtime(sol.respondido_en).strftime('%d/%m/%Y %H:%M') if sol.respondido_en else '--'
+            bio_txt = f"Facial OK ({sol.similitud_facial:.0f}%)" if sol.verificacion_facial_aprobada and sol.similitud_facial else ("Facial OK" if sol.verificacion_facial_aprobada else "Electrónica")
+            for i, val in enumerate([sol.fecha_destino.strftime('%d/%m/%Y'), sol.solicitante_nombre or 'RH', resp_txt, cambios_txt, bio_txt]):
+                r = rc[i].paragraphs[0].add_run(val)
+                r.font.size = Pt(7.5)
+            if sol.firma_colaborador:
+                try:
+                    p_img = rc[4].add_paragraph()
+                    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    p_img.add_run().add_picture(sol.firma_colaborador.path, width=Inches(1.0))
+                except Exception:
+                    pass
+
+    # 5. Firmas
+    p_conf = doc.add_paragraph()
+    p_conf.paragraph_format.space_before = Pt(10)
+    p_conf.paragraph_format.space_after = Pt(18)
+    r_conf = p_conf.add_run(
+        f"Manifestación de Conformidad: El trabajador {nombre_emp} manifiesta haber revisado el presente registro "
+        f"de jornada del {ctx['fecha_inicio']:%d/%m/%Y} al {ctx['fecha_fin']:%d/%m/%Y}, reconociendo la veracidad de los "
+        "registros asentados."
+    )
+    r_conf.font.size = Pt(8)
+
+    t_sig = doc.add_table(rows=1, cols=2)
+    t_sig.alignment = WD_TABLE_ALIGNMENT.CENTER
+    p1 = t_sig.rows[0].cells[0].paragraphs[0]
+    p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p1.add_run(f"\n______________________________\n{nombre_emp}\nFirma de Conformidad del Trabajador").font.size = Pt(8.5)
+    p2 = t_sig.rows[0].cells[1].paragraphs[0]
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p2.add_run(f"\n______________________________\n{empresa.nombre}\nRecursos Humanos / Representante Patronal").font.size = Pt(8.5)
+
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+@login_required(login_url='/login/')
+@_require_any_hr_permission([
+    ('empleados', 'ver_asistencias'),
+    ('empleados', 'exportar_excel_asistencias'),
+    ('asistencias', 'ver'),
+    ('asistencias', 'exportador_asistencias'),
+])
+def acuse_jornada_stps(request, id):
+    """Expediente y Acuse de Registro de Jornada para Inspección STPS (Art. 804 LFT)."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(
+        Empleado.objects.select_related('sucursal', 'contratista', 'tipo_turno'),
+        id=id,
+        empresa=empresa_actual,
+    )
+    fecha_inicio, fecha_fin = _parsear_rango_fechas(request)
+    ctx = _construir_contexto_acuse_stps(empresa_actual, empleado, fecha_inicio, fecha_fin)
+    return render(request, 'recursos_humanos/acuse_jornada_stps.html', ctx)
+
+
+@login_required(login_url='/login/')
+@_require_any_hr_permission([
+    ('asistencias', 'ver'),
+    ('asistencias', 'exportador_asistencias'),
+    ('empleados', 'exportar_excel_asistencias'),
+])
+def exportar_acuse_stps_contratista_zip(request):
+    """Genera 1 documento Word (.docx) de Acuse STPS por cada trabajador del contratista/periodo y los descarga en ZIP."""
+    import re as _re
+    import zipfile
+    from django.db.models import Q
+
+    empresa_actual = get_empresa_actual(request)
+    fecha_inicio, fecha_fin = _parsear_rango_fechas(request)
+    contratista_id = (request.GET.get('contratista_id') or '').strip()
+
+    empleados_qs = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado__in=_ESTADOS_REPORTE_PERMITIDOS,
+    ).select_related('sucursal', 'contratista', 'tipo_turno').order_by('nombre', 'apellido_paterno', 'apellido_materno')
+
+    etiqueta_ct = 'Todos_Contratistas'
+    if contratista_id and contratista_id != 'todos':
+        contratista_obj = get_object_or_404(Contratista, id=contratista_id, empresa=empresa_actual)
+        empleados_qs = empleados_qs.filter(contratista=contratista_obj)
+        etiqueta_ct = _re.sub(r'[^A-Za-z0-9_-]+', '_', contratista_obj.nombre_razon_social).strip('_') or 'Contratista'
+
+    # Filtrar empleados que ya estaban laborando en el periodo consultado (según fecha_ingreso / antigüedad)
+    empleados_qs = empleados_qs.filter(
+        Q(fecha_ingreso__isnull=True, fecha_antiguedad__isnull=True)
+        | Q(fecha_ingreso__lte=fecha_fin)
+        | Q(fecha_ingreso__isnull=True, fecha_antiguedad__lte=fecha_fin)
+    )
+
+    empleados_list = list(empleados_qs)
+    if not empleados_list:
+        messages.warning(request, 'No se encontraron empleados vigentes para el contratista y periodo seleccionados.')
+        return redirect('lista_asistencias_dia')
+
+    zip_buffer = BytesIO()
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for emp in empleados_list:
+            ctx = _construir_contexto_acuse_stps(empresa_actual, emp, fecha_inicio, fecha_fin)
+            docx_bytes = _generar_docx_acuse_stps(ctx)
+            nombre_limpio = _re.sub(
+                r'[^A-Za-z0-9_-]+',
+                '_',
+                f"{emp.num_empleado or emp.id}_{emp.nombre}_{emp.apellido_paterno}".strip()
+            ).strip('_')
+            zf.writestr(f"Acuse_STPS_{nombre_limpio}.docx", docx_bytes)
+
+    zip_buffer.seek(0)
+    filename = f"Acuses_STPS_{etiqueta_ct}_{fecha_inicio:%Y%m%d}_{fecha_fin:%Y%m%d}.zip"
+    resp = HttpResponse(zip_buffer.getvalue(), content_type='application/zip')
+    resp['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return resp
 

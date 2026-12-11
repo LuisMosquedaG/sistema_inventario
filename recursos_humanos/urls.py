@@ -30,6 +30,7 @@ urlpatterns = [
     path('asistencias/ausencias/exportar/', views.exportar_ausencias_excel, name='exportar_ausencias_excel'),
     path('asistencias/exportar-contratista/', views.exportar_asistencias_contratista_excel, name='exportar_asistencias_contratista_excel'),
     path('asistencias/exportar-empresa/', views.exportar_asistencias_contratista_excel, name='exportar_asistencias_empresa_excel'),
+    path('asistencias/acuse-stps-zip/', views.exportar_acuse_stps_contratista_zip, name='exportar_acuse_stps_contratista_zip'),
     path('asistencias/portal/', views.portal_asistencias_empleado, name='portal_asistencias_empleado'),
     path('asistencias/portal/registrar/', views.registrar_asistencia_ajax, name='registrar_asistencia_ajax'),
     path('asistencias/portal/comunicados/', views.portal_comunicados_empleado, name='portal_comunicados_empleado'),

@@ -128,6 +128,9 @@
             <a href="{% url 'ausencias_asistencias' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Ausencias (Vacaciones, Incapacidades, Permisos)">
                 <i class="bi bi-calendar-x me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Ausencias</span>
             </a>
+            <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalAcuseStpsContratista" title="Acuse STPS por Contratista (ZIP)">
+                <i class="bi bi-file-earmark-check me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Acuse STPS</span>
+            </button>
             {% if granular_hr_perms.asistencias.exportador_asistencias %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista" title="Exportar Reporte de Asistencias">
                 <i class="bi bi-file-earmark-excel me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Asistencias</span>
@@ -512,6 +515,53 @@
                     <button type="button" class="btn btn-light btn-sm text-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-brand text-white btn-sm px-4 shadow-sm">
                         <i class="bi bi-download me-1"></i> Descargar Excel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Modal: Acuse STPS por Contratista / Empresa (ZIP) -->
+<div class="modal fade" id="modalAcuseStpsContratista" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sheet">
+        <div class="modal-content border-0">
+            <div class="modal-header border-bottom bg-light">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-file-earmark-check me-2" style="color: #00b8b9;"></i>Acuse STPS por Contratista
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="get" action="{% url 'exportar_acuse_stps_contratista_zip' %}">
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-4">
+                        Genera 1 documento de Acuse de Jornada STPS por cada trabajador vigente en el periodo seleccionado y descárgalos en un archivo ZIP.
+                    </p>
+                    <div class="mb-3">
+                        <label for="selectContratistaStps" class="form-label-custom">Contratista</label>
+                        <select name="contratista_id" id="selectContratistaStps" class="form-select">
+                            <option value="todos">-- Toda la Empresa (Todos los Trabajadores) --</option>
+                            {% for c in contratistas %}
+                            <option value="{{ c.id }}" {% if c.id|stringformat:'s' == filtros.contratista %}selected{% endif %}>
+                                {{ c.nombre_razon_social }}{% if c.rfc %} ({{ c.rfc }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label for="stps_zip_fecha_inicio" class="form-label-custom">Desde *</label>
+                            <input type="date" name="fecha_inicio" id="stps_zip_fecha_inicio" value="{{ filtros.fecha }}" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="stps_zip_fecha_fin" class="form-label-custom">Hasta *</label>
+                            <input type="date" name="fecha_fin" id="stps_zip_fecha_fin" value="{{ filtros.fecha }}" class="form-control" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 bg-white">
+                    <button type="button" class="btn btn-light btn-sm text-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn text-white btn-sm px-4 shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;">
+                        <i class="bi bi-file-earmark-zip me-1"></i> Descargar ZIP
                     </button>
                 </div>
             </form>
