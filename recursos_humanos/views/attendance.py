@@ -42,6 +42,7 @@ def _require_any_hr_permission(perm_pairs, json_response=False):
     return decorator
 from ..models import (
     AsistenciaEmpleado,
+    AusenciaEmpleado,
     ConfiguracionJornadaLaboral,
     Contratista,
     Empleado,
@@ -588,8 +589,22 @@ def registrar_asistencia_ajax(request):
         return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente en periodo de vacaciones.'}, status=403)
     if empleado.estado == 'incapacidades':
         return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente con incapacidad registrada.'}, status=403)
+    if empleado.estado == 'permiso':
+        return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente con permiso registrado.'}, status=403)
     if empleado.estado != 'activo':
         return JsonResponse({'success': False, 'error': 'Tu perfil de empleado no se encuentra activo.'}, status=403)
+
+    hoy_local_check = timezone.localdate()
+    ausencia_hoy = AusenciaEmpleado.objects.filter(
+        empleado=empleado,
+        fecha_inicio__lte=hoy_local_check,
+        fecha_fin__gte=hoy_local_check,
+    ).first()
+    if ausencia_hoy:
+        return JsonResponse({
+            'success': False,
+            'error': f'Tienes registrada una ausencia ({ausencia_hoy.get_tipo_display()}) para el día de hoy.',
+        }, status=403)
 
     tipo = (request.POST.get('tipo') or '').strip()
     tipos_validos = {k for k, _ in AsistenciaEmpleado.TIPO_REGISTRO_CHOICES}
@@ -914,11 +929,12 @@ def asistencias_empleado_detalle(request, id):
     })
 
 
-_ESTADOS_REPORTE_PERMITIDOS = ('activo', 'vacaciones', 'incapacidades')
+_ESTADOS_REPORTE_PERMITIDOS = ('activo', 'vacaciones', 'incapacidades', 'permiso')
 _ESTADOS_REPORTE_LABELS = {
     'activo': 'Activo',
     'vacaciones': 'Vacaciones',
     'incapacidades': 'Incapacidades',
+    'permiso': 'Permiso',
 }
 
 _ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS = [
@@ -1437,10 +1453,12 @@ def _render_libro_completo_asistencias(
     fill_brand = PatternFill(start_color="00B8B9", end_color="00B8B9", fill_type="solid")
     fill_sub = PatternFill(start_color="1A252F", end_color="1A252F", fill_type="solid")
     fill_corte = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
+    fill_ausencia_gris = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
     font_header = Font(bold=True, color="FFFFFF", size=10)
     font_title = Font(bold=True, size=13, color="1A252F")
     font_sub = Font(size=10, color="475569")
     font_cell = Font(size=10, color="1E293B")
+    font_ausencia_gris = Font(size=10, color="64748B", italic=True)
     font_corte = Font(bold=True, size=10, color="0F172A")
     thin_border = Border(
         left=Side(style='thin', color='CBD5E1'),
@@ -1495,6 +1513,22 @@ def _render_libro_completo_asistencias(
     fecha_ini_str = fecha_inicio.strftime("%d/%m/%Y") if fecha_inicio else "--"
     fecha_fin_str = fecha_fin.strftime("%d/%m/%Y") if fecha_fin else "--"
 
+    ausencias_por_emp = defaultdict(dict)
+    emp_ids_reporte = [emp.id for emp, _ in empleados_con_dias if getattr(emp, 'id', None)]
+    if emp_ids_reporte and fecha_inicio and fecha_fin:
+        aus_qs = AusenciaEmpleado.objects.filter(
+            empleado_id__in=emp_ids_reporte,
+            fecha_inicio__lte=fecha_fin,
+            fecha_fin__gte=fecha_inicio,
+        ).order_by('fecha_inicio', 'id')
+        for aus in aus_qs:
+            d_ini_a = max(fecha_inicio, aus.fecha_inicio)
+            d_fin_a = min(fecha_fin, aus.fecha_fin)
+            cur_a = d_ini_a
+            while cur_a <= d_fin_a:
+                ausencias_por_emp[aus.empleado_id][cur_a] = aus.tipo
+                cur_a += timedelta(days=1)
+
     for emp, resumen_dias in empleados_con_dias:
         estado_emp = (getattr(emp, 'estado', '') or '').strip().lower()
         if estado_emp not in _ESTADOS_REPORTE_PERMITIDOS:
@@ -1512,17 +1546,17 @@ def _render_libro_completo_asistencias(
             emp.departamento or '--',
             estado_display,
         ]
+        aus_dias_emp = ausencias_por_emp.get(emp.id, {})
+        turno_nombre = turno_emp.nombre if turno_emp else "General"
+        if turno_emp:
+            dia_ini_idx = int(turno_emp.inicio_semana or 0) % 7
+        elif config_jornada:
+            dia_ini_idx = int(config_jornada.dia_inicio_semana or 0) % 7
+        else:
+            dia_ini_idx = 0
+        dia_ini_nom = dias_semana_nombres.get(dia_ini_idx, 'Lunes')
 
-        if estado_emp in ('vacaciones', 'incapacidades') and not resumen_dias:
-            turno_nombre = turno_emp.nombre if turno_emp else "General"
-            if turno_emp:
-                dia_ini_idx = int(turno_emp.inicio_semana or 0) % 7
-            elif config_jornada:
-                dia_ini_idx = int(config_jornada.dia_inicio_semana or 0) % 7
-            else:
-                dia_ini_idx = 0
-            dia_ini_nom = dias_semana_nombres.get(dia_ini_idx, 'Lunes')
-
+        if estado_emp in ('vacaciones', 'incapacidades', 'permiso') and not resumen_dias and not aus_dias_emp:
             base_estado_cols = [
                 "--", "--", "--",
                 fecha_ini_str,
@@ -1533,16 +1567,40 @@ def _render_libro_completo_asistencias(
                 "--",
                 turno_nombre,
             ]
-            filas_sheet1.append(prefijo + base_estado_cols + ["--", "0h 00m", "0h 00m"])
-            filas_sheet2.append((False, prefijo + base_estado_cols + [
+            filas_sheet1.append((True, prefijo + base_estado_cols + ["--", "0h 00m", "0h 00m"]))
+            filas_sheet2.append(('ausencia', prefijo + base_estado_cols + [
                 dia_ini_nom,
                 "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m",
             ]))
             continue
 
-        # Llenar datos Hoja 1 (Asistencias hasta Horas Netas)
+        fechas_con_checadas = {d['fecha'] for d in resumen_dias}
+        dias_ausencia_sin_checada = sorted(d for d in aus_dias_emp.keys() if d not in fechas_con_checadas)
+
+        # Llenar datos Hoja 1 (Asistencias + días con ausencia ordenada por fecha)
+        items_hoja1 = []
         for dia in resumen_dias:
-            filas_sheet1.append(prefijo + _fila_dia_asistencia_excel(dia, emp=emp, tipo_turno=turno_emp))
+            items_hoja1.append((dia['fecha'], False, prefijo + _fila_dia_asistencia_excel(dia, emp=emp, tipo_turno=turno_emp)))
+        for d_aus in dias_ausencia_sin_checada:
+            aus_tipo = aus_dias_emp[d_aus]
+            aus_label = _ESTADOS_REPORTE_LABELS.get(aus_tipo, aus_tipo.title())
+            prefijo_aus = prefijo[:-1] + [aus_label]
+            d_aus_str = d_aus.strftime("%d/%m/%Y")
+            base_aus_cols = [
+                "--", "--", "--",
+                d_aus_str,
+                aus_label,
+                "--", "--", "--", "--", "--",
+                d_aus_str,
+                aus_label,
+                "--",
+                turno_nombre,
+            ]
+            items_hoja1.append((d_aus, True, prefijo_aus + base_aus_cols + ["--", "0h 00m", "0h 00m"]))
+
+        items_hoja1.sort(key=lambda it: it[0])
+        for _, is_aus_row, row_vals in items_hoja1:
+            filas_sheet1.append((is_aus_row, row_vals))
 
         # Calcular y agrupar por semanas para Hoja 2 (Horas Extras)
         semanas = _calcular_semanas_horas_extras(resumen_dias, config_jornada, tipo_turno=turno_emp)
@@ -1557,7 +1615,7 @@ def _render_libro_completo_asistencias(
                     dia['he_total_extras_str'],
                     dia['he_excedentes_str'],
                 ]
-                filas_sheet2.append((False, fila_dia_he))
+                filas_sheet2.append(('normal', fila_dia_he))
 
             # Fila de Corte Semanal
             corte = sem['corte']
@@ -1583,17 +1641,41 @@ def _render_libro_completo_asistencias(
                 corte['total_extras_str'],
                 corte['excedentes_str'],
             ]
-            filas_sheet2.append((True, fila_corte))
+            filas_sheet2.append(('corte', fila_corte))
+
+        for d_aus in dias_ausencia_sin_checada:
+            aus_tipo = aus_dias_emp[d_aus]
+            aus_label = _ESTADOS_REPORTE_LABELS.get(aus_tipo, aus_tipo.title())
+            prefijo_aus = prefijo[:-1] + [aus_label]
+            d_aus_str = d_aus.strftime("%d/%m/%Y")
+            base_aus_cols = [
+                "--", "--", "--",
+                d_aus_str,
+                aus_label,
+                "--", "--", "--", "--", "--",
+                d_aus_str,
+                aus_label,
+                "--",
+                turno_nombre,
+            ]
+            filas_sheet2.append(('ausencia', prefijo_aus + base_aus_cols + [
+                dia_ini_nom,
+                "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m", "0h 00m",
+            ]))
 
     # --- ESCRIBIR FILAS HOJA 1 ---
     wrap_cols1 = {idx for idx, h in enumerate(_ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS, start=1) if h in ("IP Registrada", "Nombre del Trabajador")}
     left_cols1 = {idx for idx, h in enumerate(_ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS, start=1) if h in ("Nombre del Trabajador", "Puesto", "Departamento")}
     if filas_sheet1:
-        for r_idx, vals in enumerate(filas_sheet1, start=header_row + 1):
+        for r_idx, (is_ausencia, vals) in enumerate(filas_sheet1, start=header_row + 1):
             for c_idx, val in enumerate(vals, start=1):
                 c = ws1.cell(row=r_idx, column=c_idx, value=val)
                 c.border = thin_border
-                c.font = font_cell
+                if is_ausencia and c_idx >= 8:
+                    c.fill = fill_ausencia_gris
+                    c.font = font_ausencia_gris
+                else:
+                    c.font = font_cell
                 c.alignment = Alignment(
                     horizontal="left" if c_idx in left_cols1 else "center",
                     vertical="center",
@@ -1609,13 +1691,16 @@ def _render_libro_completo_asistencias(
     wrap_cols2 = {idx for idx, h in enumerate(_ASISTENCIA_EXCEL_HEADERS_HORAS_EXTRAS, start=1) if h in ("IP Registrada", "Nombre del Trabajador")}
     left_cols2 = {idx for idx, h in enumerate(_ASISTENCIA_EXCEL_HEADERS_HORAS_EXTRAS, start=1) if h in ("Nombre del Trabajador", "Puesto", "Departamento")}
     if filas_sheet2:
-        for r_idx, (is_corte, vals) in enumerate(filas_sheet2, start=header_row + 1):
+        for r_idx, (row_kind, vals) in enumerate(filas_sheet2, start=header_row + 1):
             for c_idx, val in enumerate(vals, start=1):
                 c = ws2.cell(row=r_idx, column=c_idx, value=val)
                 c.border = thin_border
-                if is_corte:
+                if row_kind == 'corte':
                     c.fill = fill_corte
                     c.font = font_corte
+                elif row_kind == 'ausencia' and c_idx >= 8:
+                    c.fill = fill_ausencia_gris
+                    c.font = font_ausencia_gris
                 else:
                     c.font = font_cell
                 c.alignment = Alignment(
@@ -1633,7 +1718,7 @@ def _render_libro_completo_asistencias(
     for col_idx, header_name in enumerate(_ASISTENCIA_EXCEL_HEADERS_ASISTENCIAS, start=1):
         col_letter = get_column_letter(col_idx)
         if header_name == "Dispositivo":
-            max_len = max((len(str(r[col_idx - 1] or '')) for r in filas_sheet1), default=len(header_name))
+            max_len = max((len(str(r[1][col_idx - 1] or '')) for r in filas_sheet1), default=len(header_name))
             ws1.column_dimensions[col_letter].width = max(35, min(80, max_len + 4))
         elif header_name == "Nombre del Trabajador":
             ws1.column_dimensions[col_letter].width = 30
@@ -2817,7 +2902,12 @@ def dashboard_asistencias(request):
     if f_sucursal:
         empleados_qs = empleados_qs.filter(sucursal_id=f_sucursal)
 
-    empleados_list = list(empleados_qs)
+    empleados_all = list(empleados_qs)
+    # Excluir colaboradores cuya fecha de ingreso (o antigüedad) sea posterior al periodo consultado
+    empleados_list = [
+        e for e in empleados_all
+        if not ((e.fecha_ingreso or e.fecha_antiguedad) and (e.fecha_ingreso or e.fecha_antiguedad) > fecha_fin)
+    ]
     total_empleados = len(empleados_list)
     empleados_activos_count = sum(1 for e in empleados_list if e.estado == 'activo')
     empleados_vacaciones_count = sum(1 for e in empleados_list if e.estado == 'vacaciones')
@@ -2862,6 +2952,30 @@ def dashboard_asistencias(request):
     salidas_comer = 0
     regresos_comer = 0
     salidas_laboral = 0
+    depto_stats = defaultdict(lambda: {
+        'asistencias': 0,
+        'retardos': 0,
+        'faltas': 0,
+        'vacaciones_permisos': 0,
+        'incapacidades': 0,
+    })
+    kpi_detalles = {
+        'empleados': [
+            {
+                'num_empleado': e.num_empleado or '--',
+                'nombre': f"{e.nombre} {e.apellido_paterno} {e.apellido_materno or ''}".strip(),
+                'departamento': (e.departamento or '').strip() or 'Sin Área / Depto.',
+                'puesto': e.puesto or '--',
+                'estado': _ESTADOS_REPORTE_LABELS.get((e.estado or '').lower(), e.get_estado_display()),
+                'fecha_ingreso': (e.fecha_ingreso or e.fecha_antiguedad).strftime('%d/%m/%Y') if (e.fecha_ingreso or e.fecha_antiguedad) else '--',
+            }
+            for e in empleados_list
+        ],
+        'asistencias': [],
+        'faltas': [],
+        'vacaciones': [],
+        'incapacidades': [],
+    }
 
     # Conteo de checadas reales dentro de todo el rango seleccionado
     all_days_count = (fecha_fin - fecha_inicio).days + 1
@@ -2880,21 +2994,89 @@ def dashboard_asistencias(request):
             if dia_info.get('salida_laboral'):
                 salidas_laboral += 1
 
+    ausencias_por_emp_dia = defaultdict(dict)
+    if empleados_list and dias_rango:
+        aus_dash_qs = AusenciaEmpleado.objects.filter(
+            empresa=empresa_actual,
+            empleado__in=empleados_list,
+            fecha_inicio__lte=dias_rango[-1],
+            fecha_fin__gte=dias_rango[0],
+        ).order_by('fecha_inicio', 'id')
+        for aus in aus_dash_qs:
+            d_ini_a = max(dias_rango[0], aus.fecha_inicio)
+            d_fin_a = min(dias_rango[-1], aus.fecha_fin)
+            cur_a = d_ini_a
+            while cur_a <= d_fin_a:
+                ausencias_por_emp_dia[aus.empleado_id][cur_a] = (aus.tipo, (aus.descripcion or '').strip())
+                cur_a += timedelta(days=1)
+
     # Clasificación por día evaluado (Asistencias, Retardos, Faltas, Vacaciones/Permisos/Otros)
     for d_cur in dias_rango:
+        d_cur_str = d_cur.strftime('%d/%m/%Y')
         for emp in empleados_list:
+            fecha_alta_emp = emp.fecha_ingreso or emp.fecha_antiguedad
             dia_info = dias_por_emp.get(emp.id, {}).get(d_cur)
-            if emp.estado == 'vacaciones':
+            if fecha_alta_emp and d_cur < fecha_alta_emp and not (dia_info and dia_info.get('todos')):
+                continue
+
+            emp_nom = f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno or ''}".strip()
+            depto_nom = (emp.departamento or '').strip() or 'Sin Área / Depto.'
+            aus_info_dia = ausencias_por_emp_dia.get(emp.id, {}).get(d_cur)
+            aus_tipo_dia = aus_info_dia[0] if aus_info_dia else None
+            aus_desc_dia = aus_info_dia[1] if aus_info_dia else ''
+
+            if aus_tipo_dia in ('vacaciones', 'permiso'):
                 vacaciones_permisos += 1
+                depto_stats[depto_nom]['vacaciones_permisos'] += 1
+                kpi_detalles['vacaciones'].append({
+                    'fecha': d_cur_str,
+                    'nombre': emp_nom,
+                    'departamento': depto_nom,
+                    'tipo': _ESTADOS_REPORTE_LABELS.get(aus_tipo_dia, aus_tipo_dia.title()),
+                    'descripcion': aus_desc_dia or 'Ausencia registrada',
+                })
+                continue
+            if aus_tipo_dia == 'incapacidades':
+                incapacidades_cnt += 1
+                depto_stats[depto_nom]['incapacidades'] += 1
+                kpi_detalles['incapacidades'].append({
+                    'fecha': d_cur_str,
+                    'nombre': emp_nom,
+                    'departamento': depto_nom,
+                    'tipo': 'Incapacidades',
+                    'descripcion': aus_desc_dia or 'Ausencia registrada',
+                })
+                continue
+
+            if emp.estado in ('vacaciones', 'permiso'):
+                vacaciones_permisos += 1
+                depto_stats[depto_nom]['vacaciones_permisos'] += 1
+                kpi_detalles['vacaciones'].append({
+                    'fecha': d_cur_str,
+                    'nombre': emp_nom,
+                    'departamento': depto_nom,
+                    'tipo': _ESTADOS_REPORTE_LABELS.get(emp.estado, emp.get_estado_display()),
+                    'descripcion': 'Estado actual del empleado',
+                })
                 continue
             if emp.estado == 'incapacidades':
                 incapacidades_cnt += 1
+                depto_stats[depto_nom]['incapacidades'] += 1
+                kpi_detalles['incapacidades'].append({
+                    'fecha': d_cur_str,
+                    'nombre': emp_nom,
+                    'departamento': depto_nom,
+                    'tipo': 'Incapacidades',
+                    'descripcion': 'Estado actual del empleado',
+                })
                 continue
+
+            turno_emp = emp.tipo_turno or default_turno
+            turno_nom = turno_emp.nombre if turno_emp else 'General'
 
             if dia_info and dia_info.get('todos'):
                 reg_ent = dia_info.get('entrada_laboral')
                 if reg_ent:
-                    turno_emp = emp.tipo_turno or default_turno
                     if turno_emp and turno_emp.hora_entrada:
                         hora_ent = turno_emp.hora_entrada
                         tol_min = int(turno_emp.tolerancia_entrada_minutos or 0)
@@ -2905,17 +3087,41 @@ def dashboard_asistencias(request):
                     limite_naive = datetime.combine(d_cur, hora_ent) + timedelta(minutes=max(0, tol_min))
                     limite_dt = timezone.make_aware(limite_naive, tz_actual)
                     entrada_local = timezone.localtime(reg_ent.fecha_hora, tz_actual)
+                    hora_ent_str = entrada_local.strftime('%H:%M')
                     if entrada_local > limite_dt:
                         retardos += 1
+                        depto_stats[depto_nom]['retardos'] += 1
+                        estatus_asist = 'Retardo'
                     else:
                         asistencias_puntuales += 1
+                        depto_stats[depto_nom]['asistencias'] += 1
+                        estatus_asist = 'Puntual'
                 else:
                     asistencias_puntuales += 1
+                    depto_stats[depto_nom]['asistencias'] += 1
+                    hora_ent_str = '--'
+                    estatus_asist = 'Puntual'
                 asistencias_total += 1
+                kpi_detalles['asistencias'].append({
+                    'fecha': d_cur_str,
+                    'nombre': emp_nom,
+                    'departamento': depto_nom,
+                    'hora_entrada': hora_ent_str,
+                    'estatus': estatus_asist,
+                    'turno': turno_nom,
+                })
             else:
                 # Día hábil estándar (Lun-Sáb) sin registro para empleado activo
                 if d_cur.weekday() != 6:
                     faltas += 1
+                    depto_stats[depto_nom]['faltas'] += 1
+                    kpi_detalles['faltas'].append({
+                        'fecha': d_cur_str,
+                        'nombre': emp_nom,
+                        'departamento': depto_nom,
+                        'puesto': emp.puesto or '--',
+                        'turno': turno_nom,
+                    })
 
     otros_total = vacaciones_permisos + incapacidades_cnt
     total_dist = asistencias_puntuales + retardos + faltas + otros_total
@@ -2941,6 +3147,24 @@ def dashboard_asistencias(request):
         regresos_comer,
         salidas_laboral,
     ]
+
+    deptos_ordenados = sorted(
+        depto_stats.items(),
+        key=lambda kv: (
+            kv[1]['asistencias']
+            + kv[1]['retardos']
+            + kv[1]['faltas']
+            + kv[1]['vacaciones_permisos']
+            + kv[1]['incapacidades']
+        ),
+        reverse=True,
+    )
+    depto_labels = [k for k, _ in deptos_ordenados]
+    depto_asistencias = [v['asistencias'] for _, v in deptos_ordenados]
+    depto_retardos = [v['retardos'] for _, v in deptos_ordenados]
+    depto_faltas = [v['faltas'] for _, v in deptos_ordenados]
+    depto_vacaciones = [v['vacaciones_permisos'] for _, v in deptos_ordenados]
+    depto_incapacidades = [v['incapacidades'] for _, v in deptos_ordenados]
 
     contratistas = Contratista.objects.filter(empresa=empresa_actual).order_by('nombre_razon_social')
     sucursales = Sucursal.objects.filter(empresa=empresa_actual).order_by('nombre')
@@ -2984,6 +3208,14 @@ def dashboard_asistencias(request):
         },
         'chart_rose_labels_json': json.dumps(rose_labels),
         'chart_rose_data_json': json.dumps(rose_data),
+        'chart_depto_labels_json': json.dumps(depto_labels),
+        'chart_depto_asistencias_json': json.dumps(depto_asistencias),
+        'chart_depto_retardos_json': json.dumps(depto_retardos),
+        'chart_depto_faltas_json': json.dumps(depto_faltas),
+        'chart_depto_vacaciones_json': json.dumps(depto_vacaciones),
+        'chart_depto_incapacidades_json': json.dumps(depto_incapacidades),
+        'total_deptos': len(depto_labels),
+        'kpi_detalles_json': json.dumps(kpi_detalles),
     })
 
 
@@ -3044,3 +3276,131 @@ def obtener_registro_empleado_json(request, id):
         },
         'solicitudes': solicitudes_data,
     })
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'ver')
+def ausencias_asistencias(request):
+    """Vista de Ausencias (Vacaciones, Incapacidades y Permisos) del módulo Asistencias."""
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    empresa_actual = get_empresa_actual(request)
+    q = (request.GET.get('q') or '').strip()
+    tipo_filtro = (request.GET.get('tipo') or '').strip()
+    fecha_inicio_raw = (request.GET.get('fecha_inicio') or '').strip()
+    fecha_fin_raw = (request.GET.get('fecha_fin') or '').strip()
+
+    ausencias_qs = (
+        AusenciaEmpleado.objects.filter(empresa=empresa_actual)
+        .select_related('empleado', 'empleado__contratista', 'registrado_por')
+        .order_by('-fecha_inicio', '-id')
+    )
+
+    if q:
+        ausencias_qs = ausencias_qs.filter(
+            Q(empleado__nombre__icontains=q)
+            | Q(empleado__apellido_paterno__icontains=q)
+            | Q(empleado__apellido_materno__icontains=q)
+            | Q(empleado__num_empleado__icontains=q)
+            | Q(descripcion__icontains=q)
+        )
+    if tipo_filtro:
+        ausencias_qs = ausencias_qs.filter(tipo=tipo_filtro)
+    if fecha_inicio_raw:
+        try:
+            f_ini = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
+            ausencias_qs = ausencias_qs.filter(fecha_fin__gte=f_ini)
+        except ValueError:
+            fecha_inicio_raw = ''
+    if fecha_fin_raw:
+        try:
+            f_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
+            ausencias_qs = ausencias_qs.filter(fecha_inicio__lte=f_fin)
+        except ValueError:
+            fecha_fin_raw = ''
+
+    paginator = Paginator(ausencias_qs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    empleados_select = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado__in=_ESTADOS_REPORTE_PERMITIDOS,
+    ).order_by('nombre', 'apellido_paterno', 'apellido_materno')
+
+    return render(request, 'recursos_humanos/ausencias_asistencias.html', {
+        'empresa': empresa_actual,
+        'page_obj': page_obj,
+        'empleados_select': empleados_select,
+        'tipos_ausencia': AusenciaEmpleado.TIPO_CHOICES,
+        'filtros': {
+            'q': q,
+            'tipo': tipo_filtro,
+            'fecha_inicio': fecha_inicio_raw,
+            'fecha_fin': fecha_fin_raw,
+        },
+    })
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'editar', json_response=True)
+@require_POST
+def guardar_ausencia_ajax(request):
+    """Crea o edita una ausencia de empleado (Vacaciones, Incapacidades, Permiso)."""
+    empresa_actual = get_empresa_actual(request)
+    ausencia_id = (request.POST.get('ausencia_id') or '').strip()
+    empleado_id = (request.POST.get('empleado_id') or '').strip()
+    tipo = (request.POST.get('tipo') or '').strip()
+    fecha_inicio_raw = (request.POST.get('fecha_inicio') or '').strip()
+    fecha_fin_raw = (request.POST.get('fecha_fin') or '').strip()
+    descripcion = (request.POST.get('descripcion') or '').strip()
+
+    tipos_validos = {k for k, _ in AusenciaEmpleado.TIPO_CHOICES}
+    if tipo not in tipos_validos:
+        return JsonResponse({'success': False, 'error': 'Tipo de ausencia inválido.'}, status=400)
+
+    if not empleado_id:
+        return JsonResponse({'success': False, 'error': 'Selecciona un empleado.'}, status=400)
+
+    empleado = get_object_or_404(Empleado, id=empleado_id, empresa=empresa_actual)
+
+    try:
+        fecha_inicio = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
+        fecha_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
+    except ValueError:
+        return JsonResponse({'success': False, 'error': 'Fechas inválidas para el periodo de ausencia.'}, status=400)
+
+    if fecha_fin < fecha_inicio:
+        return JsonResponse({'success': False, 'error': 'La fecha de fin no puede ser anterior a la fecha de inicio.'}, status=400)
+
+    if ausencia_id:
+        ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
+        ausencia.empleado = empleado
+        ausencia.tipo = tipo
+        ausencia.fecha_inicio = fecha_inicio
+        ausencia.fecha_fin = fecha_fin
+        ausencia.descripcion = descripcion
+        ausencia.save()
+    else:
+        ausencia = AusenciaEmpleado.objects.create(
+            empresa=empresa_actual,
+            empleado=empleado,
+            tipo=tipo,
+            fecha_inicio=fecha_inicio,
+            fecha_fin=fecha_fin,
+            descripcion=descripcion,
+            registrado_por=request.user,
+        )
+
+    return JsonResponse({'success': True, 'id': ausencia.id})
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'eliminar', json_response=True)
+@require_POST
+def eliminar_ausencia_ajax(request, ausencia_id):
+    """Elimina un registro de ausencia de empleado."""
+    empresa_actual = get_empresa_actual(request)
+    ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
+    ausencia.delete()
+    return JsonResponse({'success': True})

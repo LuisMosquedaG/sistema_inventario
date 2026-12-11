@@ -36,6 +36,7 @@ class Empleado(models.Model):
         ('activo', 'Activo'),
         ('vacaciones', 'Vacaciones'),
         ('incapacidades', 'Incapacidades'),
+        ('permiso', 'Permiso'),
         ('inactivo', 'Inactivo'),
         ('suspendido', 'Suspendido'),
         ('baja_temporal', 'Baja Temporal'),
@@ -1539,6 +1540,55 @@ class TipoTurno(models.Model):
         ent = self.hora_entrada.strftime('%H:%M') if hasattr(self.hora_entrada, 'strftime') else str(self.hora_entrada)
         sal = self.hora_salida.strftime('%H:%M') if hasattr(self.hora_salida, 'strftime') else str(self.hora_salida)
         return f"{self.nombre} ({ent} - {sal})"
+
+
+class AusenciaEmpleado(models.Model):
+    """Registro de ausencias por periodo (Vacaciones, Incapacidades, Permiso) que impactan reportes y dashboard."""
+    TIPO_CHOICES = [
+        ('vacaciones', 'Vacaciones'),
+        ('incapacidades', 'Incapacidades'),
+        ('permiso', 'Permiso'),
+    ]
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, verbose_name="Empresa")
+    empleado = models.ForeignKey(
+        Empleado,
+        on_delete=models.CASCADE,
+        related_name='ausencias',
+        verbose_name="Empleado"
+    )
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, db_index=True, verbose_name="Tipo de Ausencia")
+    fecha_inicio = models.DateField(db_index=True, verbose_name="Fecha de Inicio")
+    fecha_fin = models.DateField(db_index=True, verbose_name="Fecha de Fin")
+    descripcion = models.TextField(blank=True, default='', verbose_name="Descripción / Nota")
+    registrado_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ausencias_registradas',
+        verbose_name="Registrado por"
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Ausencia de Empleado"
+        verbose_name_plural = "Ausencias de Empleados"
+        ordering = ['-fecha_inicio', '-id']
+        indexes = [
+            models.Index(fields=['empresa', 'fecha_inicio', 'fecha_fin']),
+            models.Index(fields=['empleado', 'fecha_inicio', 'fecha_fin']),
+        ]
+
+    @property
+    def total_dias(self):
+        if self.fecha_inicio and self.fecha_fin and self.fecha_fin >= self.fecha_inicio:
+            return (self.fecha_fin - self.fecha_inicio).days + 1
+        return 1
+
+    def __str__(self):
+        return f"{self.empleado} - {self.get_tipo_display()} ({self.fecha_inicio:%d/%m/%Y} - {self.fecha_fin:%d/%m/%Y})"
 
 
 

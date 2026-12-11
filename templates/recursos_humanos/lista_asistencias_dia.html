@@ -125,6 +125,9 @@
             <a href="{% url 'dashboard_asistencias' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Dashboard de Asistencias">
                 <i class="bi bi-bar-chart-line me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Dashboard</span>
             </a>
+            <a href="{% url 'ausencias_asistencias' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Ausencias (Vacaciones, Incapacidades, Permisos)">
+                <i class="bi bi-calendar-x me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Ausencias</span>
+            </a>
             {% if granular_hr_perms.asistencias.exportador_asistencias %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista" title="Exportar Reporte de Asistencias">
                 <i class="bi bi-file-earmark-excel me-lg-1"></i><span class="d-none d-lg-inline">Asistencias</span>

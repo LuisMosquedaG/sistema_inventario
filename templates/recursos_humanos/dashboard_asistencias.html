@@ -39,6 +39,7 @@
         justify-content: center;
         font-size: 1.3rem;
         flex-shrink: 0;
+        cursor: pointer;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .kpi-icon-wrap:hover {
@@ -78,11 +79,15 @@
     }
     .dist-segment {
         height: 100%;
-        transition: width 0.4s ease;
+        transition: width 0.4s ease, filter 0.2s ease, opacity 0.2s ease;
+        box-sizing: border-box;
+    }
+    .dist-segment:hover {
+        filter: saturate(1.4) brightness(0.95);
     }
     .dist-legend-dot {
-        width: 10px;
-        height: 10px;
+        width: 11px;
+        height: 11px;
         border-radius: 50%;
         display: inline-block;
         flex-shrink: 0;
@@ -180,45 +185,31 @@
                     </div>
                 </div>
                 <div class="kpi-icon-wrap" style="background-color: #e7f5ff; color: #1971c2;"
+                     onclick="abrirModalDetalleKpi('empleados')"
                      data-bs-toggle="tooltip" data-bs-placement="top"
-                     title="Total de colaboradores vigentes en plantilla (activos, vacaciones e incapacidades) según los filtros seleccionados.">
+                     title="Ver listado de colaboradores vigentes en plantilla.">
                     <i class="bi bi-people-fill"></i>
                 </div>
             </div>
         </div>
 
-        <!-- KPI 2: Asistencias -->
+        <!-- KPI 2: Asistencias (Puntuales + Retardos) -->
         <div class="col">
             <div class="report-card p-3 h-100 d-flex justify-content-between align-items-center">
                 <div>
                     <div class="kpi-title">Asistencias</div>
                     <div class="kpi-value text-success">{{ kpis.asistencias_total|intcomma }}</div>
-                    <div class="small text-muted mt-1">
+                    <div class="small text-muted mt-1 text-nowrap">
                         Puntuales: <strong class="text-dark">{{ kpis.asistencias_puntuales|intcomma }}</strong>
+                        <span class="mx-1">·</span>
+                        Retardos: <strong style="color: #f08c00;">{{ kpis.retardos|intcomma }}</strong>
                     </div>
                 </div>
                 <div class="kpi-icon-wrap" style="background-color: #ebfbee; color: #2f9e44;"
+                     onclick="abrirModalDetalleKpi('asistencias')"
                      data-bs-toggle="tooltip" data-bs-placement="top"
-                     title="Total de jornadas con registro de asistencia en el periodo ({{ kpis.asistencias_puntuales }} dentro de tolerancia).">
+                     title="Ver listado de asistencias y retardos registrados ({{ kpis.asistencias_puntuales }} puntuales y {{ kpis.retardos }} con retardo).">
                     <i class="bi bi-person-check-fill"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- KPI 3: Retardos -->
-        <div class="col">
-            <div class="report-card p-3 h-100 d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="kpi-title">Retardos</div>
-                    <div class="kpi-value" style="color: #f08c00;">{{ kpis.retardos|intcomma }}</div>
-                    <div class="small text-muted mt-1">
-                        {{ distribucion.pct_retardos }}% del total
-                    </div>
-                </div>
-                <div class="kpi-icon-wrap" style="background-color: #fff9db; color: #f08c00;"
-                     data-bs-toggle="tooltip" data-bs-placement="top"
-                     title="Entradas registradas después de la hora de entrada configurada más minutos de tolerancia del turno.">
-                    <i class="bi bi-clock-history"></i>
                 </div>
             </div>
         </div>
@@ -234,8 +225,9 @@
                     </div>
                 </div>
                 <div class="kpi-icon-wrap" style="background-color: #fff5f5; color: #e03131;"
+                     onclick="abrirModalDetalleKpi('faltas')"
                      data-bs-toggle="tooltip" data-bs-placement="top"
-                     title="Colaboradores activos sin checada registrada en días hábiles (Lun-Sáb) dentro del periodo evaluado.">
+                     title="Ver listado de faltas detectadas en días hábiles (Lun-Sáb) dentro del periodo.">
                     <i class="bi bi-person-x-fill"></i>
                 </div>
             </div>
@@ -248,13 +240,33 @@
                     <div class="kpi-title">Vacaciones / Permisos</div>
                     <div class="kpi-value" style="color: #008b8c;">{{ kpis.vacaciones_permisos|intcomma }}</div>
                     <div class="small text-muted mt-1">
-                        Incapacidades: <strong class="text-dark">{{ kpis.incapacidades|intcomma }}</strong>
+                        {{ distribucion.pct_vacaciones }}% del total
                     </div>
                 </div>
                 <div class="kpi-icon-wrap" style="background-color: #e6f7f8; color: #00b8b9;"
+                     onclick="abrirModalDetalleKpi('vacaciones')"
                      data-bs-toggle="tooltip" data-bs-placement="top"
-                     title="Registros de colaboradores en estado de Vacaciones o Permisos durante el periodo (más {{ kpis.incapacidades }} por incapacidad).">
+                     title="Ver listado de colaboradores en Vacaciones o Permisos durante el periodo.">
                     <i class="bi bi-calendar2-check-fill"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 6: Incapacidades -->
+        <div class="col">
+            <div class="report-card p-3 h-100 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="kpi-title">Incapacidades</div>
+                    <div class="kpi-value" style="color: #1971c2;">{{ kpis.incapacidades|intcomma }}</div>
+                    <div class="small text-muted mt-1">
+                        {{ distribucion.pct_incapacidades }}% del total
+                    </div>
+                </div>
+                <div class="kpi-icon-wrap" style="background-color: #e7f5ff; color: #1971c2;"
+                     onclick="abrirModalDetalleKpi('incapacidades')"
+                     data-bs-toggle="tooltip" data-bs-placement="top"
+                     title="Ver listado de colaboradores con Incapacidad durante el periodo.">
+                    <i class="bi bi-bandaid-fill"></i>
                 </div>
             </div>
         </div>
@@ -273,36 +285,46 @@
         </div>
 
         <div class="dist-bar-wrap mb-3" role="progressbar" aria-label="Distribución de asistencias">
-            <div class="dist-segment" style="width: {{ distribucion.pct_asistencias|stringformat:'s' }}%; background-color: #2f9e44;" title="Asistencias puntuales: {{ kpis.asistencias_puntuales }} ({{ distribucion.pct_asistencias }}%)"></div>
-            <div class="dist-segment" style="width: {{ distribucion.pct_retardos|stringformat:'s' }}%; background-color: #f59f00;" title="Retardos: {{ kpis.retardos }} ({{ distribucion.pct_retardos }}%)"></div>
-            <div class="dist-segment" style="width: {{ distribucion.pct_faltas|stringformat:'s' }}%; background-color: #e03131;" title="Faltas: {{ kpis.faltas }} ({{ distribucion.pct_faltas }}%)"></div>
-            <div class="dist-segment" style="width: {{ distribucion.pct_vacaciones|stringformat:'s' }}%; background-color: #00b8b9;" title="Vacaciones: {{ kpis.vacaciones_permisos }} ({{ distribucion.pct_vacaciones }}%)"></div>
-            <div class="dist-segment" style="width: {{ distribucion.pct_incapacidades|stringformat:'s' }}%; background-color: #1971c2;" title="Incapacidades: {{ kpis.incapacidades }} ({{ distribucion.pct_incapacidades }}%)"></div>
+            {% if distribucion.pct_asistencias > 0 %}
+            <div class="dist-segment" style="width: {{ distribucion.pct_asistencias|stringformat:'s' }}%; background-color: rgba(47, 158, 68, 0.35); border: 1.5px solid #2f9e44;" title="Puntuales: {{ kpis.asistencias_puntuales }} ({{ distribucion.pct_asistencias }}%)"></div>
+            {% endif %}
+            {% if distribucion.pct_retardos > 0 %}
+            <div class="dist-segment" style="width: {{ distribucion.pct_retardos|stringformat:'s' }}%; background-color: rgba(245, 159, 0, 0.35); border: 1.5px solid #f59f00;" title="Retardos: {{ kpis.retardos }} ({{ distribucion.pct_retardos }}%)"></div>
+            {% endif %}
+            {% if distribucion.pct_faltas > 0 %}
+            <div class="dist-segment" style="width: {{ distribucion.pct_faltas|stringformat:'s' }}%; background-color: rgba(224, 49, 49, 0.35); border: 1.5px solid #e03131;" title="Faltas: {{ kpis.faltas }} ({{ distribucion.pct_faltas }}%)"></div>
+            {% endif %}
+            {% if distribucion.pct_vacaciones > 0 %}
+            <div class="dist-segment" style="width: {{ distribucion.pct_vacaciones|stringformat:'s' }}%; background-color: rgba(0, 184, 185, 0.35); border: 1.5px solid #00b8b9;" title="Vacaciones / Permisos: {{ kpis.vacaciones_permisos }} ({{ distribucion.pct_vacaciones }}%)"></div>
+            {% endif %}
+            {% if distribucion.pct_incapacidades > 0 %}
+            <div class="dist-segment" style="width: {{ distribucion.pct_incapacidades|stringformat:'s' }}%; background-color: rgba(25, 113, 194, 0.35); border: 1.5px solid #1971c2;" title="Incapacidades: {{ kpis.incapacidades }} ({{ distribucion.pct_incapacidades }}%)"></div>
+            {% endif %}
         </div>
 
         <div class="row row-cols-2 row-cols-md-5 g-2 small">
             <div class="col d-flex align-items-center gap-2">
-                <span class="dist-legend-dot" style="background-color: #2f9e44;"></span>
-                <span class="text-muted">Asistencias:</span>
+                <span class="dist-legend-dot" style="background-color: rgba(47, 158, 68, 0.35); border: 1.5px solid #2f9e44;"></span>
+                <span class="text-muted">Puntuales:</span>
                 <strong class="text-dark">{{ kpis.asistencias_puntuales|intcomma }} ({{ distribucion.pct_asistencias }}%)</strong>
             </div>
             <div class="col d-flex align-items-center gap-2">
-                <span class="dist-legend-dot" style="background-color: #f59f00;"></span>
+                <span class="dist-legend-dot" style="background-color: rgba(245, 159, 0, 0.35); border: 1.5px solid #f59f00;"></span>
                 <span class="text-muted">Retardos:</span>
                 <strong class="text-dark">{{ kpis.retardos|intcomma }} ({{ distribucion.pct_retardos }}%)</strong>
             </div>
             <div class="col d-flex align-items-center gap-2">
-                <span class="dist-legend-dot" style="background-color: #e03131;"></span>
+                <span class="dist-legend-dot" style="background-color: rgba(224, 49, 49, 0.35); border: 1.5px solid #e03131;"></span>
                 <span class="text-muted">Faltas:</span>
                 <strong class="text-dark">{{ kpis.faltas|intcomma }} ({{ distribucion.pct_faltas }}%)</strong>
             </div>
             <div class="col d-flex align-items-center gap-2">
-                <span class="dist-legend-dot" style="background-color: #00b8b9;"></span>
-                <span class="text-muted">Vacaciones:</span>
+                <span class="dist-legend-dot" style="background-color: rgba(0, 184, 185, 0.35); border: 1.5px solid #00b8b9;"></span>
+                <span class="text-muted">Vac. / Permisos:</span>
                 <strong class="text-dark">{{ kpis.vacaciones_permisos|intcomma }} ({{ distribucion.pct_vacaciones }}%)</strong>
             </div>
             <div class="col d-flex align-items-center gap-2">
-                <span class="dist-legend-dot" style="background-color: #1971c2;"></span>
+                <span class="dist-legend-dot" style="background-color: rgba(25, 113, 194, 0.35); border: 1.5px solid #1971c2;"></span>
                 <span class="text-muted">Incapacidades:</span>
                 <strong class="text-dark">{{ kpis.incapacidades|intcomma }} ({{ distribucion.pct_incapacidades }}%)</strong>
             </div>
@@ -394,10 +416,166 @@
             </div>
         </div>
     </div>
+
+    <!-- SECCIÓN GRÁFICA POR ÁREA / DEPARTAMENTO -->
+    <div class="report-card p-4 mt-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h6 class="fw-bold text-dark mb-0">
+                    <i class="bi bi-building me-1" style="color: #00b8b9;"></i>
+                    Asistencias por Área / Departamento
+                </h6>
+                <span class="small text-muted">
+                    Comparativa de puntualidad e incidencias según el departamento registrado en el colaborador
+                </span>
+            </div>
+            <span class="badge bg-light text-dark border px-3 py-2 fw-semibold">
+                Áreas: <span style="color: #008b8c;">{{ total_deptos|intcomma }}</span>
+            </span>
+        </div>
+        {% if total_deptos > 0 %}
+        <div class="p-3 border rounded-3 bg-white">
+            <div style="height: 300px; position: relative;">
+                <canvas id="chartAsistenciasDepto"></canvas>
+            </div>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4 small">
+            No hay registros evaluados por área/departamento en el periodo seleccionado.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- MODAL DETALLE KPI -->
+<div class="modal fade" id="modalDetalleKpiAsistencias" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+            <div class="modal-header bg-light border-bottom py-3">
+                <h6 class="modal-title fw-bold text-dark mb-0 d-flex align-items-center gap-2" id="modalDetalleKpiTitulo">
+                    <i class="bi bi-list-ul" style="color: #00b8b9;"></i>
+                    <span>Detalle</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <div class="input-group input-group-sm" style="max-width: 280px;">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" id="buscarDetalleKpiInput" class="form-control border-start-0" placeholder="Filtrar en listado..." oninput="filtrarTablaDetalleKpi()">
+                    </div>
+                    <span class="badge bg-light text-dark border px-3 py-2 fw-semibold" id="modalDetalleKpiCount">0 registros</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0" id="tablaDetalleKpi">
+                        <thead class="table-light" id="modalDetalleKpiThead"></thead>
+                        <tbody id="modalDetalleKpiTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top py-2">
+                <button type="button" class="btn btn-light text-secondary btn-sm px-4 border" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+const KPI_DETALLES_DATA = {{ kpi_detalles_json|safe }};
+
+function escHtmlKpi(s) {
+    return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function abrirModalDetalleKpi(tipo) {
+    const titulos = {
+        empleados: '<i class="bi bi-people-fill" style="color: #1971c2;"></i><span>Total de Empleados</span>',
+        asistencias: '<i class="bi bi-person-check-fill" style="color: #2f9e44;"></i><span>Asistencias y Retardos</span>',
+        faltas: '<i class="bi bi-person-x-fill" style="color: #e03131;"></i><span>Faltas</span>',
+        vacaciones: '<i class="bi bi-calendar2-check-fill" style="color: #00b8b9;"></i><span>Vacaciones y Permisos</span>',
+        incapacidades: '<i class="bi bi-bandaid-fill" style="color: #1971c2;"></i><span>Incapacidades</span>'
+    };
+
+    const rows = KPI_DETALLES_DATA[tipo] || [];
+    document.getElementById('modalDetalleKpiTitulo').innerHTML = titulos[tipo] || 'Detalle';
+    document.getElementById('modalDetalleKpiCount').innerText = `${rows.length} registro${rows.length === 1 ? '' : 's'}`;
+    const searchInput = document.getElementById('buscarDetalleKpiInput');
+    if (searchInput) searchInput.value = '';
+
+    const thead = document.getElementById('modalDetalleKpiThead');
+    const tbody = document.getElementById('modalDetalleKpiTbody');
+
+    if (tipo === 'empleados') {
+        thead.innerHTML = '<tr><th>No. Emp.</th><th>Nombre</th><th>Departamento</th><th>Puesto</th><th>Estado</th><th class="text-center">Ingreso</th></tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `
+            <tr>
+                <td class="small text-muted">${escHtmlKpi(r.num_empleado)}</td>
+                <td class="fw-semibold small text-dark">${escHtmlKpi(r.nombre)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.departamento)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.puesto)}</td>
+                <td><span class="badge bg-light text-dark border">${escHtmlKpi(r.estado)}</span></td>
+                <td class="text-center small text-muted">${escHtmlKpi(r.fecha_ingreso)}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="6" class="text-center py-4 text-muted small">Sin registros</td></tr>';
+    } else if (tipo === 'asistencias') {
+        thead.innerHTML = '<tr><th>Fecha</th><th>Nombre</th><th>Departamento</th><th>Turno</th><th class="text-center">Entrada</th><th class="text-center">Estatus</th></tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => {
+            const badge = r.estatus === 'Retardo'
+                ? '<span class="badge" style="background-color: #fff9db; color: #e67700; border: 1px solid #ffe066;">Retardo</span>'
+                : '<span class="badge" style="background-color: #ebfbee; color: #2f9e44; border: 1px solid #b2f2bb;">Puntual</span>';
+            return `
+            <tr>
+                <td class="small text-muted text-nowrap">${escHtmlKpi(r.fecha)}</td>
+                <td class="fw-semibold small text-dark">${escHtmlKpi(r.nombre)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.departamento)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.turno)}</td>
+                <td class="text-center fw-semibold small text-dark">${escHtmlKpi(r.hora_entrada)}</td>
+                <td class="text-center">${badge}</td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="6" class="text-center py-4 text-muted small">Sin asistencias registradas</td></tr>';
+    } else if (tipo === 'faltas') {
+        thead.innerHTML = '<tr><th>Fecha</th><th>Nombre</th><th>Departamento</th><th>Puesto</th><th>Turno</th></tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `
+            <tr>
+                <td class="small text-muted text-nowrap">${escHtmlKpi(r.fecha)}</td>
+                <td class="fw-semibold small text-dark">${escHtmlKpi(r.nombre)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.departamento)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.puesto)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.turno)}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="5" class="text-center py-4 text-muted small">Sin faltas registradas</td></tr>';
+    } else {
+        thead.innerHTML = '<tr><th>Fecha</th><th>Nombre</th><th>Departamento</th><th class="text-center">Tipo</th><th>Descripción / Nota</th></tr>';
+        tbody.innerHTML = rows.length ? rows.map(r => `
+            <tr>
+                <td class="small text-muted text-nowrap">${escHtmlKpi(r.fecha)}</td>
+                <td class="fw-semibold small text-dark">${escHtmlKpi(r.nombre)}</td>
+                <td class="small text-secondary">${escHtmlKpi(r.departamento)}</td>
+                <td class="text-center"><span class="badge bg-light text-dark border">${escHtmlKpi(r.tipo)}</span></td>
+                <td class="small text-muted">${escHtmlKpi(r.descripcion)}</td>
+            </tr>
+        `).join('') : '<tr><td colspan="5" class="text-center py-4 text-muted small">Sin registros</td></tr>';
+    }
+
+    new bootstrap.Modal(document.getElementById('modalDetalleKpiAsistencias')).show();
+}
+
+function filtrarTablaDetalleKpi() {
+    const q = (document.getElementById('buscarDetalleKpiInput').value || '').toLowerCase().trim();
+    const trs = document.querySelectorAll('#modalDetalleKpiTbody tr');
+    let visibles = 0;
+    trs.forEach(tr => {
+        const match = !q || tr.innerText.toLowerCase().includes(q);
+        tr.style.display = match ? '' : 'none';
+        if (match && tr.querySelectorAll('td').length > 1) visibles++;
+    });
+    document.getElementById('modalDetalleKpiCount').innerText = `${visibles} registro${visibles === 1 ? '' : 's'}`;
+}
 document.addEventListener('DOMContentLoaded', function() {
     // Tooltips Bootstrap
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
@@ -477,6 +655,95 @@ document.addEventListener('DOMContentLoaded', function() {
                                 return ' ' + context.label + ': ' + context.parsed.r.toLocaleString('es-MX') + ' registros';
                             }
                         }
+                    }
+                }
+            }
+        });
+    }
+
+    // Gráfica por Área / Departamento (Barra Horizontal Apilada)
+    const ctxDepto = document.getElementById('chartAsistenciasDepto');
+    if (ctxDepto && typeof Chart !== 'undefined') {
+        const deptoLabels = {{ chart_depto_labels_json|safe }};
+        const deptoAsistencias = {{ chart_depto_asistencias_json|safe }};
+        const deptoRetardos = {{ chart_depto_retardos_json|safe }};
+        const deptoFaltas = {{ chart_depto_faltas_json|safe }};
+        const deptoVacaciones = {{ chart_depto_vacaciones_json|safe }};
+        const deptoIncapacidades = {{ chart_depto_incapacidades_json|safe }};
+
+        new Chart(ctxDepto.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: deptoLabels,
+                datasets: [
+                    {
+                        label: 'Puntuales',
+                        data: deptoAsistencias,
+                        backgroundColor: 'rgba(47, 158, 68, 0.35)',
+                        hoverBackgroundColor: '#2f9e44',
+                        borderColor: '#2f9e44',
+                        borderWidth: 1.5,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Retardos',
+                        data: deptoRetardos,
+                        backgroundColor: 'rgba(245, 159, 0, 0.35)',
+                        hoverBackgroundColor: '#f59f00',
+                        borderColor: '#f59f00',
+                        borderWidth: 1.5,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Faltas',
+                        data: deptoFaltas,
+                        backgroundColor: 'rgba(224, 49, 49, 0.35)',
+                        hoverBackgroundColor: '#e03131',
+                        borderColor: '#e03131',
+                        borderWidth: 1.5,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Vac. / Permisos',
+                        data: deptoVacaciones,
+                        backgroundColor: 'rgba(0, 184, 185, 0.35)',
+                        hoverBackgroundColor: '#00b8b9',
+                        borderColor: '#00b8b9',
+                        borderWidth: 1.5,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Incapacidades',
+                        data: deptoIncapacidades,
+                        backgroundColor: 'rgba(25, 113, 194, 0.35)',
+                        hoverBackgroundColor: '#1971c2',
+                        borderColor: '#1971c2',
+                        borderWidth: 1.5,
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                scales: {
+                    x: {
+                        stacked: true,
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, precision: 0 },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    y: {
+                        stacked: true,
+                        grid: { display: false },
+                        ticks: { color: '#334155', font: { size: 12, weight: '600' } }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 12, padding: 16, font: { size: 12, weight: '600' }, color: '#334155' }
                     }
                 }
             }
