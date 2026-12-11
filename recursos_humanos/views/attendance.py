@@ -2763,6 +2763,231 @@ def lista_asistencias_dia(request):
 
 
 @login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'ver')
+def dashboard_asistencias(request):
+    """Dashboard ejecutivo de Asistencias con KPIs, barra de distribución y gráfica Rose por día o periodo."""
+    from datetime import time as dt_time
+    from preferencias.models import Sucursal
+
+    empresa_actual = get_empresa_actual(request)
+    hoy = timezone.localdate()
+
+    periodo = (request.GET.get('periodo') or 'hoy').strip()
+    fecha_inicio_raw = (request.GET.get('fecha_inicio') or '').strip()
+    fecha_fin_raw = (request.GET.get('fecha_fin') or '').strip()
+
+    if periodo == 'ayer':
+        fecha_inicio = hoy - timedelta(days=1)
+        fecha_fin = fecha_inicio
+    elif periodo == 'esta_semana':
+        fecha_inicio = hoy - timedelta(days=hoy.weekday())
+        fecha_fin = hoy
+    elif periodo == 'este_mes':
+        fecha_inicio = hoy.replace(day=1)
+        fecha_fin = hoy
+    elif periodo == 'mes_pasado':
+        primer_dia_mes_actual = hoy.replace(day=1)
+        fecha_fin = primer_dia_mes_actual - timedelta(days=1)
+        fecha_inicio = fecha_fin.replace(day=1)
+    elif periodo == 'personalizado' and fecha_inicio_raw and fecha_fin_raw:
+        try:
+            fecha_inicio = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
+            fecha_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
+            if fecha_fin < fecha_inicio:
+                fecha_inicio, fecha_fin = fecha_fin, fecha_inicio
+        except ValueError:
+            periodo = 'hoy'
+            fecha_inicio = hoy
+            fecha_fin = hoy
+    else:
+        periodo = 'hoy'
+        fecha_inicio = hoy
+        fecha_fin = hoy
+
+    f_contratista = (request.GET.get('contratista') or '').strip()
+    f_sucursal = (request.GET.get('sucursal') or '').strip()
+
+    empleados_qs = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado__in=_ESTADOS_REPORTE_PERMITIDOS,
+    ).select_related('tipo_turno', 'contratista', 'sucursal')
+
+    if f_contratista:
+        empleados_qs = empleados_qs.filter(contratista_id=f_contratista)
+    if f_sucursal:
+        empleados_qs = empleados_qs.filter(sucursal_id=f_sucursal)
+
+    empleados_list = list(empleados_qs)
+    total_empleados = len(empleados_list)
+    empleados_activos_count = sum(1 for e in empleados_list if e.estado == 'activo')
+    empleados_vacaciones_count = sum(1 for e in empleados_list if e.estado == 'vacaciones')
+    empleados_incapacidades_count = sum(1 for e in empleados_list if e.estado == 'incapacidades')
+
+    config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa_actual).first()
+    default_turno = TipoTurno.objects.filter(empresa=empresa_actual, activo=True).order_by('id').first()
+    tz_actual = timezone.get_current_timezone()
+
+    registros_qs = AsistenciaEmpleado.objects.filter(
+        empresa=empresa_actual,
+        empleado__in=empleados_list,
+        fecha__gte=fecha_inicio - timedelta(days=1),
+        fecha__lte=fecha_fin + timedelta(days=1),
+    ).order_by('empleado_id', 'fecha', 'fecha_hora')
+
+    regs_por_empleado = defaultdict(list)
+    for reg in registros_qs:
+        regs_por_empleado[reg.empleado_id].append(reg)
+
+    dias_por_emp = {}
+    for emp in empleados_list:
+        dias_emp, _ = _agrupar_asistencias_por_dia(regs_por_empleado.get(emp.id, []))
+        dias_por_emp[emp.id] = {d['fecha']: d for d in dias_emp}
+
+    fecha_limite_eval = min(fecha_fin, hoy)
+    dias_rango = []
+    if fecha_inicio <= fecha_limite_eval:
+        cursor = fecha_inicio
+        while cursor <= fecha_limite_eval:
+            dias_rango.append(cursor)
+            cursor += timedelta(days=1)
+
+    asistencias_puntuales = 0
+    asistencias_total = 0
+    retardos = 0
+    faltas = 0
+    vacaciones_permisos = 0
+    incapacidades_cnt = 0
+
+    entradas_registradas = 0
+    salidas_comer = 0
+    regresos_comer = 0
+    salidas_laboral = 0
+
+    # Conteo de checadas reales dentro de todo el rango seleccionado
+    all_days_count = (fecha_fin - fecha_inicio).days + 1
+    for offset in range(max(0, all_days_count)):
+        d_cur = fecha_inicio + timedelta(days=offset)
+        for emp in empleados_list:
+            dia_info = dias_por_emp.get(emp.id, {}).get(d_cur)
+            if not dia_info:
+                continue
+            if dia_info.get('entrada_laboral'):
+                entradas_registradas += 1
+            if dia_info.get('salida_comer'):
+                salidas_comer += 1
+            if dia_info.get('regreso_comer'):
+                regresos_comer += 1
+            if dia_info.get('salida_laboral'):
+                salidas_laboral += 1
+
+    # Clasificación por día evaluado (Asistencias, Retardos, Faltas, Vacaciones/Permisos/Otros)
+    for d_cur in dias_rango:
+        for emp in empleados_list:
+            dia_info = dias_por_emp.get(emp.id, {}).get(d_cur)
+            if emp.estado == 'vacaciones':
+                vacaciones_permisos += 1
+                continue
+            if emp.estado == 'incapacidades':
+                incapacidades_cnt += 1
+                continue
+
+            if dia_info and dia_info.get('todos'):
+                reg_ent = dia_info.get('entrada_laboral')
+                if reg_ent:
+                    turno_emp = emp.tipo_turno or default_turno
+                    if turno_emp and turno_emp.hora_entrada:
+                        hora_ent = turno_emp.hora_entrada
+                        tol_min = int(turno_emp.tolerancia_entrada_minutos or 0)
+                    else:
+                        hora_ent = dt_time(8, 0)
+                        tol_min = int(config_jornada.minutos_tolerancia or 10) if config_jornada else 10
+
+                    limite_naive = datetime.combine(d_cur, hora_ent) + timedelta(minutes=max(0, tol_min))
+                    limite_dt = timezone.make_aware(limite_naive, tz_actual)
+                    entrada_local = timezone.localtime(reg_ent.fecha_hora, tz_actual)
+                    if entrada_local > limite_dt:
+                        retardos += 1
+                    else:
+                        asistencias_puntuales += 1
+                else:
+                    asistencias_puntuales += 1
+                asistencias_total += 1
+            else:
+                # Día hábil estándar (Lun-Sáb) sin registro para empleado activo
+                if d_cur.weekday() != 6:
+                    faltas += 1
+
+    otros_total = vacaciones_permisos + incapacidades_cnt
+    total_dist = asistencias_puntuales + retardos + faltas + otros_total
+    if total_dist > 0:
+        pct_asistencias = round((asistencias_puntuales / total_dist) * 100, 1)
+        pct_retardos = round((retardos / total_dist) * 100, 1)
+        pct_faltas = round((faltas / total_dist) * 100, 1)
+        pct_vacaciones = round((vacaciones_permisos / total_dist) * 100, 1)
+        pct_incapacidades = round(max(0.0, 100.0 - pct_asistencias - pct_retardos - pct_faltas - pct_vacaciones), 1)
+    else:
+        pct_asistencias = pct_retardos = pct_faltas = pct_vacaciones = pct_incapacidades = 0.0
+
+    total_checadas_rose = entradas_registradas + salidas_comer + regresos_comer + salidas_laboral
+    rose_labels = [
+        'Entradas Registradas',
+        'Salidas a Comer',
+        'Regresos de Comer',
+        'Salidas Laborales',
+    ]
+    rose_data = [
+        entradas_registradas,
+        salidas_comer,
+        regresos_comer,
+        salidas_laboral,
+    ]
+
+    contratistas = Contratista.objects.filter(empresa=empresa_actual).order_by('nombre_razon_social')
+    sucursales = Sucursal.objects.filter(empresa=empresa_actual).order_by('nombre')
+
+    return render(request, 'recursos_humanos/dashboard_asistencias.html', {
+        'empresa': empresa_actual,
+        'periodo': periodo,
+        'fecha_inicio_str': fecha_inicio.strftime('%Y-%m-%d'),
+        'fecha_fin_str': fecha_fin.strftime('%Y-%m-%d'),
+        'es_un_dia': fecha_inicio == fecha_fin,
+        'dias_evaluados': len(dias_rango),
+        'f_contratista': f_contratista,
+        'f_sucursal': f_sucursal,
+        'contratistas': contratistas,
+        'sucursales': sucursales,
+        'kpis': {
+            'total_empleados': total_empleados,
+            'empleados_activos': empleados_activos_count,
+            'asistencias_total': asistencias_total,
+            'asistencias_puntuales': asistencias_puntuales,
+            'retardos': retardos,
+            'faltas': faltas,
+            'vacaciones_permisos': vacaciones_permisos,
+            'incapacidades': incapacidades_cnt,
+            'otros_total': otros_total,
+        },
+        'distribucion': {
+            'total': total_dist,
+            'pct_asistencias': pct_asistencias,
+            'pct_retardos': pct_retardos,
+            'pct_faltas': pct_faltas,
+            'pct_vacaciones': pct_vacaciones,
+            'pct_incapacidades': pct_incapacidades,
+        },
+        'checadas_totales': {
+            'total': total_checadas_rose,
+            'entradas': entradas_registradas,
+            'salidas_comer': salidas_comer,
+            'regresos_comer': regresos_comer,
+            'salidas_laboral': salidas_laboral,
+        },
+        'chart_rose_labels_json': json.dumps(rose_labels),
+        'chart_rose_data_json': json.dumps(rose_data),
+    })
+
+
+@login_required(login_url='/login/')
 @require_hr_permission('empleados', 'ver_registro', json_response=True)
 def obtener_registro_empleado_json(request, id):
     """Retorna en JSON los datos de biometría, dispositivo e historial de cambios para el modal Registro."""

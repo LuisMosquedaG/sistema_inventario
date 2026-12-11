@@ -21,6 +21,7 @@ urlpatterns = [
     path('empleados/<int:id>/asistencias/desvincular-dispositivo/', views.desvincular_dispositivo_empleado_ajax, name='desvincular_dispositivo_empleado_ajax'),
     path('empleados/<int:id>/asistencias/restablecer-rostro/', views.restablecer_rostro_empleado_ajax, name='restablecer_rostro_empleado_ajax'),
     path('asistencias/', views.lista_asistencias_dia, name='lista_asistencias_dia'),
+    path('asistencias/dashboard/', views.dashboard_asistencias, name='dashboard_asistencias'),
     path('asistencias/exportar-contratista/', views.exportar_asistencias_contratista_excel, name='exportar_asistencias_contratista_excel'),
     path('asistencias/exportar-empresa/', views.exportar_asistencias_contratista_excel, name='exportar_asistencias_empresa_excel'),
     path('asistencias/portal/', views.portal_asistencias_empleado, name='portal_asistencias_empleado'),
