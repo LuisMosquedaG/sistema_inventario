@@ -31,4 +31,5 @@ urlpatterns = [
     # Solicitud de Compra Automática por Stock Mínimo
     path('api/articulos-stock-minimo/', views.api_articulos_stock_minimo, name='api_articulos_stock_minimo'),
     path('api/crear-solicitud-stock-minimo/', views.api_crear_solicitud_stock_minimo, name='api_crear_solicitud_stock_minimo'),
+    path('api/buscar-productos/', views.api_buscar_productos, name='api_buscar_productos'),
 ]

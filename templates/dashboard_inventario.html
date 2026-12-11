@@ -1287,7 +1287,14 @@
                 'X-CSRFToken': '{{ csrf_token }}'
             }
         })
-        .then(response => response.json())
+        .then(async response => {
+            const rawText = await response.text();
+            try {
+                return JSON.parse(rawText);
+            } catch (parseErr) {
+                throw new Error(`El servidor respondió con estado ${response.status}. Verifica que el archivo no exceda el límite o que el tiempo de espera no se haya agotado.`);
+            }
+        })
         .then(data => {
             progress.style.display = 'none';
             btn.disabled = false;
@@ -1316,7 +1323,14 @@
             console.error('Error:', error);
             progress.style.display = 'none';
             btn.disabled = false;
-            alert('Ocurrió un error al procesar la importación.');
+            const resultsDiv = document.getElementById('importArtResults');
+            const logsArea = document.getElementById('importArtLogs');
+            if (resultsDiv && logsArea) {
+                resultsDiv.style.display = 'block';
+                logsArea.value = "ERROR EN IMPORTACIÓN:\n" + (error.message || 'Ocurrió un error al procesar la importación.');
+                logsArea.classList.add('text-danger');
+            }
+            alert(error.message || 'Ocurrió un error al procesar la importación.');
         });
     });
 

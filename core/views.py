@@ -302,25 +302,27 @@ def descargar_plantilla_articulos(request):
 def importar_articulos_ajax(request):
     if request.method == 'POST' and request.FILES.get('archivo_articulos'):
         empresa_actual = get_empresa_actual(request)
+        if not empresa_actual:
+            return JsonResponse({'success': False, 'error': 'No se encontró la empresa actual.'}, status=403)
         excel_file = request.FILES['archivo_articulos']
-        
+
+        wb = None
         try:
-            wb = openpyxl.load_workbook(excel_file, data_only=True)
+            wb = openpyxl.load_workbook(excel_file, read_only=True, data_only=True)
             ws = wb.active
-            rows = list(ws.iter_rows(values_only=True))
-            
-            if len(rows) < 2:
+            rows_iter = ws.iter_rows(values_only=True)
+
+            first_row = next(rows_iter, None)
+            if first_row is None:
                 return JsonResponse({'success': False, 'error': 'El archivo está vacío.'})
-            
-            # Detectar si la fila 1 contiene nombres de grupos ("identificacion"...)
-            first_row_txt = " ".join([str(c or '').lower() for c in rows[0][:8]])
+
+            first_row_txt = " ".join([str(c or '').lower() for c in first_row[:8]])
             if 'identific' in first_row_txt:
-                header_row = rows[1] if len(rows) > 1 else rows[0]
-                data_rows = rows[2:]
+                second_row = next(rows_iter, None)
+                header_row = second_row if second_row is not None else first_row
                 start_excel_idx = 3
             else:
-                header_row = rows[0]
-                data_rows = rows[1:]
+                header_row = first_row
                 start_excel_idx = 2
 
             non_empty_headers = [h for h in header_row if h is not None and str(h).strip() != '']
@@ -328,6 +330,10 @@ def importar_articulos_ajax(request):
             has_produccion_col = ('producc' in header_col_27) or (
                 'barra' not in header_col_27 and len(non_empty_headers) >= 34
             )
+            is_33_cols = len(header_row) >= 20
+
+            def get_cell(row, idx):
+                return row[idx] if idx < len(row) else None
 
             def to_bool_val(val, default=False):
                 if val is None:
@@ -344,6 +350,8 @@ def importar_articulos_ajax(request):
                     return default
                 try:
                     s = str(val).strip().replace('$', '').replace(',', '')
+                    if not s:
+                        return default
                     return float(s)
                 except (ValueError, TypeError):
                     return default
@@ -353,6 +361,8 @@ def importar_articulos_ajax(request):
                     return default
                 try:
                     s = str(val).strip().replace(',', '')
+                    if not s:
+                        return default
                     return int(float(s))
                 except (ValueError, TypeError):
                     return default
@@ -360,10 +370,10 @@ def importar_articulos_ajax(request):
             def parse_date_val(val):
                 if not val:
                     return None
-                if isinstance(val, date):
-                    return val
                 if isinstance(val, datetime):
                     return val.date()
+                if isinstance(val, date):
+                    return val
                 val_str = str(val).strip()
                 for fmt in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%Y/%m/%d'):
                     try:
@@ -372,283 +382,439 @@ def importar_articulos_ajax(request):
                         pass
                 return None
 
+            # Pre-cargar catálogo existente en memoria (1 consulta rápida) para evitar miles de SELECTs
+            prod_by_clave_nombre = {}
+            prod_by_clave = {}
+            prod_by_empty_clave_nombre = {}
+            for p_id, p_clave, p_nombre in Producto.objects.filter(empresa=empresa_actual).values_list('id', 'clave', 'nombre'):
+                c_key = (p_clave or '').strip()
+                n_key = (p_nombre or '').strip()
+                if c_key:
+                    prod_by_clave_nombre.setdefault((c_key, n_key), p_id)
+                    prod_by_clave.setdefault(c_key, p_id)
+                else:
+                    prod_by_empty_clave_nombre.setdefault(n_key, p_id)
+
+            errores = []
+            parsed_rows = []
+            matched_ids = set()
+
+            for idx, row in enumerate(rows_iter, start=start_excel_idx):
+                if not row or not any(row):
+                    continue
+
+                clave = str(get_cell(row, 0) or '').strip()[:100]
+                nombre = str(get_cell(row, 1) or '').strip()[:200]
+                if not nombre:
+                    errores.append(f"Fila {idx}: El nombre es obligatorio.")
+                    continue
+
+                if is_33_cols:
+                    val_tipo = str(get_cell(row, 2) or '').strip().lower()
+                    val_desc = str(get_cell(row, 3) or '').strip()
+                    val_estado = str(get_cell(row, 4) or '').strip().lower()
+                    val_abast = str(get_cell(row, 5) or '').strip().lower()
+
+                    val_cat = str(get_cell(row, 6) or '').strip()[:100]
+                    val_sub = str(get_cell(row, 7) or '').strip()[:100]
+                    val_marca = str(get_cell(row, 8) or '').strip()[:100]
+                    val_modelo = str(get_cell(row, 9) or '').strip()[:100]
+                    val_linea = str(get_cell(row, 10) or '').strip()[:100]
+                    val_unidad = str(get_cell(row, 11) or '').strip().upper()[:50]
+                    c12 = get_cell(row, 12)
+                    c13 = get_cell(row, 13)
+                    c14 = get_cell(row, 14)
+                    c15 = get_cell(row, 15)
+                    c16 = get_cell(row, 16)
+                    c17 = get_cell(row, 17)
+                    val_iva = to_float_val(c12) if c12 is not None else None
+                    val_ieps = to_float_val(c13) if c13 is not None else None
+                    val_costo = to_float_val(c14) if c14 is not None else None
+                    val_venta = to_float_val(c15) if c15 is not None else None
+                    val_stock_min = to_int_val(c16) if c16 is not None else None
+                    val_stock_max = to_int_val(c17) if c17 is not None else None
+
+                    val_lote = to_bool_val(get_cell(row, 18)) if get_cell(row, 18) is not None else None
+                    val_serie = to_bool_val(get_cell(row, 19)) if get_cell(row, 19) is not None else None
+                    val_caducidad = to_bool_val(get_cell(row, 20)) if get_cell(row, 20) is not None else None
+                    val_fifo = to_bool_val(get_cell(row, 21)) if get_cell(row, 21) is not None else None
+                    val_lifo = to_bool_val(get_cell(row, 22)) if get_cell(row, 22) is not None else None
+                    val_fefo = to_bool_val(get_cell(row, 23)) if get_cell(row, 23) is not None else None
+                    val_tiene_iva = to_bool_val(get_cell(row, 24), default=None) if get_cell(row, 24) is not None else None
+                    val_pos = to_bool_val(get_cell(row, 25), default=None) if get_cell(row, 25) is not None else None
+                    val_modificadores = to_bool_val(get_cell(row, 26), default=None) if get_cell(row, 26) is not None else None
+
+                    if has_produccion_col:
+                        val_requiere_produccion = to_bool_val(get_cell(row, 27), default=None) if get_cell(row, 27) is not None else None
+                        val_barcodes = str(get_cell(row, 28) or '').strip()
+                        val_existencias = to_int_val(get_cell(row, 29)) if get_cell(row, 29) is not None else 0
+                        val_lote_stock = str(get_cell(row, 30) or '').strip()[:50]
+                        val_caducidad_stock = parse_date_val(get_cell(row, 31))
+                        val_almacen_stock = str(get_cell(row, 32) or '').strip()
+                        val_sucursal_stock = str(get_cell(row, 33) or '').strip()
+                    else:
+                        val_requiere_produccion = None
+                        val_barcodes = str(get_cell(row, 27) or '').strip()
+                        val_existencias = to_int_val(get_cell(row, 28)) if get_cell(row, 28) is not None else 0
+                        val_lote_stock = str(get_cell(row, 29) or '').strip()[:50]
+                        val_caducidad_stock = parse_date_val(get_cell(row, 30))
+                        val_almacen_stock = str(get_cell(row, 31) or '').strip()
+                        val_sucursal_stock = str(get_cell(row, 32) or '').strip()
+                else:
+                    val_tipo = str(get_cell(row, 2) or '').strip().lower()
+                    val_desc = ''
+                    val_abast = str(get_cell(row, 3) or '').strip().lower()
+                    val_cat = str(get_cell(row, 4) or '').strip()[:100]
+                    val_sub = str(get_cell(row, 5) or '').strip()[:100]
+                    val_marca = str(get_cell(row, 6) or '').strip()[:100]
+                    val_modelo = str(get_cell(row, 7) or '').strip()[:100]
+                    val_linea = ''
+                    val_unidad = str(get_cell(row, 8) or '').strip().upper()[:50]
+                    c9 = get_cell(row, 9)
+                    c10 = get_cell(row, 10)
+                    c11 = get_cell(row, 11)
+                    c12 = get_cell(row, 12)
+                    c13 = get_cell(row, 13)
+                    val_costo = to_float_val(c9) if c9 is not None else None
+                    val_venta = to_float_val(c10) if c10 is not None else None
+                    val_iva = to_float_val(c11) if c11 is not None else None
+                    val_ieps = None
+                    val_stock_min = to_int_val(c12) if c12 is not None else None
+                    val_stock_max = to_int_val(c13) if c13 is not None else None
+                    val_lote = to_bool_val(get_cell(row, 14)) if get_cell(row, 14) is not None else None
+                    val_serie = to_bool_val(get_cell(row, 15)) if get_cell(row, 15) is not None else None
+                    val_caducidad = None
+                    val_fifo = None
+                    val_lifo = None
+                    val_fefo = None
+                    val_tiene_iva = None
+                    val_pos = None
+                    val_modificadores = None
+                    val_requiere_produccion = None
+                    val_estado = str(get_cell(row, 16) or '').strip().lower()
+                    val_barcodes = ''
+                    val_existencias = 0
+                    val_lote_stock = ''
+                    val_caducidad_stock = None
+                    val_almacen_stock = ''
+                    val_sucursal_stock = ''
+
+                if not clave:
+                    prod_id = prod_by_empty_clave_nombre.get(nombre)
+                else:
+                    prod_id = prod_by_clave_nombre.get((clave, nombre)) or prod_by_clave.get(clave)
+
+                if prod_id:
+                    matched_ids.add(prod_id)
+
+                parsed_rows.append({
+                    'idx': idx,
+                    'prod_id': prod_id,
+                    'clave': clave,
+                    'nombre': nombre,
+                    'val_tipo': val_tipo,
+                    'val_desc': val_desc,
+                    'val_estado': val_estado,
+                    'val_abast': val_abast,
+                    'val_cat': val_cat,
+                    'val_sub': val_sub,
+                    'val_marca': val_marca,
+                    'val_modelo': val_modelo,
+                    'val_linea': val_linea,
+                    'val_unidad': val_unidad,
+                    'val_iva': val_iva,
+                    'val_ieps': val_ieps,
+                    'val_costo': val_costo,
+                    'val_venta': val_venta,
+                    'val_stock_min': val_stock_min,
+                    'val_stock_max': val_stock_max,
+                    'val_lote': val_lote,
+                    'val_serie': val_serie,
+                    'val_caducidad': val_caducidad,
+                    'val_fifo': val_fifo,
+                    'val_lifo': val_lifo,
+                    'val_fefo': val_fefo,
+                    'val_tiene_iva': val_tiene_iva,
+                    'val_pos': val_pos,
+                    'val_modificadores': val_modificadores,
+                    'val_requiere_produccion': val_requiere_produccion,
+                    'val_barcodes': val_barcodes,
+                    'val_existencias': val_existencias,
+                    'val_lote_stock': val_lote_stock,
+                    'val_caducidad_stock': val_caducidad_stock,
+                    'val_almacen_stock': val_almacen_stock,
+                    'val_sucursal_stock': val_sucursal_stock,
+                })
+
+            if not parsed_rows and not errores:
+                return JsonResponse({'success': False, 'error': 'El archivo no contiene filas de datos.'})
+
+            # Pre-cargar categorías y subcategorías
+            cats_map = {c.nombre: c for c in Categoria.objects.filter(empresa=empresa_actual)}
+            subs_map = {(s.categoria_id, s.nombre): s for s in Subcategoria.objects.filter(empresa=empresa_actual)}
+
+            for r in parsed_rows:
+                c_name = r['val_cat']
+                s_name = r['val_sub']
+                if c_name and c_name not in cats_map:
+                    cat_obj, _ = Categoria.objects.get_or_create(nombre=c_name, empresa=empresa_actual)
+                    cats_map[c_name] = cat_obj
+                if c_name and s_name:
+                    cat_obj = cats_map[c_name]
+                    if (cat_obj.id, s_name) not in subs_map:
+                        sub_obj, _ = Subcategoria.objects.get_or_create(nombre=s_name, categoria=cat_obj, empresa=empresa_actual)
+                        subs_map[(cat_obj.id, s_name)] = sub_obj
+
+            # Cargar instancias solo de los productos a actualizar
+            existing_prods = Producto.objects.in_bulk(matched_ids) if matched_ids else {}
+
+            to_create = []
+            to_update_map = {}
+            new_by_clave = {}
+            new_by_empty_nombre = {}
+            cost_changed_ids = set()
+            row_product_refs = []  # (row_dict, producto_obj)
             creados = 0
             actualizados = 0
-            errores = []
-            
-            for idx, row in enumerate(data_rows, start=start_excel_idx):
-                if not any(row): continue
-                
-                try:
-                    with transaction.atomic():
-                        clave = str(row[0] or '').strip()
-                        nombre = str(row[1] or '').strip()
 
-                        if not nombre:
-                            errores.append(f"Fila {idx}: El nombre es obligatorio.")
-                            continue
+            def aplicar_campos_producto(producto, r, es_nuevo=False):
+                if r['val_tipo'] in ['producto', 'servicio']:
+                    producto.tipo = r['val_tipo']
+                elif es_nuevo:
+                    producto.tipo = 'producto'
 
-                        is_33_cols = len(row) >= 20
+                if r['val_desc']:
+                    producto.descripcion = r['val_desc']
+                elif es_nuevo:
+                    producto.descripcion = ''
 
-                        if is_33_cols:
-                            # Formato completo de 33 columnas
-                            val_tipo = str(row[2] or '').strip().lower()
-                            val_desc = str(row[3] or '').strip()
-                            val_estado = str(row[4] or '').strip().lower()
-                            val_abast = str(row[5] or '').strip().lower()
+                if r['val_estado'] in ['activo', 'inactivo', 'descontinuado', 'revision']:
+                    producto.estado = r['val_estado']
+                elif es_nuevo:
+                    producto.estado = 'activo'
 
-                            val_cat = str(row[6] or '').strip()
-                            val_sub = str(row[7] or '').strip()
-                            val_marca = str(row[8] or '').strip()
-                            val_modelo = str(row[9] or '').strip()
-                            val_linea = str(row[10] or '').strip()
-                            val_unidad = str(row[11] or '').strip().upper()
-                            val_iva = to_float_val(row[12]) if row[12] is not None else None
-                            val_ieps = to_float_val(row[13]) if row[13] is not None else None
+                if r['val_abast'] in ['stock', 'produccion', 'compra']:
+                    producto.tipo_abastecimiento = r['val_abast']
+                elif es_nuevo:
+                    producto.tipo_abastecimiento = 'compra'
 
-                            val_costo = to_float_val(row[14]) if row[14] is not None else None
-                            val_venta = to_float_val(row[15]) if row[15] is not None else None
-                            val_stock_min = to_int_val(row[16]) if row[16] is not None else None
-                            val_stock_max = to_int_val(row[17]) if row[17] is not None else None
+                if r['val_cat']:
+                    producto.categoria = r['val_cat']
+                    if r['val_sub']:
+                        producto.subcategoria = r['val_sub']
+                elif es_nuevo:
+                    producto.categoria = ''
+                    producto.subcategoria = r['val_sub']
 
-                            val_lote = to_bool_val(row[18]) if len(row) > 18 and row[18] is not None else None
-                            val_serie = to_bool_val(row[19]) if len(row) > 19 and row[19] is not None else None
-                            val_caducidad = to_bool_val(row[20]) if len(row) > 20 and row[20] is not None else None
-                            val_fifo = to_bool_val(row[21]) if len(row) > 21 and row[21] is not None else None
-                            val_lifo = to_bool_val(row[22]) if len(row) > 22 and row[22] is not None else None
-                            val_fefo = to_bool_val(row[23]) if len(row) > 23 and row[23] is not None else None
-                            val_tiene_iva = to_bool_val(row[24], default=None) if len(row) > 24 and row[24] is not None else None
-                            val_pos = to_bool_val(row[25], default=None) if len(row) > 25 and row[25] is not None else None
-                            val_modificadores = to_bool_val(row[26], default=None) if len(row) > 26 and row[26] is not None else None
+                if r['val_marca'] or es_nuevo: producto.marca = r['val_marca']
+                if r['val_modelo'] or es_nuevo: producto.modelo = r['val_modelo']
+                if r['val_linea'] or es_nuevo: producto.linea = r['val_linea']
+                if r['val_unidad']:
+                    producto.unidad_medida = r['val_unidad']
+                elif es_nuevo:
+                    producto.unidad_medida = 'H87'
 
-                            if has_produccion_col:
-                                val_requiere_produccion = to_bool_val(row[27], default=None) if len(row) > 27 and row[27] is not None else None
-                                val_barcodes = str(row[28] or '').strip() if len(row) > 28 else ''
-                                val_existencias = to_int_val(row[29]) if len(row) > 29 and row[29] is not None else 0
-                                val_lote_stock = str(row[30] or '').strip() if len(row) > 30 else ''
-                                val_caducidad_stock = parse_date_val(row[31]) if len(row) > 31 and row[31] is not None else None
-                                val_almacen_stock = str(row[32] or '').strip() if len(row) > 32 else ''
-                                val_sucursal_stock = str(row[33] or '').strip() if len(row) > 33 else ''
-                            else:
-                                val_requiere_produccion = None
-                                val_barcodes = str(row[27] or '').strip() if len(row) > 27 else ''
-                                val_existencias = to_int_val(row[28]) if len(row) > 28 and row[28] is not None else 0
-                                val_lote_stock = str(row[29] or '').strip() if len(row) > 29 else ''
-                                val_caducidad_stock = parse_date_val(row[30]) if len(row) > 30 and row[30] is not None else None
-                                val_almacen_stock = str(row[31] or '').strip() if len(row) > 31 else ''
-                                val_sucursal_stock = str(row[32] or '').strip() if len(row) > 32 else ''
-                        else:
-                            # Formato anterior (17 columnas)
-                            val_tipo = str(row[2] or '').strip().lower()
-                            val_desc = ''
-                            val_abast = str(row[3] or '').strip().lower()
-                            val_cat = str(row[4] or '').strip()
-                            val_sub = str(row[5] or '').strip()
-                            val_marca = str(row[6] or '').strip()
-                            val_modelo = str(row[7] or '').strip()
-                            val_linea = ''
-                            val_unidad = str(row[8] or '').strip().upper()
-                            val_costo = to_float_val(row[9]) if row[9] is not None else None
-                            val_venta = to_float_val(row[10]) if row[10] is not None else None
-                            val_iva = to_float_val(row[11]) if row[11] is not None else None
-                            val_ieps = None
-                            val_stock_min = to_int_val(row[12]) if row[12] is not None else None
-                            val_stock_max = to_int_val(row[13]) if row[13] is not None else None
-                            val_lote = to_bool_val(row[14]) if len(row) > 14 and row[14] is not None else None
-                            val_serie = to_bool_val(row[15]) if len(row) > 15 and row[15] is not None else None
-                            val_caducidad = None
-                            val_fifo = None
-                            val_lifo = None
-                            val_fefo = None
-                            val_tiene_iva = None
-                            val_pos = None
-                            val_modificadores = None
-                            val_requiere_produccion = None
-                            val_estado = str(row[16] or '').strip().lower() if len(row) > 16 and row[16] is not None else ''
-                            val_barcodes = ''
-                            val_existencias = 0
-                            val_lote_stock = ''
-                            val_caducidad_stock = None
-                            val_almacen_stock = ''
-                            val_sucursal_stock = ''
+                if r['val_iva'] is not None:
+                    producto.iva = Decimal(str(round(r['val_iva'], 2)))
+                elif es_nuevo:
+                    producto.iva = Decimal('0.00')
 
-                        # Buscar producto existente
-                        if not clave:
-                            producto = Producto.objects.filter(
-                                Q(clave__isnull=True) | Q(clave=''),
-                                nombre=nombre,
-                                empresa=empresa_actual
-                            ).first()
-                        else:
-                            producto = Producto.objects.filter(
-                                clave=clave,
-                                nombre=nombre,
-                                empresa=empresa_actual
-                            ).first()
-                            if not producto:
-                                producto = Producto.objects.filter(
-                                    clave=clave,
-                                    empresa=empresa_actual
-                                ).first()
+                if r['val_ieps'] is not None:
+                    producto.ieps = Decimal(str(round(r['val_ieps'], 2)))
+                elif es_nuevo:
+                    producto.ieps = Decimal('0.00')
 
-                        if producto:
-                            # --- ACTUALIZAR PRODUCTO EXISTENTE ---
-                            if val_tipo in ['producto', 'servicio']: producto.tipo = val_tipo
-                            if val_desc: producto.descripcion = val_desc
-                            if val_estado in ['activo', 'inactivo', 'descontinuado', 'revision']: producto.estado = val_estado
-                            if val_abast in ['stock', 'produccion', 'compra']: producto.tipo_abastecimiento = val_abast
+                if r['val_costo'] is not None:
+                    producto.precio_costo = Decimal(str(round(r['val_costo'], 2)))
+                elif es_nuevo:
+                    producto.precio_costo = Decimal('0.00')
 
-                            if val_cat:
-                                producto.categoria = val_cat
-                                cat_obj, _ = Categoria.objects.get_or_create(nombre=val_cat, empresa=empresa_actual)
-                                if val_sub:
-                                    producto.subcategoria = val_sub
-                                    Subcategoria.objects.get_or_create(nombre=val_sub, categoria=cat_obj, empresa=empresa_actual)
+                if r['val_venta'] is not None:
+                    producto.precio_venta = Decimal(str(round(r['val_venta'], 2)))
+                elif es_nuevo:
+                    producto.precio_venta = Decimal('0.00')
 
-                            if val_marca: producto.marca = val_marca
-                            if val_modelo: producto.modelo = val_modelo
-                            if val_linea: producto.linea = val_linea
-                            if val_unidad: producto.unidad_medida = val_unidad
-                            if val_iva is not None: producto.iva = val_iva
-                            if val_ieps is not None: producto.ieps = val_ieps
+                if r['val_stock_min'] is not None:
+                    producto.stock_minimo = r['val_stock_min']
+                elif es_nuevo:
+                    producto.stock_minimo = 0
 
-                            if val_costo is not None: producto.precio_costo = val_costo
-                            if val_venta is not None: producto.precio_venta = val_venta
-                            if val_stock_min is not None: producto.stock_minimo = val_stock_min
-                            if val_stock_max is not None: producto.stock_maximo = val_stock_max
+                if r['val_stock_max'] is not None:
+                    producto.stock_maximo = r['val_stock_max']
+                elif es_nuevo:
+                    producto.stock_maximo = 1000
 
-                            if val_lote is not None: producto.maneja_lote = val_lote
-                            if val_serie is not None: producto.maneja_serie = val_serie
-                            if val_caducidad is not None: producto.maneja_caducidad = val_caducidad
-                            if val_fifo is not None: producto.maneja_fifo = val_fifo
-                            if val_lifo is not None: producto.maneja_lifo = val_lifo
-                            if val_fefo is not None: producto.maneja_fefo = val_fefo
-                            if val_tiene_iva is not None: producto.tiene_iva = val_tiene_iva
-                            if val_pos is not None: producto.mostrar_en_pos = val_pos
-                            if val_modificadores is not None: producto.permitir_modificadores = val_modificadores
-                            if val_requiere_produccion is not None: producto.requiere_produccion = val_requiere_produccion
+                if r['val_lote'] is not None: producto.maneja_lote = r['val_lote']
+                if r['val_serie'] is not None: producto.maneja_serie = r['val_serie']
+                if r['val_caducidad'] is not None: producto.maneja_caducidad = r['val_caducidad']
+                if r['val_fifo'] is not None: producto.maneja_fifo = r['val_fifo']
+                if r['val_lifo'] is not None: producto.maneja_lifo = r['val_lifo']
+                if r['val_fefo'] is not None: producto.maneja_fefo = r['val_fefo']
+                if r['val_tiene_iva'] is not None: producto.tiene_iva = r['val_tiene_iva']
+                elif es_nuevo: producto.tiene_iva = True
+                if r['val_pos'] is not None: producto.mostrar_en_pos = r['val_pos']
+                elif es_nuevo: producto.mostrar_en_pos = True
+                if r['val_modificadores'] is not None: producto.permitir_modificadores = r['val_modificadores']
+                if r['val_requiere_produccion'] is not None: producto.requiere_produccion = r['val_requiere_produccion']
+                elif es_nuevo: producto.requiere_produccion = True
 
-                            producto.save()
-                            actualizados += 1
-                        else:
-                            # --- CREAR NUEVO PRODUCTO ---
-                            if val_cat:
-                                cat_obj, _ = Categoria.objects.get_or_create(nombre=val_cat, empresa=empresa_actual)
-                                if val_sub:
-                                    Subcategoria.objects.get_or_create(nombre=val_sub, categoria=cat_obj, empresa=empresa_actual)
+                # Exclusión mutua FIFO / LIFO / FEFO (replicando Producto.save)
+                if producto.maneja_fifo:
+                    producto.maneja_lifo = False
+                    producto.maneja_fefo = False
+                elif producto.maneja_lifo:
+                    producto.maneja_fefo = False
 
-                            nuevo_estado = val_estado if val_estado in ['activo', 'inactivo', 'descontinuado', 'revision'] else 'activo'
-                            nuevo_tipo = val_tipo if val_tipo in ['producto', 'servicio'] else 'producto'
-                            nuevo_abast = val_abast if val_abast in ['stock', 'produccion', 'compra'] else 'compra'
+            for r in parsed_rows:
+                prod = existing_prods.get(r['prod_id']) if r['prod_id'] else None
+                if not prod:
+                    # Revisar si otra fila anterior del mismo Excel ya lo creó
+                    if r['clave']:
+                        prod = new_by_clave.get(r['clave'])
+                    else:
+                        prod = new_by_empty_nombre.get(r['nombre'])
 
-                            producto = Producto.objects.create(
-                                empresa=empresa_actual,
-                                clave=clave,
-                                nombre=nombre,
-                                tipo=nuevo_tipo,
-                                descripcion=val_desc or '',
-                                estado=nuevo_estado,
-                                tipo_abastecimiento=nuevo_abast,
-                                categoria=val_cat,
-                                subcategoria=val_sub,
-                                marca=val_marca,
-                                modelo=val_modelo,
-                                linea=val_linea,
-                                unidad_medida=val_unidad if val_unidad else 'H87',
-                                iva=val_iva if val_iva is not None else 0.00,
-                                ieps=val_ieps if val_ieps is not None else 0.00,
-                                precio_costo=val_costo if val_costo is not None else 0.00,
-                                precio_venta=val_venta if val_venta is not None else 0.00,
-                                stock_minimo=val_stock_min if val_stock_min is not None else 0,
-                                stock_maximo=val_stock_max if val_stock_max is not None else 1000,
-                                maneja_lote=val_lote if val_lote is not None else False,
-                                maneja_serie=val_serie if val_serie is not None else False,
-                                maneja_caducidad=val_caducidad if val_caducidad is not None else False,
-                                maneja_fifo=val_fifo if val_fifo is not None else False,
-                                maneja_lifo=val_lifo if val_lifo is not None else False,
-                                maneja_fefo=val_fefo if val_fefo is not None else False,
-                                tiene_iva=val_tiene_iva if val_tiene_iva is not None else True,
-                                mostrar_en_pos=val_pos if val_pos is not None else True,
-                                permitir_modificadores=val_modificadores if val_modificadores is not None else False,
-                                requiere_produccion=val_requiere_produccion if val_requiere_produccion is not None else True,
-                            )
-                            creados += 1
+                if prod is not None:
+                    old_cost = prod.precio_costo
+                    aplicar_campos_producto(prod, r, es_nuevo=False)
+                    if prod.pk:
+                        to_update_map[prod.pk] = prod
+                        if old_cost != prod.precio_costo:
+                            cost_changed_ids.add(prod.pk)
+                        actualizados += 1
+                    row_product_refs.append((r, prod))
+                else:
+                    prod = Producto(
+                        empresa=empresa_actual,
+                        clave=r['clave'],
+                        nombre=r['nombre'],
+                        precio_costo=Decimal('0.00'),
+                        precio_venta=Decimal('0.00'),
+                    )
+                    aplicar_campos_producto(prod, r, es_nuevo=True)
+                    to_create.append(prod)
+                    if r['clave']:
+                        new_by_clave[r['clave']] = prod
+                    else:
+                        new_by_empty_nombre[r['nombre']] = prod
+                    creados += 1
+                    row_product_refs.append((r, prod))
 
-                        # Procesar códigos de barras adicionales (separados por coma)
-                        if val_barcodes:
-                            bcs = [b.strip() for b in val_barcodes.split(',') if b.strip()]
-                            for bc in bcs:
-                                existing_bc = CodigoBarrasAdicional.objects.filter(codigo=bc).first()
-                                if existing_bc:
-                                    if existing_bc.producto_id != producto.id:
-                                        existing_bc.producto = producto
-                                        existing_bc.save(update_fields=['producto'])
-                                else:
-                                    CodigoBarrasAdicional.objects.create(producto=producto, codigo=bc)
+            with transaction.atomic():
+                if to_create:
+                    Producto.objects.bulk_create(to_create, batch_size=1000)
 
-                        # Procesar existencias iniciales si cantidad > 0
-                        if val_existencias > 0 and producto.tipo != 'servicio':
-                            almacen_obj = None
-                            if val_almacen_stock:
-                                almacen_obj = Almacen.objects.filter(empresa=empresa_actual, nombre__iexact=val_almacen_stock).first()
+                if to_update_map:
+                    update_fields = [
+                        'tipo', 'descripcion', 'estado', 'tipo_abastecimiento',
+                        'categoria', 'subcategoria', 'marca', 'modelo', 'linea',
+                        'unidad_medida', 'iva', 'ieps', 'precio_costo', 'precio_venta',
+                        'stock_minimo', 'stock_maximo', 'maneja_lote', 'maneja_serie',
+                        'maneja_caducidad', 'maneja_fifo', 'maneja_lifo', 'maneja_fefo',
+                        'tiene_iva', 'mostrar_en_pos', 'permitir_modificadores', 'requiere_produccion',
+                    ]
+                    Producto.objects.bulk_update(list(to_update_map.values()), update_fields, batch_size=1000)
+
+                if cost_changed_ids:
+                    padres_ids = DetalleReceta.objects.filter(
+                        componente_id__in=cost_changed_ids
+                    ).values_list('producto_padre_id', flat=True).distinct()
+                    for padre in Producto.objects.filter(id__in=padres_ids):
+                        padre.recalcular_costo_desde_receta()
+
+            # Procesar códigos de barras y existencias iniciales solo para las filas que los incluyan
+            has_barcodes = any(r['val_barcodes'] for r, _ in row_product_refs)
+            has_existencias = any(r['val_existencias'] > 0 for r, _ in row_product_refs)
+
+            almacenes_list = list(Almacen.objects.filter(empresa=empresa_actual)) if has_existencias else []
+            sucursales_list = list(Sucursal.objects.filter(empresa=empresa_actual)) if has_existencias else []
+
+            if has_barcodes or has_existencias:
+                for r, producto in row_product_refs:
+                    if not r['val_barcodes'] and not (r['val_existencias'] > 0 and producto.tipo != 'servicio'):
+                        continue
+                    try:
+                        with transaction.atomic():
+                            if r['val_barcodes']:
+                                bcs = [b.strip()[:100] for b in r['val_barcodes'].split(',') if b.strip()]
+                                for bc in bcs:
+                                    existing_bc = CodigoBarrasAdicional.objects.filter(codigo=bc).first()
+                                    if existing_bc:
+                                        if existing_bc.producto_id != producto.id:
+                                            existing_bc.producto = producto
+                                            existing_bc.save(update_fields=['producto'])
+                                    else:
+                                        CodigoBarrasAdicional.objects.create(producto=producto, codigo=bc)
+
+                            if r['val_existencias'] > 0 and producto.tipo != 'servicio':
+                                val_almacen_stock = r['val_almacen_stock']
+                                val_sucursal_stock = r['val_sucursal_stock']
+                                val_existencias = r['val_existencias']
+                                val_lote_stock = r['val_lote_stock']
+                                val_caducidad_stock = r['val_caducidad_stock']
+
+                                almacen_obj = None
+                                if val_almacen_stock:
+                                    a_low = val_almacen_stock.lower()
+                                    almacen_obj = next((a for a in almacenes_list if a.nombre.lower() == a_low), None)
+                                    if not almacen_obj:
+                                        almacen_obj = next((a for a in almacenes_list if a_low in a.nombre.lower()), None)
+
+                                sucursal_obj = None
+                                if val_sucursal_stock:
+                                    s_low = val_sucursal_stock.lower()
+                                    sucursal_obj = next((s for s in sucursales_list if s.nombre.lower() == s_low), None)
+                                    if not sucursal_obj:
+                                        sucursal_obj = next((s for s in sucursales_list if s_low in s.nombre.lower()), None)
+
                                 if not almacen_obj:
-                                    almacen_obj = Almacen.objects.filter(empresa=empresa_actual, nombre__icontains=val_almacen_stock).first()
+                                    if sucursal_obj:
+                                        almacen_obj = next((a for a in almacenes_list if a.sucursal_id == sucursal_obj.id), None)
+                                    if not almacen_obj and almacenes_list:
+                                        almacen_obj = almacenes_list[0]
 
-                            sucursal_obj = None
-                            if val_sucursal_stock:
-                                sucursal_obj = Sucursal.objects.filter(empresa=empresa_actual, nombre__iexact=val_sucursal_stock).first()
-                                if not sucursal_obj:
-                                    sucursal_obj = Sucursal.objects.filter(empresa=empresa_actual, nombre__icontains=val_sucursal_stock).first()
-
-                            if not almacen_obj:
-                                if sucursal_obj:
-                                    almacen_obj = Almacen.objects.filter(empresa=empresa_actual, sucursal=sucursal_obj).first()
                                 if not almacen_obj:
-                                    almacen_obj = Almacen.objects.filter(empresa=empresa_actual).first()
+                                    almacen_obj = Almacen.objects.create(
+                                        empresa=empresa_actual,
+                                        sucursal=sucursal_obj,
+                                        nombre=val_almacen_stock or "Almacén Principal"
+                                    )
+                                    almacenes_list.append(almacen_obj)
 
-                            if not almacen_obj:
-                                almacen_obj = Almacen.objects.create(
-                                    empresa=empresa_actual,
-                                    sucursal=sucursal_obj,
-                                    nombre=val_almacen_stock or "Almacén Principal"
-                                )
+                                costo_u = producto.precio_costo if producto.precio_costo else Decimal('0.00')
 
-                            costo_u = producto.precio_costo if producto.precio_costo else Decimal('0.00')
-
-                            Inventario.registrar_ingreso(
-                                almacen=almacen_obj,
-                                producto=producto,
-                                cantidad_ingreso=val_existencias,
-                                costo_unitario=costo_u,
-                                referencia="Importación Inicial Excel",
-                                lote=val_lote_stock if val_lote_stock else None,
-                                usuario=request.user
-                            )
-
-                            if val_lote_stock or val_caducidad_stock:
-                                DetalleRecepcionExtra.objects.create(
-                                    producto=producto,
+                                Inventario.registrar_ingreso(
                                     almacen=almacen_obj,
-                                    tipo='lote' if val_lote_stock else 'caducidad',
-                                    lote=val_lote_stock or '',
-                                    cantidad_lote=val_existencias,
-                                    fecha_caducidad=val_caducidad_stock
+                                    producto=producto,
+                                    cantidad_ingreso=val_existencias,
+                                    costo_unitario=costo_u,
+                                    referencia="Importación Inicial Excel",
+                                    lote=val_lote_stock if val_lote_stock else None,
+                                    usuario=request.user
                                 )
 
-                            # Actualizar flags del producto si se definió lote o caducidad
-                            update_flags = []
-                            if val_lote_stock and not producto.maneja_lote:
-                                producto.maneja_lote = True
-                                update_flags.append('maneja_lote')
-                            if val_caducidad_stock and not producto.maneja_caducidad:
-                                producto.maneja_caducidad = True
-                                update_flags.append('maneja_caducidad')
-                            if update_flags:
-                                producto.save(update_fields=update_flags)
+                                if val_lote_stock or val_caducidad_stock:
+                                    DetalleRecepcionExtra.objects.create(
+                                        producto=producto,
+                                        almacen=almacen_obj,
+                                        tipo='lote' if val_lote_stock else 'caducidad',
+                                        lote=val_lote_stock or '',
+                                        cantidad_lote=val_existencias,
+                                        fecha_caducidad=val_caducidad_stock
+                                    )
 
-                except Exception as row_err:
-                    errores.append(f"Fila {idx}: {str(row_err)}")
-            
+                                update_flags = []
+                                if val_lote_stock and not producto.maneja_lote:
+                                    producto.maneja_lote = True
+                                    update_flags.append('maneja_lote')
+                                if val_caducidad_stock and not producto.maneja_caducidad:
+                                    producto.maneja_caducidad = True
+                                    update_flags.append('maneja_caducidad')
+                                if update_flags:
+                                    producto.save(update_fields=update_flags)
+                    except Exception as row_err:
+                        errores.append(f"Fila {r['idx']}: {str(row_err)}")
+
             if creados == 0 and actualizados == 0 and errores:
                 return JsonResponse({'success': False, 'error': f"No se pudo procesar ningún artículo. Primer error: {errores[0]}"})
 
@@ -659,12 +825,18 @@ def importar_articulos_ajax(request):
                 msg += "\n".join(errores[:10])
                 if len(errores) > 10:
                     msg += "\n... (revisa el resto de tu archivo Excel)"
-                
+
             return JsonResponse({'success': True, 'message': msg})
 
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
-            
+        finally:
+            if wb is not None:
+                try:
+                    wb.close()
+                except Exception:
+                    pass
+
     return JsonResponse({'success': False, 'error': 'Solicitud inválida.'})
 
 @login_required(login_url='/login/')
@@ -1200,13 +1372,9 @@ def dashboard_inventario(request):
     else:
         productos_qs = Producto.objects.filter(empresa=empresa_actual)
 
-        # NOTA: El filtrado por sucursal/almacén NO debe reducir el catálogo de productos.
-        # Solo debe afectar a las cantidades que se muestran en las columnas de Stock.
-        # El filtrado de la lista (QuerySet) solo se aplica para búsqueda, estado o categoría.
-
         if q:
             productos_qs = productos_qs.filter(
-                Q(nombre__icontains=q) | Q(marca__icontains=q) | Q(modelo__icontains=q) |
+                Q(nombre__icontains=q) | Q(clave__icontains=q) | Q(marca__icontains=q) | Q(modelo__icontains=q) |
                 Q(categoria__icontains=q) | Q(subcategoria__icontains=q)
             )
         if estado:
@@ -1215,141 +1383,90 @@ def dashboard_inventario(request):
         if categoria_id:
             productos_qs = productos_qs.filter(categoria=categoria_id)
 
-        # 1. PRECIO PROMEDIO VENTA (GLOBAL)
-        avg_venta_subquery = DetalleOrdenVenta.objects.filter(producto=OuterRef('pk')).values('producto').annotate(promedio=Avg('precio_unitario')).values('promedio')[:1]
-        # 2. ÚLTIMO PRECIO VENTA (GLOBAL)
-        ultimo_precio_venta = DetalleOrdenVenta.objects.filter(
-            producto=OuterRef('pk')
-        ).exclude(
-            orden_venta__estado='cancelado'
-        ).order_by('-orden_venta__fecha_creacion', '-id').values('precio_unitario')[:1]
-        # 3. COSTO MÁXIMO COMPRA (GLOBAL, EN PESOS)
-        max_costo_compra = DetalleRecepcion.objects.filter(
-            producto=OuterRef('pk')
-        ).exclude(
-            recepcion__estado='cancelada'
-        ).annotate(
-            costo_pesos=ExpressionWrapper(F('costo_unitario') * F('recepcion__tipo_cambio'), output_field=DecimalField(max_digits=10, decimal_places=2))
-        ).order_by('-costo_pesos').values('costo_pesos')[:1]
-
-        # 3.1 ÚLTIMO COSTO COMPRA (RECEPCIÓN MÁS RECIENTE, EN PESOS)
-        ultimo_costo_subquery = DetalleRecepcion.objects.filter(
-            producto=OuterRef('pk')
-        ).exclude(
-            recepcion__estado='cancelada'
-        ).annotate(
-            costo_pesos=ExpressionWrapper(
-                F('costo_unitario') * Coalesce(F('recepcion__tipo_cambio'), 1.0),
-                output_field=DecimalField(max_digits=12, decimal_places=2)
-            )
-        ).order_by('-recepcion__fecha', '-id').values('costo_pesos')[:1]
-
-        # 4. COSTO PROMEDIO (PONDERADO POR ALMACÉN O GLOBAL)
-        if almacen_id:
-            inv_cost_sub = Inventario.objects.filter(
-                producto=OuterRef('pk'), almacen_id=almacen_id, costo_promedio__gt=0
-            ).values('costo_promedio')[:1]
-        else:
-            inv_cost_qs = Inventario.objects.filter(producto=OuterRef('pk'), costo_promedio__gt=0)
-            if sucursal_id:
-                inv_cost_qs = inv_cost_qs.filter(sucursal_id=sucursal_id)
-            inv_cost_sub = inv_cost_qs.values('producto').annotate(avg=Avg('costo_promedio')).values('avg')[:1]
-
-        costo_promedio_expr = Coalesce(
-            Subquery(inv_cost_sub, output_field=DecimalField(max_digits=10, decimal_places=2)),
-            Case(
-                When(costo_promedio__gt=0, then=F('costo_promedio')),
-                default=None,
-                output_field=DecimalField(max_digits=10, decimal_places=2)
-            ),
-            output_field=DecimalField(max_digits=10, decimal_places=2)
-        )
-
-        # 5. VALOR TOTAL INVENTARIO (POR ALMACÉN SI SE FILTRA)
-        inv_val_filter = Q(producto=OuterRef('pk'), cantidad__gt=0)
+        # Filtro de existencias optimizado vía semi-join sobre Inventario (evita escanear 95k+ productos)
+        inv_scope_qs = Inventario.objects.filter(producto__empresa=empresa_actual)
         if sucursal_id:
-            inv_val_filter &= Q(sucursal_id=sucursal_id)
+            inv_scope_qs = inv_scope_qs.filter(sucursal_id=sucursal_id)
         if almacen_id:
-            inv_val_filter &= Q(almacen_id=almacen_id)
+            inv_scope_qs = inv_scope_qs.filter(almacen_id=almacen_id)
 
-        costo_unit_val = Case(
-            When(costo_promedio__gt=0, then=F('costo_promedio')),
-            default=F('producto__precio_costo'),
-            output_field=DecimalField(max_digits=12, decimal_places=2)
-        )
-        costo_inventario_subquery = Inventario.objects.filter(inv_val_filter).values('producto').annotate(
-            valor_total=Sum(ExpressionWrapper(F('cantidad') * costo_unit_val, output_field=FloatField()))
-        ).values('valor_total')[:1]
+        if vista not in ['minimos_y_maximos', 'productos']:
+            prod_ids_con_stock = inv_scope_qs.filter(cantidad__gt=0).values('producto_id')
+            if stock_status == 'con':
+                productos_qs = productos_qs.filter(id__in=prod_ids_con_stock)
+            elif stock_status == 'sin':
+                productos_qs = productos_qs.exclude(id__in=prod_ids_con_stock)
 
-        # 6. STOCK FISICO Y RESERVADO (DINÁMICO)
         def get_stock_sub(field):
             qs = Inventario.objects.filter(producto=OuterRef('pk'))
             if sucursal_id: qs = qs.filter(sucursal_id=sucursal_id)
             if almacen_id: qs = qs.filter(almacen_id=almacen_id)
             return qs.values('producto').annotate(total=Sum(field)).values('total')[:1]
 
-        productos = productos_qs.annotate(
-            precio_promedio_venta=Subquery(avg_venta_subquery),
-            ultimo_precio_venta=Subquery(ultimo_precio_venta),
-            precio_max_venta=Subquery(ultimo_precio_venta),
-            costo_max_compra=Subquery(max_costo_compra),
-            ultimo_costo_anotado=Coalesce(
-                Subquery(ultimo_costo_subquery),
-                Case(
-                    When(ultimo_costo__gt=0, then=F('ultimo_costo')),
-                    default=None,
-                    output_field=DecimalField(max_digits=10, decimal_places=2)
+        def attach_stock_annotations(qs):
+            inv_val_filter = Q(producto=OuterRef('pk'), cantidad__gt=0)
+            if sucursal_id:
+                inv_val_filter &= Q(sucursal_id=sucursal_id)
+            if almacen_id:
+                inv_val_filter &= Q(almacen_id=almacen_id)
+
+            costo_unit_val = Case(
+                When(costo_promedio__gt=0, then=F('costo_promedio')),
+                default=F('producto__precio_costo'),
+                output_field=DecimalField(max_digits=12, decimal_places=2)
+            )
+            costo_inventario_subquery = Inventario.objects.filter(inv_val_filter).values('producto').annotate(
+                valor_total=Sum(ExpressionWrapper(F('cantidad') * costo_unit_val, output_field=FloatField()))
+            ).values('valor_total')[:1]
+
+            return qs.annotate(
+                costo_inventario_anotado=Coalesce(Subquery(costo_inventario_subquery), 0.0, output_field=FloatField()),
+                stock_fisico=Coalesce(
+                    Subquery(get_stock_sub('cantidad'), output_field=DecimalField(max_digits=12, decimal_places=2)),
+                    Value(Decimal('0.00')),
+                    output_field=DecimalField(max_digits=12, decimal_places=2)
                 ),
-                output_field=DecimalField(max_digits=10, decimal_places=2)
-            ),
-            costo_promedio_anotado=costo_promedio_expr,
-            costo_inventario_anotado=Coalesce(Subquery(costo_inventario_subquery), 0.0, output_field=FloatField()),
-            stock_fisico=Coalesce(
-                Subquery(get_stock_sub('cantidad'), output_field=DecimalField(max_digits=12, decimal_places=2)),
-                Value(Decimal('0.00')),
-                output_field=DecimalField(max_digits=12, decimal_places=2)
-            ),
-            stock_res=Coalesce(
-                Subquery(get_stock_sub('reservado'), output_field=DecimalField(max_digits=12, decimal_places=2)),
-                Value(Decimal('0.00')),
-                output_field=DecimalField(max_digits=12, decimal_places=2)
+                stock_res=Coalesce(
+                    Subquery(get_stock_sub('reservado'), output_field=DecimalField(max_digits=12, decimal_places=2)),
+                    Value(Decimal('0.00')),
+                    output_field=DecimalField(max_digits=12, decimal_places=2)
+                )
+            ).annotate(
+                stock_disponible_anotado=ExpressionWrapper(
+                    F('stock_fisico') - F('stock_res'),
+                    output_field=DecimalField(max_digits=12, decimal_places=2)
+                )
+            ).annotate(
+                nivel_riesgo=Case(
+                    When(Q(stock_disponible_anotado__lte=0) & (Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0)), then=Value('agotado')),
+                    When(stock_disponible_anotado__lte=0, then=Value('critico')),
+                    When(Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0) | Q(stock_maximo__isnull=True) | Q(stock_maximo__lte=0), then=Value('indefinido')),
+                    When(stock_disponible_anotado__lte=F('stock_minimo'), then=Value('minimo')),
+                    When(stock_disponible_anotado__lte=F('stock_maximo'), then=Value('normal')),
+                    default=Value('maximo'),
+                    output_field=CharField()
+                ),
+                nivel_riesgo_display=Case(
+                    When(Q(stock_disponible_anotado__lte=0) & (Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0)), then=Value('Agotado')),
+                    When(stock_disponible_anotado__lte=0, then=Value('Crítico')),
+                    When(Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0) | Q(stock_maximo__isnull=True) | Q(stock_maximo__lte=0), then=Value('Indefinido')),
+                    When(stock_disponible_anotado__lte=F('stock_minimo'), then=Value('Mínimo')),
+                    When(stock_disponible_anotado__lte=F('stock_maximo'), then=Value('Normal')),
+                    default=Value('Máximo'),
+                    output_field=CharField()
+                )
             )
-        ).annotate(
-            stock_disponible_anotado=ExpressionWrapper(
-                F('stock_fisico') - F('stock_res'),
-                output_field=DecimalField(max_digits=12, decimal_places=2)
-            )
-        ).annotate(
-            nivel_riesgo=Case(
-                When(Q(stock_disponible_anotado__lte=0) & (Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0)), then=Value('agotado')),
-                When(stock_disponible_anotado__lte=0, then=Value('critico')),
-                When(Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0) | Q(stock_maximo__isnull=True) | Q(stock_maximo__lte=0), then=Value('indefinido')),
-                When(stock_disponible_anotado__lte=F('stock_minimo'), then=Value('minimo')),
-                When(stock_disponible_anotado__lte=F('stock_maximo'), then=Value('normal')),
-                default=Value('maximo'),
-                output_field=CharField()
-            ),
-            nivel_riesgo_display=Case(
-                When(Q(stock_disponible_anotado__lte=0) & (Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0)), then=Value('Agotado')),
-                When(stock_disponible_anotado__lte=0, then=Value('Crítico')),
-                When(Q(stock_minimo__isnull=True) | Q(stock_minimo__lte=0) | Q(stock_maximo__isnull=True) | Q(stock_maximo__lte=0), then=Value('Indefinido')),
-                When(stock_disponible_anotado__lte=F('stock_minimo'), then=Value('Mínimo')),
-                When(stock_disponible_anotado__lte=F('stock_maximo'), then=Value('Normal')),
-                default=Value('Máximo'),
-                output_field=CharField()
-            )
+
+        necesita_anotacion_global = (
+            (vista == 'minimos_y_maximos' and bool(estado_stock))
+            or orden in ('existencias', 'costo_inventario', 'estado_stock')
+            or (vista == 'minimos_y_maximos' and orden == 'estado')
         )
 
+        base_qs = attach_stock_annotations(productos_qs) if necesita_anotacion_global else productos_qs
         if vista == 'minimos_y_maximos' and estado_stock:
-            productos = productos.filter(nivel_riesgo=estado_stock)
+            base_qs = base_qs.filter(nivel_riesgo=estado_stock)
 
-        if vista not in ['minimos_y_maximos', 'productos']:
-            if stock_status == 'con':
-                productos = productos.filter(stock_fisico__gt=0)
-            elif stock_status == 'sin':
-                productos = productos.filter(stock_fisico__lte=0)
-
-        # Ordenamiento dinámico para existencias, productos y minimos_y_maximos
         prefix = '-' if direccion == 'desc' else ''
         orden_map_productos = {
             'nombre': f'{prefix}nombre',
@@ -1363,26 +1480,124 @@ def dashboard_inventario(request):
             'estado': f'{prefix}nivel_riesgo' if vista == 'minimos_y_maximos' else f'{prefix}estado',
         }
         campo_orden_prod = orden_map_productos.get(orden, 'nombre')
-        productos = productos.order_by(campo_orden_prod, 'id')
-        
-        # Calcular totales consolidados (del total de productos filtrados, no solo de la página)
-        totales_resumen = productos.aggregate(
-            total_costo_inventario=Sum('costo_inventario_anotado'),
-            total_stock_fisico=Sum('stock_fisico'),
-            total_stock_reservado=Sum('stock_res'),
-            total_stock_disponible=Sum('stock_disponible_anotado')
-        )
-        resumen_totales = {
-            'costo_inventario': totales_resumen.get('total_costo_inventario') or 0.0,
-            'stock_fisico': totales_resumen.get('total_stock_fisico') or 0,
-            'stock_reservado': totales_resumen.get('total_stock_reservado') or 0,
-            'stock_disponible': totales_resumen.get('total_stock_disponible') or 0,
-        }
-        
+        base_qs = base_qs.order_by(campo_orden_prod, 'id')
+
+        # Calcular totales consolidados directamente sobre Inventario (rápido, sin subqueries por 95k filas)
+        inv_agg_qs = inv_scope_qs
+        if q:
+            inv_agg_qs = inv_agg_qs.filter(
+                Q(producto__nombre__icontains=q) | Q(producto__clave__icontains=q) |
+                Q(producto__marca__icontains=q) | Q(producto__modelo__icontains=q) |
+                Q(producto__categoria__icontains=q) | Q(producto__subcategoria__icontains=q)
+            )
+        if estado:
+            inv_agg_qs = inv_agg_qs.filter(producto__estado=estado)
+        if categoria_id:
+            inv_agg_qs = inv_agg_qs.filter(producto__categoria=categoria_id)
+
+        if vista not in ['minimos_y_maximos', 'productos'] and stock_status == 'sin':
+            resumen_totales = {
+                'costo_inventario': 0.0,
+                'stock_fisico': 0,
+                'stock_reservado': 0,
+                'stock_disponible': 0,
+            }
+        else:
+            costo_unit_inv = Case(
+                When(costo_promedio__gt=0, then=F('costo_promedio')),
+                default=F('producto__precio_costo'),
+                output_field=DecimalField(max_digits=12, decimal_places=2)
+            )
+            inv_totales = inv_agg_qs.aggregate(
+                total_stock_fisico=Sum('cantidad'),
+                total_stock_reservado=Sum('reservado'),
+                total_costo_inventario=Sum(
+                    Case(
+                        When(cantidad__gt=0, then=ExpressionWrapper(F('cantidad') * costo_unit_inv, output_field=FloatField())),
+                        default=Value(0.0),
+                        output_field=FloatField()
+                    )
+                )
+            )
+            sf_tot = inv_totales.get('total_stock_fisico') or 0
+            sr_tot = inv_totales.get('total_stock_reservado') or 0
+            resumen_totales = {
+                'costo_inventario': inv_totales.get('total_costo_inventario') or 0.0,
+                'stock_fisico': sf_tot,
+                'stock_reservado': sr_tot,
+                'stock_disponible': sf_tot - sr_tot,
+            }
+
         # --- PAGINACIÓN ---
-        paginator = Paginator(productos, 20)
+        paginator = Paginator(base_qs, 20)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
+
+        # Enriquecer ÚNICAMENTE los 20 productos de la página actual con sus subqueries de precios/costos/stock
+        page_ids = [p.id for p in page_obj.object_list]
+        if page_ids:
+            avg_venta_subquery = DetalleOrdenVenta.objects.filter(producto=OuterRef('pk')).values('producto').annotate(promedio=Avg('precio_unitario')).values('promedio')[:1]
+            ultimo_precio_venta = DetalleOrdenVenta.objects.filter(
+                producto=OuterRef('pk')
+            ).exclude(
+                orden_venta__estado='cancelado'
+            ).order_by('-orden_venta__fecha_creacion', '-id').values('precio_unitario')[:1]
+            max_costo_compra = DetalleRecepcion.objects.filter(
+                producto=OuterRef('pk')
+            ).exclude(
+                recepcion__estado='cancelada'
+            ).annotate(
+                costo_pesos=ExpressionWrapper(F('costo_unitario') * F('recepcion__tipo_cambio'), output_field=DecimalField(max_digits=10, decimal_places=2))
+            ).order_by('-costo_pesos').values('costo_pesos')[:1]
+            ultimo_costo_subquery = DetalleRecepcion.objects.filter(
+                producto=OuterRef('pk')
+            ).exclude(
+                recepcion__estado='cancelada'
+            ).annotate(
+                costo_pesos=ExpressionWrapper(
+                    F('costo_unitario') * Coalesce(F('recepcion__tipo_cambio'), 1.0),
+                    output_field=DecimalField(max_digits=12, decimal_places=2)
+                )
+            ).order_by('-recepcion__fecha', '-id').values('costo_pesos')[:1]
+
+            if almacen_id:
+                inv_cost_sub = Inventario.objects.filter(
+                    producto=OuterRef('pk'), almacen_id=almacen_id, costo_promedio__gt=0
+                ).values('costo_promedio')[:1]
+            else:
+                inv_cost_qs = Inventario.objects.filter(producto=OuterRef('pk'), costo_promedio__gt=0)
+                if sucursal_id:
+                    inv_cost_qs = inv_cost_qs.filter(sucursal_id=sucursal_id)
+                inv_cost_sub = inv_cost_qs.values('producto').annotate(avg=Avg('costo_promedio')).values('avg')[:1]
+
+            costo_promedio_expr = Coalesce(
+                Subquery(inv_cost_sub, output_field=DecimalField(max_digits=10, decimal_places=2)),
+                Case(
+                    When(costo_promedio__gt=0, then=F('costo_promedio')),
+                    default=None,
+                    output_field=DecimalField(max_digits=10, decimal_places=2)
+                ),
+                output_field=DecimalField(max_digits=10, decimal_places=2)
+            )
+
+            enriched_qs = attach_stock_annotations(Producto.objects.filter(id__in=page_ids)).annotate(
+                precio_promedio_venta=Subquery(avg_venta_subquery),
+                ultimo_precio_venta=Subquery(ultimo_precio_venta),
+                precio_max_venta=Subquery(ultimo_precio_venta),
+                costo_max_compra=Subquery(max_costo_compra),
+                ultimo_costo_anotado=Coalesce(
+                    Subquery(ultimo_costo_subquery),
+                    Case(
+                        When(ultimo_costo__gt=0, then=F('ultimo_costo')),
+                        default=None,
+                        output_field=DecimalField(max_digits=10, decimal_places=2)
+                    ),
+                    output_field=DecimalField(max_digits=10, decimal_places=2)
+                ),
+                costo_promedio_anotado=costo_promedio_expr,
+            )
+            enriched_map = {p.id: p for p in enriched_qs}
+            page_obj.object_list = [enriched_map.get(pid, orig) for pid, orig in zip(page_ids, page_obj.object_list)]
 
     from preferencias.models import Sucursal
     sucursales = Sucursal.objects.filter(empresa=empresa_actual).order_by('nombre')
@@ -1398,10 +1613,10 @@ def dashboard_inventario(request):
     productos_padre_receta = Producto.objects.filter(
         empresa=empresa_actual,
         tipo_abastecimiento='produccion'
-    ).order_by('nombre')
+    ).order_by('nombre')[:100]
     productos_componentes_receta = Producto.objects.filter(
         empresa=empresa_actual
-    ).order_by('nombre')
+    ).order_by('nombre')[:30]
 
     # Monedas para conversión en modal
     monedas = Moneda.objects.filter(empresa=empresa_actual)
@@ -1489,44 +1704,8 @@ def dashboard_inventario(request):
         stock_disp_calc__lte=ExpressionWrapper(F('stock_minimo') * 1.25, output_field=IntegerField())
     ).order_by('-diferencia_minimo', 'stock_disp_calc')[:10]
 
-    # Catálogo completo de productos activos con conversiones para el modal de Solicitud de Compra
-    lista_productos_qs = Producto.objects.filter(
-        empresa=empresa_actual,
-        estado='activo'
-    ).prefetch_related('conversiones').order_by('nombre')
-
-    unidad_dict = dict(Producto.UNIDAD_OPCIONES)
+    # Los modales de Receta y Solicitud de Stock Mínimo buscan productos dinámicamente vía AJAX
     productos_todos_solmin = []
-    for p in lista_productos_qs:
-        u_full = unidad_dict.get(p.unidad_medida, p.unidad_medida or 'Pieza')
-        m_u = re.search(r'\((.*?)\)', u_full)
-        u_nom = m_u.group(1).strip() if m_u else u_full.strip()
-        convs = []
-        for c in p.conversiones.all():
-            if not c.activo:
-                continue
-            sat_d = unidad_dict.get(c.unidad_destino, c.unidad_destino)
-            nom_c = getattr(c, 'unidad_destino_nombre', sat_d)
-            m_c = re.search(r'\((.*?)\)', nom_c)
-            nom_limpio = m_c.group(1).strip() if m_c else nom_c.strip()
-            convs.append({
-                'id': c.id,
-                'unidad_destino': c.unidad_destino,
-                'unidad_destino_nombre': nom_limpio,
-                'factor_equivalencia': float(c.factor_equivalencia)
-            })
-        productos_todos_solmin.append({
-            'id': p.id,
-            'nombre': p.nombre,
-            'clave': p.clave or '',
-            'categoria': p.categoria or 'Sin categoría',
-            'precio_costo': float(p.precio_costo or 0),
-            'stock_minimo': p.stock_minimo or 0,
-            'stock_maximo': p.stock_maximo or 0,
-            'unidad_medida': p.unidad_medida or 'H87',
-            'unidad_medida_display': u_nom,
-            'conversiones': convs
-        })
 
     # Catálogo de Clases de Costo (para asignar clase predeterminada)
     from centros_costos.models import ClaseCosto
@@ -1565,6 +1744,67 @@ def dashboard_inventario(request):
         'section': 'inventario'
     }
     return render(request, 'dashboard_inventario.html', contexto)
+
+
+@login_required(login_url='/login/')
+@require_inventory_permission('inventario', 'ver', json_response=True)
+def api_buscar_productos(request):
+    """Búsqueda ligera AJAX para selectores de recetas y solicitud de stock mínimo (evita renderizar 95k+ nodos)."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'productos': []})
+
+    q = (request.GET.get('q') or '').strip()
+    solo_activos = request.GET.get('solo_activos') == '1'
+    tipo_abast = (request.GET.get('tipo_abastecimiento') or '').strip()
+    try:
+        limit = min(50, max(5, int(request.GET.get('limit') or 30)))
+    except ValueError:
+        limit = 30
+
+    qs = Producto.objects.filter(empresa=empresa_actual)
+    if solo_activos:
+        qs = qs.filter(estado='activo')
+    if tipo_abast:
+        qs = qs.filter(tipo_abastecimiento=tipo_abast)
+    if q:
+        qs = qs.filter(Q(nombre__icontains=q) | Q(clave__icontains=q))
+
+    qs = qs.prefetch_related('conversiones').order_by('nombre')[:limit]
+    unidad_dict = dict(Producto.UNIDAD_OPCIONES)
+    productos_data = []
+    for p in qs:
+        u_full = unidad_dict.get(p.unidad_medida, p.unidad_medida or 'Pieza')
+        m_u = re.search(r'\((.*?)\)', u_full)
+        u_nom = m_u.group(1).strip() if m_u else u_full.strip()
+        convs = []
+        for c in p.conversiones.all():
+            if not c.activo:
+                continue
+            sat_d = unidad_dict.get(c.unidad_destino, c.unidad_destino)
+            nom_c = getattr(c, 'unidad_destino_nombre', sat_d)
+            m_c = re.search(r'\((.*?)\)', nom_c)
+            nom_limpio = m_c.group(1).strip() if m_c else nom_c.strip()
+            convs.append({
+                'id': c.id,
+                'unidad_destino': c.unidad_destino,
+                'unidad_destino_nombre': nom_limpio,
+                'factor_equivalencia': float(c.factor_equivalencia)
+            })
+        productos_data.append({
+            'id': p.id,
+            'nombre': p.nombre,
+            'clave': p.clave or '',
+            'categoria': p.categoria or 'Sin categoría',
+            'precio_costo': float(p.precio_costo or 0),
+            'stock_minimo': p.stock_minimo or 0,
+            'stock_maximo': p.stock_maximo or 0,
+            'unidad_medida': p.unidad_medida or 'H87',
+            'unidad_medida_display': u_nom,
+            'conversiones': convs
+        })
+
+    return JsonResponse({'success': True, 'productos': productos_data})
 
 @login_required
 @require_inventory_permission('inventario', 'existencias', json_response=True)

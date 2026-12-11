@@ -1465,19 +1465,41 @@ function setupCustomSelect(wrapperId, inputId, fakeId, hiddenId, onSelect) {
             }, 150);
         });
 
+        let remoteSearchTimer = null;
         input.addEventListener('input', function() {
-            const t = this.value.toLowerCase();
-            if (this.value.length > 0) {
-                fake.innerHTML = `<span class="typing-text">${this.value}</span>`;
+            const rawVal = this.value;
+            const t = rawVal.toLowerCase();
+            if (rawVal.length > 0) {
+                fake.innerHTML = `<span class="typing-text">${rawVal}</span>`;
             } else {
                 fake.innerHTML = originalPlaceholder;
             }
             updateVisibility();
-            options.forEach(o => {
-                const search = (o.getAttribute('data-search') || '').toLowerCase();
-                o.style.display = search.includes(t) ? 'flex' : 'none';
-            });
-            select.classList.add('open');
+
+            if (wrapperId === 'wrapperComponente' || wrapperId === 'wrapperRecetaPadre') {
+                clearTimeout(remoteSearchTimer);
+                remoteSearchTimer = setTimeout(() => {
+                    const extra = wrapperId === 'wrapperRecetaPadre' ? '&tipo_abastecimiento=produccion' : '';
+                    fetch(`/inventario/api/buscar-productos/?limit=30&q=${encodeURIComponent(rawVal.trim())}${extra}`)
+                        .then(r => r.json())
+                        .then(data => {
+                            const container = wrapper.querySelector('.custom-options');
+                            if (!container || !data.success) return;
+                            const prods = data.productos || [];
+                            container.innerHTML = prods.map(p =>
+                                `<span class="custom-option" data-id="${p.id}" data-value="${p.id}" data-search="${(p.nombre || '').replace(/"/g, '&quot;')}">${p.nombre}</span>`
+                            ).join('');
+                            select.classList.add('open');
+                        })
+                        .catch(() => {});
+                }, 220);
+            } else {
+                options.forEach(o => {
+                    const search = (o.getAttribute('data-search') || '').toLowerCase();
+                    o.style.display = search.includes(t) ? 'flex' : 'none';
+                });
+                select.classList.add('open');
+            }
         });
     }
 

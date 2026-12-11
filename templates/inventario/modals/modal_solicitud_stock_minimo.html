@@ -311,15 +311,35 @@ function initCustomSelect(wrapperId, hiddenInputId, fakeDisplayId, searchInputId
             }, 200);
         });
 
+        let solMinSearchTimer = null;
         searchInput.addEventListener('input', function() {
             updateDisplay();
-            const term = this.value.toLowerCase().trim();
-            const options = optionsContainer ? optionsContainer.querySelectorAll('.custom-option') : [];
-            options.forEach(opt => {
-                const searchText = (opt.getAttribute('data-search') || opt.textContent).toLowerCase();
-                opt.style.display = searchText.includes(term) ? 'flex' : 'none';
-            });
-            toggleOptions(true);
+            const term = this.value.trim();
+            clearTimeout(solMinSearchTimer);
+            solMinSearchTimer = setTimeout(() => {
+                fetch(`/inventario/api/buscar-productos/?solo_activos=1&limit=30&q=${encodeURIComponent(term)}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (!optionsContainer || !data.success) return;
+                    const prods = data.productos || [];
+                    if (!prods.length) {
+                        optionsContainer.innerHTML = '<span class="custom-option disabled text-muted">Sin coincidencias</span>';
+                    } else {
+                        optionsContainer.innerHTML = prods.map(p => {
+                            catalogoProductosMap.set(parseInt(p.id), p);
+                            const claveHtml = p.clave ? `<small class="text-muted font-monospace ms-1">(${p.clave})</small>` : '';
+                            return `<span class="custom-option" data-value="${p.id}" data-name="${p.nombre.replace(/"/g, '&quot;')}" data-clave="${(p.clave || '').replace(/"/g, '&quot;')}" data-categoria="${(p.categoria || '').replace(/"/g, '&quot;')}" data-precio="${p.precio_costo}" data-unidad="${(p.unidad_medida_display || '').replace(/"/g, '&quot;')}" data-search="${(p.nombre + ' ' + (p.clave || '')).replace(/"/g, '&quot;')}" title="${p.nombre.replace(/"/g, '&quot;')}">
+                                <div class="d-flex justify-content-between align-items-center w-100">
+                                    <span class="text-truncate" style="max-width: 80%;"><strong class="text-dark">${p.nombre}</strong>${claveHtml}</span>
+                                    <span class="badge bg-light text-secondary border">${p.unidad_medida_display || ''}</span>
+                                </div>
+                            </span>`;
+                        }).join('');
+                    }
+                    toggleOptions(true);
+                })
+                .catch(() => {});
+            }, 220);
         });
     }
 
