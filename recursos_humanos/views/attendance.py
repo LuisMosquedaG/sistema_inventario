@@ -4343,17 +4343,29 @@ def exportar_acuse_stps_contratista_zip(request):
         messages.warning(request, 'No se encontraron empleados vigentes para el contratista y periodo seleccionados.')
         return redirect('lista_asistencias_dia')
 
+    from django.template.loader import render_to_string
+
+    try:
+        import docx  # noqa: F401
+        usar_docx = True
+    except ImportError:
+        usar_docx = False
+
     zip_buffer = BytesIO()
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
         for emp in empleados_list:
             ctx = _construir_contexto_acuse_stps(empresa_actual, emp, fecha_inicio, fecha_fin)
-            docx_bytes = _generar_docx_acuse_stps(ctx)
             nombre_limpio = _re.sub(
                 r'[^A-Za-z0-9_-]+',
                 '_',
                 f"{emp.num_empleado or emp.id}_{emp.nombre}_{emp.apellido_paterno}".strip()
             ).strip('_')
-            zf.writestr(f"Acuse_STPS_{nombre_limpio}.docx", docx_bytes)
+            if usar_docx:
+                docx_bytes = _generar_docx_acuse_stps(ctx)
+                zf.writestr(f"Acuse_STPS_{nombre_limpio}.docx", docx_bytes)
+            else:
+                html_str = render_to_string('recursos_humanos/acuse_jornada_stps.html', ctx, request=request)
+                zf.writestr(f"Acuse_STPS_{nombre_limpio}.html", html_str.encode('utf-8'))
 
     zip_buffer.seek(0)
     filename = f"Acuses_STPS_{etiqueta_ct}_{fecha_inicio:%Y%m%d}_{fecha_fin:%Y%m%d}.zip"
