@@ -328,13 +328,15 @@
             font-size: 0.86rem;
             font-weight: 700;
             color: var(--text-dark);
-            line-height: 1.25;
+            line-height: 1.3;
             margin-bottom: 6px;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
-            height: 2.2em;
+            min-height: 2.7em;
+            height: 2.7em;
+            padding-bottom: 1px;
         }
         .product-price {
             font-size: 1.05rem;
@@ -623,6 +625,93 @@
             font-weight: 600;
             padding: 2px 8px;
             border-radius: 12px;
+        }
+
+        /* SECCIONES VISUALES DE CATEGORÍA Y SUBCATEGORÍA */
+        .category-section-card {
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 18px;
+            margin: 0 12px 20px 12px;
+            padding: 14px 0 8px 0;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .category-section-card:hover,
+        .category-section-card:focus-within,
+        .category-section-card.is-active {
+            border-color: rgba(0, 184, 185, 0.65);
+            box-shadow: 0 0 0 3px rgba(0, 184, 185, 0.12), 0 6px 20px rgba(0, 184, 185, 0.14);
+        }
+        .category-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 16px 12px 16px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .cat-icon-box {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: var(--brand-light);
+            color: var(--brand-dark);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        .category-count-badge {
+            background-color: var(--brand-light);
+            color: var(--brand-dark);
+            border: 1px solid rgba(0, 184, 185, 0.28);
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .subcategory-block {
+            margin: 8px 0 6px 0;
+        }
+        .subcategory-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 16px 6px 16px;
+        }
+        .subcategory-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: var(--text-dark);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .subcategory-pill i {
+            color: var(--brand-color);
+            font-size: 0.74rem;
+        }
+        .subcategory-line {
+            flex-grow: 1;
+            height: 1px;
+            background: linear-gradient(90deg, #e2e8f0 0%, rgba(226, 232, 240, 0) 100%);
+        }
+        .subcategory-count {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
         }
 
         /* GRID PARA BÚSQUEDAS Y FILTROS */
@@ -915,12 +1004,13 @@
     <div id="contenedorVistasNormales">
         <!-- SECCIÓN 1: MÁS VENDIDOS -->
         {% if productos_mas_vendidos %}
-        <section class="mb-3">
-            <div class="section-header">
+        <section class="category-section-card">
+            <div class="category-banner">
                 <h2 class="section-title">
-                    <span>🔥 Más Vendidos</span>
+                    <span class="cat-icon-box">🔥</span>
+                    <span>Más Vendidos</span>
                 </h2>
-                <span class="section-badge">{{ productos_mas_vendidos|length }}</span>
+                <span class="category-count-badge">{{ productos_mas_vendidos|length }} artículo{{ productos_mas_vendidos|length|pluralize }}</span>
             </div>
             <div class="carousel-track">
                 {% for p in productos_mas_vendidos %}
@@ -977,67 +1067,82 @@
         </section>
         {% endif %}
 
-        <!-- SECCIONES POR CATEGORÍA EN CARRUSELES HORIZONTALES -->
+        <!-- SECCIONES POR CATEGORÍA Y SUBCATEGORÍA EN CARRUSELES HORIZONTALES -->
         {% for cat in categorias_catalogo %}
-        <section class="mb-4" id="seccion_cat_{{ forloop.counter }}">
-            <div class="section-header">
+        <section class="category-section-card" id="seccion_cat_{{ forloop.counter }}">
+            <div class="category-banner">
                 <h2 class="section-title">
-                    <i class="bi bi-grid-fill text-secondary opacity-75"></i> {{ cat.nombre }}
+                    <span class="cat-icon-box"><i class="bi bi-grid-fill"></i></span>
+                    <span>{{ cat.nombre }}</span>
                 </h2>
-                <span class="section-badge">{{ cat.total }}</span>
+                <span class="category-count-badge">{{ cat.total }} artículo{{ cat.total|pluralize }}</span>
             </div>
-            <div class="carousel-track">
-                {% for p in cat.productos %}
-                <div class="product-card" data-product-id="{{ p.id }}">
-                    <div class="product-img-wrapper" onclick="abrirModalDetalleProducto({{ p.id }})" role="button" title="Ver detalle del producto">
-                        {% if p.imagen_url %}
-                            <img src="{{ p.imagen_url }}" alt="{{ p.nombre }}" class="product-img" loading="lazy">
-                        {% else %}
-                            <div class="product-img-empty"><i class="bi bi-box-seam"></i></div>
-                        {% endif %}
-                        {% if p.tiene_stock %}
-                            <span class="stock-badge-pill badge-instock">Stock</span>
-                        {% else %}
-                            <span class="stock-badge-pill badge-outstock">Bajo pedido</span>
-                        {% endif %}
-                        {% if p.permite_documentos %}
-                            <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
-                        {% endif %}
-                    </div>
-                    <div class="product-body">
-                        <div>
-                            <div class="product-meta">{{ p.marca|default:p.subcategoria }}</div>
-                            <div class="product-title" title="{{ p.nombre }}">{{ p.nombre }}</div>
+            {% for sub in cat.subcategorias %}
+            <div class="subcategory-block">
+                {% if cat.tiene_subcategorias and sub.nombre %}
+                <div class="subcategory-header">
+                    <span class="subcategory-pill">
+                        <i class="bi bi-tag-fill"></i>
+                        {{ sub.nombre }}
+                    </span>
+                    <span class="subcategory-line"></span>
+                    <span class="subcategory-count">{{ sub.total }}</span>
+                </div>
+                {% endif %}
+                <div class="carousel-track {% if not forloop.last %}mb-2{% endif %}">
+                    {% for p in sub.productos %}
+                    <div class="product-card" data-product-id="{{ p.id }}">
+                        <div class="product-img-wrapper" onclick="abrirModalDetalleProducto({{ p.id }})" role="button" title="Ver detalle del producto">
+                            {% if p.imagen_url %}
+                                <img src="{{ p.imagen_url }}" alt="{{ p.nombre }}" class="product-img" loading="lazy">
+                            {% else %}
+                                <div class="product-img-empty"><i class="bi bi-box-seam"></i></div>
+                            {% endif %}
+                            {% if p.tiene_stock %}
+                                <span class="stock-badge-pill badge-instock">Stock</span>
+                            {% else %}
+                                <span class="stock-badge-pill badge-outstock">Bajo pedido</span>
+                            {% endif %}
+                            {% if p.permite_documentos %}
+                                <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
+                            {% endif %}
                         </div>
-                        <div>
-                            <div class="product-price">
-                                ${{ p.precio_venta|floatformat:2 }}
-                                <span class="product-unit">/ {{ p.unidad_medida }}</span>
-                                {% if p.tiene_descuento_lista %}
-                                <span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">${{ p.precio_base|floatformat:2 }}</span>
-                                {% endif %}
+                        <div class="product-body">
+                            <div>
+                                <div class="product-meta">{{ p.marca|default:p.subcategoria }}</div>
+                                <div class="product-title" title="{{ p.nombre }}">{{ p.nombre }}</div>
                             </div>
-                            <div class="action-btn-container" id="actionBtn_cat_{{ cat.nombre|slugify }}_{{ p.id }}">
-                                {% if p.permite_documentos %}
-                                <div class="action-row-with-doc">
+                            <div>
+                                <div class="product-price">
+                                    ${{ p.precio_venta|floatformat:2 }}
+                                    <span class="product-unit">/ {{ p.unidad_medida }}</span>
+                                    {% if p.tiene_descuento_lista %}
+                                    <span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">${{ p.precio_base|floatformat:2 }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="action-btn-container" id="actionBtn_cat_{{ cat.nombre|slugify }}_{{ p.id }}">
+                                    {% if p.permite_documentos %}
+                                    <div class="action-row-with-doc">
+                                        <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
+                                            <i class="bi bi-plus-lg"></i> Agregar
+                                        </button>
+                                        <button type="button" class="btn-doc-plus" onclick="abrirSelectorDocumentos({{ p.id }})" title="Adjuntar documentos (PDF, Word o Imagen)">
+                                            <i class="bi bi-plus-lg"></i>
+                                        </button>
+                                    </div>
+                                    {% else %}
                                     <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
                                         <i class="bi bi-plus-lg"></i> Agregar
                                     </button>
-                                    <button type="button" class="btn-doc-plus" onclick="abrirSelectorDocumentos({{ p.id }})" title="Adjuntar documentos (PDF, Word o Imagen)">
-                                        <i class="bi bi-plus-lg"></i>
-                                    </button>
+                                    {% endif %}
                                 </div>
-                                {% else %}
-                                <button class="btn-add-cart" onclick="agregarAlCarrito({{ p.id }})">
-                                    <i class="bi bi-plus-lg"></i> Agregar
-                                </button>
-                                {% endif %}
                             </div>
                         </div>
                     </div>
+                    {% endfor %}
                 </div>
-                {% endfor %}
             </div>
+            {% endfor %}
         </section>
         {% empty %}
         <div class="text-center py-5">
@@ -2290,6 +2395,20 @@
 
             actualizarUI();
             verificarSucursalInicial();
+
+            // Encender contorno azulito de la sección de categoría al tocar, dar clic o deslizar su carrusel
+            let categoriaActivaEl = null;
+            const activarSeccionCategoria = (target) => {
+                if (!target || typeof target.closest !== 'function') return;
+                const card = target.closest('.category-section-card');
+                if (!card || card === categoriaActivaEl) return;
+                if (categoriaActivaEl) categoriaActivaEl.classList.remove('is-active');
+                card.classList.add('is-active');
+                categoriaActivaEl = card;
+            };
+            document.addEventListener('pointerdown', (e) => activarSeccionCategoria(e.target), { passive: true });
+            document.addEventListener('touchstart', (e) => activarSeccionCategoria(e.target), { passive: true });
+            document.addEventListener('scroll', (e) => activarSeccionCategoria(e.target), { capture: true, passive: true });
             const inputRec = document.getElementById('inputFechaRecoleccion');
             if (inputRec) {
                 const tzoffset = (new Date()).getTimezoneOffset() * 60000;

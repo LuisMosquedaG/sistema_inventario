@@ -1610,7 +1610,7 @@ def portal_ecommerce(request, slug_empresa):
         if not productos_mas_vendidos:
             productos_mas_vendidos = productos_list[:8]
 
-    # Agrupar productos por categoría para los carruseles
+    # Agrupar productos por categoría y subcategoría para los carruseles
     categorias_dict = {}
     for p in productos_list:
         cat = p['categoria']
@@ -1618,10 +1618,34 @@ def portal_ecommerce(request, slug_empresa):
             categorias_dict[cat] = []
         categorias_dict[cat].append(p)
 
-    categorias_ordenadas = [
-        {'nombre': cat, 'productos': prods, 'total': len(prods)}
-        for cat, prods in sorted(categorias_dict.items(), key=lambda x: x[0].lower())
-    ]
+    categorias_ordenadas = []
+    for cat, prods in sorted(categorias_dict.items(), key=lambda x: x[0].lower()):
+        subs_dict = {}
+        for p in prods:
+            sub = (p.get('subcategoria') or '').strip()
+            if sub not in subs_dict:
+                subs_dict[sub] = []
+            subs_dict[sub].append(p)
+
+        tiene_subcategorias = any(k != '' for k in subs_dict.keys())
+        subcategorias_ordenadas = []
+        for sub_key, sub_prods in sorted(
+            subs_dict.items(),
+            key=lambda x: (1, '') if x[0] == '' else (0, x[0].lower())
+        ):
+            subcategorias_ordenadas.append({
+                'nombre': sub_key if sub_key else ('General' if tiene_subcategorias else ''),
+                'productos': sub_prods,
+                'total': len(sub_prods),
+            })
+
+        categorias_ordenadas.append({
+            'nombre': cat,
+            'productos': prods,
+            'subcategorias': subcategorias_ordenadas,
+            'tiene_subcategorias': tiene_subcategorias,
+            'total': len(prods),
+        })
 
     filtros_categorias = sorted([{'nombre': k, 'total': v} for k, v in categorias_dict_counts.items()], key=lambda x: x['nombre'].lower())
     filtros_subcategorias = sorted([{'nombre': k, 'total': v} for k, v in subcategorias_dict_counts.items()], key=lambda x: x['nombre'].lower())
