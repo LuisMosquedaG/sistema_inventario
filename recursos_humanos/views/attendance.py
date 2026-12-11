@@ -891,22 +891,22 @@ def registrar_asistencia_ajax(request):
             empleado.rostro_registrado_en = ahora
             campos_emp.extend(['foto_referencia', 'descriptor_facial', 'rostro_registrado_en'])
 
-            consent_ok = (request.POST.get('consentimiento_biometrico_aceptado') or '').strip().lower() in ('1', 'true', 'si', 'yes')
-            if consent_ok or not empleado.consentimiento_biometrico_aceptado:
-                empleado.consentimiento_biometrico_aceptado = True
-                empleado.consentimiento_biometrico_fecha = ahora
-                empleado.consentimiento_biometrico_ip = _obtener_ip_cliente(request)
-                empleado.consentimiento_biometrico_user_agent = user_agent
-                empleado.consentimiento_biometrico_version = _AVISO_PRIVACIDAD_BIOMETRICO_VERSION
-                empleado.consentimiento_biometrico_texto = _construir_aviso_privacidad_biometrico(empleado.empresa)
-                campos_emp.extend([
-                    'consentimiento_biometrico_aceptado',
-                    'consentimiento_biometrico_fecha',
-                    'consentimiento_biometrico_ip',
-                    'consentimiento_biometrico_user_agent',
-                    'consentimiento_biometrico_version',
-                    'consentimiento_biometrico_texto',
-                ])
+        consent_ok = (request.POST.get('consentimiento_biometrico_aceptado') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+        if (consent_ok or es_enrolamiento_inicial) and not empleado.consentimiento_biometrico_aceptado:
+            empleado.consentimiento_biometrico_aceptado = True
+            empleado.consentimiento_biometrico_fecha = ahora
+            empleado.consentimiento_biometrico_ip = _obtener_ip_cliente(request)
+            empleado.consentimiento_biometrico_user_agent = user_agent
+            empleado.consentimiento_biometrico_version = _AVISO_PRIVACIDAD_BIOMETRICO_VERSION
+            empleado.consentimiento_biometrico_texto = _construir_aviso_privacidad_biometrico(empleado.empresa)
+            campos_emp.extend([
+                'consentimiento_biometrico_aceptado',
+                'consentimiento_biometrico_fecha',
+                'consentimiento_biometrico_ip',
+                'consentimiento_biometrico_user_agent',
+                'consentimiento_biometrico_version',
+                'consentimiento_biometrico_texto',
+            ])
 
         if campos_emp:
             empleado.save(update_fields=campos_emp)
