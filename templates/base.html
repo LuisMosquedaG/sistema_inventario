@@ -838,7 +838,7 @@
 
             <!-- MÓDULO: RECURSOS HUMANOS -->
             {% if empresa.modulo_recursos_humanos %}
-            {% if hr_ui_permissions.empleados or hr_ui_permissions.asistencias or hr_ui_permissions.contratos or hr_ui_permissions.contratistas or hr_ui_permissions.beneficiarios or hr_ui_permissions.sua or hr_ui_permissions.nomina %}
+            {% if hr_ui_permissions.empleados or hr_ui_permissions.asistencias or hr_ui_permissions.checador or hr_ui_permissions.ausencias or hr_ui_permissions.dashboard_asistencias or hr_ui_permissions.contratos or hr_ui_permissions.contratistas or hr_ui_permissions.beneficiarios or hr_ui_permissions.sua or hr_ui_permissions.nomina %}
             <div>
                 <a href="#submenu-rrhh" data-bs-toggle="collapse" class="sidebar-link {% if '/recursos-humanos/' in request.path %}sidebar-active{% endif %}">
                     <i class="bi bi-people-fill sidebar-icon"></i> Oblig. Patronales
@@ -851,6 +851,9 @@
                         {% endif %}
                         {% if hr_ui_permissions.asistencias %}
                         <li><a href="/recursos-humanos/asistencias/" class="sidebar-link sidebar-level-2 {% if request.path == '/recursos-humanos/asistencias/' %}sidebar-sub-active{% endif %}"><i class="bi bi-clock me-2 small"></i> Asistencias</a></li>
+                        {% endif %}
+                        {% if hr_ui_permissions.checador %}
+                        <li><a href="/recursos-humanos/asistencias/checador/" class="sidebar-link sidebar-level-2 {% if request.path == '/recursos-humanos/asistencias/checador/' %}sidebar-sub-active{% endif %}"><i class="bi bi-person-bounding-box me-2 small"></i> Checador</a></li>
                         {% endif %}
                         {% if hr_ui_permissions.contratos %}
                         <li><a href="/recursos-humanos/contratos/" class="sidebar-link sidebar-level-2 {% if request.path == '/recursos-humanos/contratos/' %}sidebar-sub-active{% endif %}"><i class="bi bi-file-earmark-text me-2 small"></i> Contratos</a></li>

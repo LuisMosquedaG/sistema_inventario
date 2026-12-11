@@ -122,15 +122,21 @@
             <span class="section-subtitle d-none d-lg-block">Módulo de Recursos Humanos</span>
         </div>
         <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
+            {% if granular_hr_perms.dashboard_asistencias.ver %}
             <a href="{% url 'dashboard_asistencias' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Dashboard de Asistencias">
                 <i class="bi bi-bar-chart-line me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Dashboard</span>
             </a>
+            {% endif %}
+            {% if granular_hr_perms.ausencias.ver %}
             <a href="{% url 'ausencias_asistencias' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Ausencias (Vacaciones, Incapacidades, Permisos)">
                 <i class="bi bi-calendar-x me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Ausencias</span>
             </a>
+            {% endif %}
+            {% if granular_hr_perms.asistencias.acuse_stps %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalAcuseStpsContratista" title="Acuse STPS por Contratista (ZIP)">
                 <i class="bi bi-file-earmark-check me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Acuse STPS</span>
             </button>
+            {% endif %}
             {% if granular_hr_perms.asistencias.exportador_asistencias %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista" title="Exportar Reporte de Asistencias">
                 <i class="bi bi-file-earmark-excel me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Asistencias</span>

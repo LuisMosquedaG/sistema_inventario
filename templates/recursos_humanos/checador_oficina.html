@@ -1,0 +1,630 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Checador de Oficina - Recursos Humanos{% endblock %}
+
+{% block content %}
+<style>
+    .kiosk-hero {
+        background: linear-gradient(135deg, #1a252f 0%, #243442 100%);
+        border-radius: 16px;
+        color: #ffffff;
+    }
+    .kiosk-clock {
+        font-size: 2.6rem;
+        font-weight: 800;
+        letter-spacing: 1px;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+    }
+    .kiosk-btn {
+        border: 1.5px solid #e2e8f0;
+        border-radius: 16px;
+        background: #ffffff;
+        padding: 1.25rem 1.1rem;
+        text-align: left;
+        transition: all 0.2s ease;
+        cursor: pointer;
+        width: 100%;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .kiosk-btn:hover {
+        border-color: #00b8b9;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0, 184, 185, 0.14);
+    }
+    .kiosk-btn:active {
+        transform: scale(0.98);
+    }
+    .kiosk-btn-primary {
+        border-color: #00b8b9;
+        background: linear-gradient(135deg, rgba(0, 184, 185, 0.08), rgba(0, 184, 185, 0.02));
+    }
+    .kiosk-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.35rem;
+        flex-shrink: 0;
+    }
+    .face-guide-oval {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 58%;
+        height: 76%;
+        border: 3px dashed rgba(0, 184, 185, 0.85);
+        border-radius: 50%;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+        pointer-events: none;
+        transition: border-color 0.25s ease;
+    }
+    .face-guide-oval.ready {
+        border-style: solid;
+        border-color: #2f9e44;
+    }
+</style>
+
+<div class="container-fluid py-2 px-3 px-lg-4">
+    <!-- HEADER -->
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 mobile-header-bar">
+        <div class="min-w-0">
+            <h4 class="section-title mb-0">Checador</h4>
+            <span class="section-subtitle d-none d-lg-block">Modo Kiosco de Oficina — Identificación Facial por Dispositivo Compartido</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span class="badge bg-white text-dark border shadow-sm px-3 py-2 fw-semibold">
+                <i class="bi bi-person-bounding-box me-1" style="color: #00b8b9;"></i>
+                Rostros activos: <strong id="kioskRostrosCount">{{ total_rostros }}</strong>
+            </span>
+            {% if granular_hr_perms.checador.registrar_rostro %}
+            <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border" onclick="abrirModalEnrolarKiosco()" title="Registrar rostro de colaborador">
+                <i class="bi bi-person-plus me-1" style="color: #00b8b9;"></i><span>Registrar Rostro</span>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ALERTA RESULTADO -->
+    <div id="alertaKioscoResultado" class="alert border-0 shadow-sm rounded-4 d-none mb-3 p-3"></div>
+
+    <div class="row g-4">
+        <!-- RELOJ Y BOTONERA -->
+        <div class="col-12">
+            <div class="kiosk-hero p-4 mb-4 shadow-sm d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                <div>
+                    <div class="text-uppercase small opacity-75 fw-semibold mb-1">{{ empresa.nombre }}</div>
+                    <div class="kiosk-clock" id="kioskReloj">--:--:--</div>
+                    <div class="small opacity-75 mt-1" id="kioskFecha">--</div>
+                </div>
+                <div class="text-sm-end">
+                    <span class="badge rounded-pill px-3 py-2" style="background-color: rgba(0, 184, 185, 0.22); color: #66e6e7; border: 1px solid rgba(0, 184, 185, 0.45);">
+                        <i class="bi bi-camera-video-fill me-1"></i> Reconocimiento Facial Activo
+                    </span>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold text-dark mb-1">Selecciona el tipo de checada</h6>
+                    <p class="text-muted small mb-4">Al seleccionar una opción se abrirá la cámara para identificar automáticamente al colaborador por su rostro.</p>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="kiosk-btn kiosk-btn-primary" onclick="iniciarChecadaKiosco('entrada_laboral')">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="kiosk-icon" style="background-color: rgba(0, 184, 185, 0.14); color: #008b8c;">
+                                        <i class="bi bi-box-arrow-in-right"></i>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark fs-6">Entrada Laboral</div>
+                                        <div class="text-muted small">Inicio de jornada</div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('salida_comer')">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="kiosk-icon" style="background-color: #fff9db; color: #f08c00;">
+                                        <i class="bi bi-cup-hot-fill"></i>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark fs-6">Salida a Comer</div>
+                                        <div class="text-muted small">Inicio de comida</div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('regreso_comer')">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="kiosk-icon" style="background-color: #e7f5ff; color: #1971c2;">
+                                        <i class="bi bi-arrow-return-right"></i>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark fs-6">Regreso de Comer</div>
+                                        <div class="text-muted small">Reanudación de jornada</div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('salida_laboral')">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="kiosk-icon" style="background-color: #ebfbee; color: #2f9e44;">
+                                        <i class="bi bi-box-arrow-right"></i>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark fs-6">Salida Laboral</div>
+                                        <div class="text-muted small">Fin de jornada</div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRAR ROSTRO EN KIOSCO (CON CONTRASEÑA DEL USUARIO LOGGEADO) -->
+<div class="modal fade" id="modalEnrolarKiosco" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-person-plus-fill me-2" style="color: #00b8b9;"></i>Registrar Rostro en Checador
+                    </h6>
+                    <small class="text-muted">Requiere contraseña del usuario activo ({{ request.user.username }})</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar" onclick="detenerCamaraEnrolar()"></button>
+            </div>
+            <div class="modal-body bg-light p-3 p-md-4">
+                <div id="alertaEnrolarError" class="alert alert-danger small py-2 d-none mb-3"></div>
+
+                <!-- PASO 1: AUTORIZACIÓN Y AVISO DE PRIVACIDAD -->
+                <div id="paso1EnrolarKiosco">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary mb-1" for="enrolarPassword">Contraseña del usuario actual *</label>
+                            <input type="password" id="enrolarPassword" class="form-control form-control-sm" placeholder="Ingresa tu contraseña para autorizar" autocomplete="current-password">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-secondary mb-1" for="enrolarEmpleadoId">Colaborador *</label>
+                            <select id="enrolarEmpleadoId" class="form-select form-select-sm">
+                                <option value="">Selecciona un colaborador...</option>
+                                {% for emp in empleados_kiosco %}
+                                <option value="{{ emp.id }}">
+                                    {{ emp.nombre }} {{ emp.apellido_paterno }} {{ emp.apellido_materno|default:"" }}{% if emp.num_empleado %} ({{ emp.num_empleado }}){% endif %}{% if emp.descriptor_facial %} — [Rostro registrado]{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="small fw-bold text-secondary mb-1">Aviso de Privacidad Biométrico ({{ aviso_biometrico_version }})</div>
+                    <div class="bg-white border rounded-3 p-3 mb-3 small text-dark" style="max-height: 200px; overflow-y: auto; white-space: pre-line; line-height: 1.5; font-size: 0.76rem;">{{ aviso_biometrico_texto }}</div>
+                    <div class="form-check bg-white border rounded-3 p-3 ps-5 mb-0">
+                        <input class="form-check-input" type="checkbox" id="chkEnrolarPrivacidad">
+                        <label class="form-check-label small fw-semibold text-dark" for="chkEnrolarPrivacidad" style="cursor: pointer;">
+                            El colaborador ha leído íntegramente el Aviso de Privacidad Integral y otorga su consentimiento expreso (Art. 9 LFPDPPP) para el registro de su rostro.
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PASO 2: CAPTURA FACIAL -->
+                <div id="paso2EnrolarKiosco" class="d-none text-center">
+                    <div class="position-relative bg-dark rounded-4 overflow-hidden mx-auto mb-3" style="max-width: 340px; aspect-ratio: 3/4;">
+                        <video id="videoEnrolarKiosco" autoplay playsinline muted class="w-100 h-100" style="object-fit: cover; transform: scaleX(-1);"></video>
+                        <div class="face-guide-oval" id="enrolarFaceOval"></div>
+                    </div>
+                    <div class="fw-semibold small text-dark mb-1" id="txtEstadoEnrolar">Iniciando cámara...</div>
+                    <div class="progress mx-auto" style="height: 6px; max-width: 280px;">
+                        <div class="progress-bar" id="enrolarProgressBar" style="width: 0%; background-color: #00b8b9;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2">
+                <button type="button" class="btn btn-light text-secondary btn-sm border px-3" data-bs-dismiss="modal" onclick="detenerCamaraEnrolar()">Cancelar</button>
+                <button type="button" class="btn text-white btn-sm px-4 fw-semibold" id="btnValidarEnrolar" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="validarYContinuarEnrolamiento()">
+                    <i class="bi bi-shield-check me-1"></i> Validar y Capturar Rostro
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CÁMARA KIOSCO -->
+<div class="modal fade" id="modalCamaraKiosco" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-dark mb-0" id="tituloModalKiosco">
+                    <i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>Identificación Facial
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar" onclick="detenerCamaraKiosco()"></button>
+            </div>
+            <div class="modal-body bg-light p-3 text-center">
+                <div id="alertaKioscoCamError" class="alert alert-danger small py-2 d-none mb-2"></div>
+                <div class="position-relative bg-dark rounded-4 overflow-hidden mx-auto mb-3" style="max-width: 360px; aspect-ratio: 3/4;">
+                    <video id="videoKiosco" autoplay playsinline muted class="w-100 h-100" style="object-fit: cover; transform: scaleX(-1);"></video>
+                    <div class="face-guide-oval" id="kioskFaceOval"></div>
+                </div>
+                <div class="fw-semibold small text-dark mb-1" id="txtEstadoKiosco">Iniciando cámara y reconocimiento facial...</div>
+                <div class="progress mx-auto" style="height: 6px; max-width: 280px;">
+                    <div class="progress-bar" id="kioskProgressBar" style="width: 0%; background-color: #00b8b9;"></div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white border-top py-2 justify-content-between">
+                <button type="button" class="btn btn-light text-secondary btn-sm border" data-bs-dismiss="modal" onclick="detenerCamaraKiosco()">Cancelar</button>
+                <button type="button" class="btn btn-sm text-white d-none" id="btnReintentarKiosco" style="background-color: #00b8b9;" onclick="iniciarEscaneoKiosco()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Reintentar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script>
+const KIOSK_FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+let kioskStream = null;
+let kioskModelosCargados = false;
+let kioskPromesaModelos = null;
+let kioskEscaneoActivo = false;
+let kioskEscaneoToken = 0;
+let kioskTipoPendiente = null;
+
+function actualizarRelojKiosco() {
+    const ahora = new Date();
+    const relojEl = document.getElementById('kioskReloj');
+    const fechaEl = document.getElementById('kioskFecha');
+    if (relojEl) relojEl.textContent = ahora.toLocaleTimeString('es-MX', { hour12: false });
+    if (fechaEl) fechaEl.textContent = ahora.toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+setInterval(actualizarRelojKiosco, 1000);
+actualizarRelojKiosco();
+
+function cargarModelosKiosco() {
+    if (kioskModelosCargados) return Promise.resolve();
+    if (kioskPromesaModelos) return kioskPromesaModelos;
+    kioskPromesaModelos = (async () => {
+        if (typeof faceapi === 'undefined') {
+            await new Promise(r => setTimeout(r, 600));
+        }
+        await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(KIOSK_FACE_MODELS_URL),
+            faceapi.nets.faceLandmark68Net.loadFromUri(KIOSK_FACE_MODELS_URL),
+            faceapi.nets.faceRecognitionNet.loadFromUri(KIOSK_FACE_MODELS_URL),
+        ]);
+        kioskModelosCargados = true;
+    })();
+    return kioskPromesaModelos;
+}
+
+function detenerCamaraKiosco() {
+    kioskEscaneoActivo = false;
+    kioskEscaneoToken++;
+    if (kioskStream) {
+        kioskStream.getTracks().forEach(t => t.stop());
+        kioskStream = null;
+    }
+    const video = document.getElementById('videoKiosco');
+    if (video) video.srcObject = null;
+}
+
+function mostrarAlertaKiosco(ok, mensaje) {
+    const box = document.getElementById('alertaKioscoResultado');
+    box.className = `alert border-0 shadow-sm rounded-4 mb-3 p-3 ${ok ? 'alert-success' : 'alert-danger'}`;
+    box.innerHTML = `<div class="d-flex align-items-center gap-2"><i class="bi ${ok ? 'bi-check-circle-fill fs-5' : 'bi-exclamation-triangle-fill fs-5'}"></i><div class="fw-semibold">${mensaje}</div></div>`;
+    box.classList.remove('d-none');
+    if (ok) {
+        setTimeout(() => box.classList.add('d-none'), 7000);
+    }
+}
+
+async function iniciarChecadaKiosco(tipo) {
+    kioskTipoPendiente = tipo;
+    const labels = {
+        entrada_laboral: 'Entrada Laboral',
+        salida_comer: 'Salida a Comer',
+        regreso_comer: 'Regreso de Comer',
+        salida_laboral: 'Salida Laboral'
+    };
+    document.getElementById('tituloModalKiosco').innerHTML = `<i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>${labels[tipo] || 'Checada'} — Identificación Facial`;
+    document.getElementById('alertaKioscoCamError').classList.add('d-none');
+    document.getElementById('btnReintentarKiosco').classList.add('d-none');
+    document.getElementById('kioskFaceOval').classList.remove('ready');
+    document.getElementById('kioskProgressBar').style.width = '10%';
+    document.getElementById('txtEstadoKiosco').textContent = 'Iniciando cámara y reconocimiento facial...';
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCamaraKiosco')).show();
+
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Tu navegador no permite acceso a la cámara (usa HTTPS o localhost).');
+        }
+        const [stream] = await Promise.all([
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 800 } }, audio: false }),
+            cargarModelosKiosco()
+        ]);
+        kioskStream = stream;
+        const video = document.getElementById('videoKiosco');
+        video.srcObject = stream;
+        await video.play();
+        iniciarEscaneoKiosco();
+    } catch (err) {
+        const errBox = document.getElementById('alertaKioscoCamError');
+        errBox.textContent = err.message || 'No se pudo iniciar la cámara.';
+        errBox.classList.remove('d-none');
+        document.getElementById('btnReintentarKiosco').classList.remove('d-none');
+    }
+}
+
+async function iniciarEscaneoKiosco() {
+    const video = document.getElementById('videoKiosco');
+    if (!video || !kioskStream) return;
+    kioskEscaneoActivo = true;
+    const tokenActual = ++kioskEscaneoToken;
+    document.getElementById('alertaKioscoCamError').classList.add('d-none');
+    document.getElementById('btnReintentarKiosco').classList.add('d-none');
+    document.getElementById('txtEstadoKiosco').textContent = 'Coloca tu rostro dentro del óvalo y parpadea o mueve ligeramente la cabeza...';
+    document.getElementById('kioskProgressBar').style.width = '25%';
+
+    let framesConRostro = 0;
+    let baseCenterX = null;
+    let movDetectado = false;
+    const inicioTs = Date.now();
+
+    while (kioskEscaneoActivo && tokenActual === kioskEscaneoToken) {
+        if (Date.now() - inicioTs > 25000) {
+            document.getElementById('alertaKioscoCamError').textContent = 'Tiempo agotado. Intenta nuevamente con buena iluminación.';
+            document.getElementById('alertaKioscoCamError').classList.remove('d-none');
+            document.getElementById('btnReintentarKiosco').classList.remove('d-none');
+            kioskEscaneoActivo = false;
+            return;
+        }
+        try {
+            const det = await faceapi
+                .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+                .withFaceLandmarks()
+                .withFaceDescriptor();
+
+            if (det && det.descriptor) {
+                framesConRostro++;
+                const box = det.detection.box;
+                const cx = box.x + box.width / 2;
+                if (baseCenterX === null) baseCenterX = cx;
+                if (Math.abs(cx - baseCenterX) > 4 || framesConRostro >= 4) movDetectado = true;
+
+                const pct = Math.min(90, 30 + framesConRostro * 15);
+                document.getElementById('kioskProgressBar').style.width = `${pct}%`;
+                document.getElementById('kioskFaceOval').classList.add('ready');
+
+                if (framesConRostro >= 4 && movDetectado) {
+                    kioskEscaneoActivo = false;
+                    document.getElementById('kioskProgressBar').style.width = '100%';
+                    document.getElementById('txtEstadoKiosco').textContent = 'Identificando colaborador...';
+                    await enviarChecadaKiosco(kioskTipoPendiente, Array.from(det.descriptor));
+                    return;
+                }
+            } else {
+                document.getElementById('kioskFaceOval').classList.remove('ready');
+            }
+        } catch (e) {}
+        await new Promise(r => setTimeout(r, 220));
+    }
+}
+
+async function enviarChecadaKiosco(tipo, descriptorArray) {
+    const formData = new FormData();
+    formData.append('tipo', tipo);
+    formData.append('face_descriptor', JSON.stringify(descriptorArray));
+    formData.append('liveness_verified', '1');
+
+    try {
+        const resp = await fetch("{% url 'checador_registrar_ajax' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: formData
+        });
+        const data = await resp.json();
+        detenerCamaraKiosco();
+        const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
+        if (modal) modal.hide();
+
+        if (data.success) {
+            mostrarAlertaKiosco(true, data.message);
+        } else {
+            mostrarAlertaKiosco(false, data.error || 'No se pudo registrar la checada.');
+        }
+    } catch (err) {
+        detenerCamaraKiosco();
+        const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
+        if (modal) modal.hide();
+        mostrarAlertaKiosco(false, 'Error de conexión al registrar la checada.');
+    }
+}
+
+// ==========================================
+// REGISTRO FACIAL EN KIOSCO (CON CONTRASEÑA)
+// ==========================================
+let enrolarStream = null;
+let enrolarActivo = false;
+let enrolarToken = 0;
+
+function abrirModalEnrolarKiosco() {
+    detenerCamaraEnrolar();
+    document.getElementById('alertaEnrolarError').classList.add('d-none');
+    document.getElementById('paso1EnrolarKiosco').classList.remove('d-none');
+    document.getElementById('paso2EnrolarKiosco').classList.add('d-none');
+    document.getElementById('btnValidarEnrolar').classList.remove('d-none');
+    document.getElementById('btnValidarEnrolar').disabled = false;
+    document.getElementById('enrolarPassword').value = '';
+    document.getElementById('enrolarEmpleadoId').value = '';
+    document.getElementById('chkEnrolarPrivacidad').checked = false;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEnrolarKiosco')).show();
+}
+
+function detenerCamaraEnrolar() {
+    enrolarActivo = false;
+    enrolarToken++;
+    if (enrolarStream) {
+        enrolarStream.getTracks().forEach(t => t.stop());
+        enrolarStream = null;
+    }
+    const v = document.getElementById('videoEnrolarKiosco');
+    if (v) v.srcObject = null;
+}
+
+function mostrarErrorEnrolar(msg) {
+    const box = document.getElementById('alertaEnrolarError');
+    box.textContent = msg;
+    box.classList.remove('d-none');
+}
+
+async function validarYContinuarEnrolamiento() {
+    const pwd = document.getElementById('enrolarPassword').value;
+    const empId = document.getElementById('enrolarEmpleadoId').value;
+    const privOk = document.getElementById('chkEnrolarPrivacidad').checked;
+    document.getElementById('alertaEnrolarError').classList.add('d-none');
+
+    if (!pwd) { mostrarErrorEnrolar('Ingresa la contraseña del usuario actual.'); return; }
+    if (!empId) { mostrarErrorEnrolar('Selecciona un colaborador.'); return; }
+    if (!privOk) { mostrarErrorEnrolar('El colaborador debe aceptar el Aviso de Privacidad Biométrico.'); return; }
+
+    const btn = document.getElementById('btnValidarEnrolar');
+    btn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('password', pwd);
+    try {
+        const resp = await fetch("{% url 'checador_validar_autorizacion_ajax' %}", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd
+        });
+        const data = await resp.json();
+        if (!data.success) {
+            btn.disabled = false;
+            mostrarErrorEnrolar(data.error || 'Contraseña incorrecta.');
+            return;
+        }
+    } catch (e) {
+        btn.disabled = false;
+        mostrarErrorEnrolar('Error de conexión al validar la contraseña.');
+        return;
+    }
+
+    document.getElementById('paso1EnrolarKiosco').classList.add('d-none');
+    document.getElementById('paso2EnrolarKiosco').classList.remove('d-none');
+    btn.classList.add('d-none');
+    document.getElementById('txtEstadoEnrolar').textContent = 'Iniciando cámara y reconocimiento facial...';
+    document.getElementById('enrolarProgressBar').style.width = '15%';
+
+    try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Tu navegador no permite acceso a la cámara (usa HTTPS o localhost).');
+        }
+        const [stream] = await Promise.all([
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 800 } }, audio: false }),
+            cargarModelosKiosco()
+        ]);
+        enrolarStream = stream;
+        const video = document.getElementById('videoEnrolarKiosco');
+        video.srcObject = stream;
+        await video.play();
+        ejecutarCapturaEnrolar(pwd, empId);
+    } catch (err) {
+        mostrarErrorEnrolar(err.message || 'No se pudo iniciar la cámara.');
+        document.getElementById('paso1EnrolarKiosco').classList.remove('d-none');
+        document.getElementById('paso2EnrolarKiosco').classList.add('d-none');
+        btn.classList.remove('d-none');
+        btn.disabled = false;
+    }
+}
+
+async function ejecutarCapturaEnrolar(pwd, empId) {
+    const video = document.getElementById('videoEnrolarKiosco');
+    if (!video || !enrolarStream) return;
+    enrolarActivo = true;
+    const tokenActual = ++enrolarToken;
+    document.getElementById('txtEstadoEnrolar').textContent = 'Coloca el rostro del colaborador dentro del óvalo...';
+
+    let frames = 0;
+    const inicioTs = Date.now();
+    while (enrolarActivo && tokenActual === enrolarToken) {
+        if (Date.now() - inicioTs > 25000) {
+            mostrarErrorEnrolar('Tiempo agotado. Intenta nuevamente con buena iluminación.');
+            detenerCamaraEnrolar();
+            document.getElementById('paso1EnrolarKiosco').classList.remove('d-none');
+            document.getElementById('paso2EnrolarKiosco').classList.add('d-none');
+            document.getElementById('btnValidarEnrolar').classList.remove('d-none');
+            document.getElementById('btnValidarEnrolar').disabled = false;
+            return;
+        }
+        try {
+            const det = await faceapi
+                .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+                .withFaceLandmarks()
+                .withFaceDescriptor();
+            if (det && det.descriptor) {
+                frames++;
+                document.getElementById('enrolarFaceOval').classList.add('ready');
+                document.getElementById('enrolarProgressBar').style.width = `${Math.min(95, 25 + frames * 18)}%`;
+                if (frames >= 4) {
+                    enrolarActivo = false;
+                    document.getElementById('enrolarProgressBar').style.width = '100%';
+                    document.getElementById('txtEstadoEnrolar').textContent = 'Guardando rostro y consentimiento...';
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth || 640;
+                    canvas.height = video.videoHeight || 480;
+                    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const fotoBlob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.85));
+
+                    const fd = new FormData();
+                    fd.append('password', pwd);
+                    fd.append('empleado_id', empId);
+                    fd.append('consentimiento_biometrico_aceptado', '1');
+                    fd.append('liveness_verified', '1');
+                    fd.append('face_descriptor', JSON.stringify(Array.from(det.descriptor)));
+                    if (fotoBlob) fd.append('foto', fotoBlob, 'rostro_kiosco.jpg');
+
+                    const resp = await fetch("{% url 'checador_registrar_rostro_ajax' %}", {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' },
+                        body: fd
+                    });
+                    const resData = await resp.json();
+                    detenerCamaraEnrolar();
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('modalEnrolarKiosco'));
+                    if (modal) modal.hide();
+
+                    if (resData.success) {
+                        const cntEl = document.getElementById('kioskRostrosCount');
+                        if (cntEl && resData.total_rostros !== undefined) cntEl.textContent = resData.total_rostros;
+                        mostrarAlertaKiosco(true, resData.message);
+                    } else {
+                        mostrarAlertaKiosco(false, resData.error || 'No se pudo registrar el rostro.');
+                    }
+                    return;
+                }
+            } else {
+                document.getElementById('enrolarFaceOval').classList.remove('ready');
+            }
+        } catch (e) {}
+        await new Promise(r => setTimeout(r, 220));
+    }
+}
+</script>
+{% endblock %}

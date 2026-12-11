@@ -3066,7 +3066,7 @@ def lista_asistencias_dia(request):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('asistencias', 'ver')
+@require_hr_permission('dashboard_asistencias', 'ver')
 def dashboard_asistencias(request):
     """Dashboard ejecutivo de Asistencias con KPIs, barra de distribución y gráfica Rose por día o periodo."""
     from datetime import time as dt_time
@@ -3505,7 +3505,7 @@ def obtener_registro_empleado_json(request, id):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('asistencias', 'ver')
+@require_hr_permission('ausencias', 'ver')
 def ausencias_asistencias(request):
     """Vista de Ausencias (Vacaciones, Incapacidades y Permisos) del módulo Asistencias."""
     from django.core.paginator import Paginator
@@ -3569,12 +3569,15 @@ def ausencias_asistencias(request):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('asistencias', 'editar', json_response=True)
+@_require_any_hr_permission([('ausencias', 'crear'), ('ausencias', 'editar')], json_response=True)
 @require_POST
 def guardar_ausencia_ajax(request):
     """Crea o edita una ausencia de empleado (Vacaciones, Incapacidades, Permiso)."""
     empresa_actual = get_empresa_actual(request)
     ausencia_id = (request.POST.get('ausencia_id') or '').strip()
+    perm_accion = 'editar' if ausencia_id else 'crear'
+    if not user_has_hr_permission(request, 'ausencias', perm_accion):
+        return JsonResponse({'success': False, 'error': 'No tienes permiso para realizar esta acción.'}, status=403)
     empleado_id = (request.POST.get('empleado_id') or '').strip()
     tipo = (request.POST.get('tipo') or '').strip()
     fecha_inicio_raw = (request.POST.get('fecha_inicio') or '').strip()
@@ -3622,7 +3625,7 @@ def guardar_ausencia_ajax(request):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('asistencias', 'eliminar', json_response=True)
+@require_hr_permission('ausencias', 'eliminar', json_response=True)
 @require_POST
 def eliminar_ausencia_ajax(request, ausencia_id):
     """Elimina un registro de ausencia de empleado."""
@@ -3633,7 +3636,7 @@ def eliminar_ausencia_ajax(request, ausencia_id):
 
 
 @login_required(login_url='/login/')
-@require_hr_permission('asistencias', 'exportador_asistencias')
+@require_hr_permission('ausencias', 'exportador')
 def exportar_ausencias_excel(request):
     """Exporta las ausencias registradas a Excel con el mismo estilo que el reporte de asistencias."""
     from django.db.models import Q
@@ -4286,10 +4289,8 @@ def _generar_docx_acuse_stps(ctx):
 
 @login_required(login_url='/login/')
 @_require_any_hr_permission([
-    ('empleados', 'ver_asistencias'),
-    ('empleados', 'exportar_excel_asistencias'),
-    ('asistencias', 'ver'),
-    ('asistencias', 'exportador_asistencias'),
+    ('empleados', 'acuse_stps'),
+    ('asistencias', 'acuse_stps'),
 ])
 def acuse_jornada_stps(request, id):
     """Expediente y Acuse de Registro de Jornada para Inspección STPS (Art. 804 LFT)."""
@@ -4737,11 +4738,7 @@ def _html_a_pdf_chromium(html_str, browser_path=None):
 
 
 @login_required(login_url='/login/')
-@_require_any_hr_permission([
-    ('asistencias', 'ver'),
-    ('asistencias', 'exportador_asistencias'),
-    ('empleados', 'exportar_excel_asistencias'),
-])
+@require_hr_permission('asistencias', 'acuse_stps')
 def exportar_acuse_stps_contratista_zip(request):
     """Genera 1 documento PDF de Acuse STPS por cada trabajador del contratista/periodo y los descarga en ZIP."""
     import re as _re
@@ -4818,4 +4815,264 @@ def exportar_acuse_stps_contratista_zip(request):
     resp = HttpResponse(zip_buffer.getvalue(), content_type='application/zip')
     resp['Content-Disposition'] = f'attachment; filename="{filename}"'
     return resp
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('checador', 'ver')
+def checador_oficina(request):
+    """Modo Kiosco (Checador de Oficina): permite a todos los colaboradores checar por rostro desde una misma sesión."""
+    empresa_actual = get_empresa_actual(request)
+    hoy = timezone.localdate()
+
+    empleados_kiosco = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado='activo',
+    ).order_by('nombre', 'apellido_paterno', 'apellido_materno')
+
+    total_rostros = empleados_kiosco.filter(descriptor_facial__isnull=False).count()
+
+    ultimas_checadas = (
+        AsistenciaEmpleado.objects.filter(empresa=empresa_actual, fecha=hoy)
+        .select_related('empleado')
+        .order_by('-fecha_hora')[:10]
+    )
+
+    return render(request, 'recursos_humanos/checador_oficina.html', {
+        'empresa': empresa_actual,
+        'hoy': hoy,
+        'total_rostros': total_rostros,
+        'empleados_kiosco': empleados_kiosco,
+        'aviso_biometrico_version': _AVISO_PRIVACIDAD_BIOMETRICO_VERSION,
+        'aviso_biometrico_texto': _construir_aviso_privacidad_biometrico(empresa_actual),
+        'ultimas_checadas': ultimas_checadas,
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+@require_hr_permission('checador', 'ver', json_response=True)
+def checador_registrar_ajax(request):
+    """Identifica al colaborador por su descriptor facial 128-D dentro de la empresa y registra su checada."""
+    empresa_actual = get_empresa_actual(request)
+    tipo = (request.POST.get('tipo') or '').strip()
+    tipos_validos = {k for k, _ in AsistenciaEmpleado.TIPO_REGISTRO_CHOICES}
+    if tipo not in tipos_validos:
+        return JsonResponse({'success': False, 'error': 'Tipo de movimiento inválido.'}, status=400)
+
+    liveness_ok = (request.POST.get('liveness_verified') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+    if not liveness_ok:
+        return JsonResponse({
+            'success': False,
+            'error': 'Debes completar la prueba de vida frente a la cámara para validar tu identidad.'
+        }, status=400)
+
+    descriptor_actual = _parsear_descriptor_facial(request.POST.get('face_descriptor'))
+    if descriptor_actual is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'No se pudo analizar el rostro correctamente. Colócate de frente con buena iluminación.'
+        }, status=400)
+
+    candidatos = Empleado.objects.filter(
+        empresa=empresa_actual,
+        descriptor_facial__isnull=False,
+    ).select_related('sucursal')
+
+    mejor_emp = None
+    mejor_dist = None
+    mejor_sim = 0.0
+
+    for emp in candidatos:
+        desc_ref = _parsear_descriptor_facial(emp.descriptor_facial)
+        if not desc_ref:
+            continue
+        coincide, dist, sim_pct = _comparar_descriptores_faciales(descriptor_actual, desc_ref)
+        if coincide and (mejor_dist is None or dist < mejor_dist):
+            mejor_emp = emp
+            mejor_dist = dist
+            mejor_sim = sim_pct
+
+    if mejor_emp is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'Rostro no reconocido. Verifica iluminación y posición, o registra primero el rostro del colaborador.'
+        }, status=403)
+
+    nombre_emp = f"{mejor_emp.nombre} {mejor_emp.apellido_paterno} {mejor_emp.apellido_materno or ''}".strip()
+
+    if mejor_emp.estado in ('vacaciones', 'incapacidades', 'permiso'):
+        return JsonResponse({
+            'success': False,
+            'error': f'{nombre_emp}: no es posible checar porque tu estado actual es {mejor_emp.get_estado_display()}.'
+        }, status=403)
+    if mejor_emp.estado != 'activo':
+        return JsonResponse({
+            'success': False,
+            'error': f'{nombre_emp}: tu perfil de empleado no se encuentra activo.'
+        }, status=403)
+
+    hoy_local = timezone.localdate()
+    aus_hoy = AusenciaEmpleado.objects.filter(
+        empleado=mejor_emp,
+        fecha_inicio__lte=hoy_local,
+        fecha_fin__gte=hoy_local,
+    ).first()
+    if aus_hoy:
+        return JsonResponse({
+            'success': False,
+            'error': f'{nombre_emp}: tienes registrada una ausencia ({aus_hoy.get_tipo_display()}) para hoy.'
+        }, status=403)
+
+    ahora = timezone.now()
+    fecha_local, registros_hoy = _obtener_jornada_activa(mejor_emp, ahora)
+    dia_cerrado = _jornada_del_dia_cerrada(mejor_emp, timezone.localdate(ahora))
+    estado_jornada, _, _, acciones_permitidas, _ = _obtener_estado_jornada(registros_hoy, dia_cerrado=dia_cerrado)
+
+    if tipo not in acciones_permitidas:
+        if estado_jornada == 'dia_cerrado':
+            msg_seq = f'{nombre_emp}: tu jornada de hoy ya fue registrada y cerrada.'
+        else:
+            msg_seq = f'{nombre_emp}: el movimiento "{_TIPOS_LABELS.get(tipo, tipo)}" no corresponde a tu secuencia actual de hoy.'
+        return JsonResponse({'success': False, 'error': msg_seq}, status=400)
+
+    latitud, longitud, gps_err = _parsear_coordenadas(
+        request.POST.get('latitud'),
+        request.POST.get('longitud'),
+    )
+    if gps_err:
+        latitud = None
+        longitud = None
+
+    try:
+        precision_gps = float(request.POST.get('precision_gps')) if request.POST.get('precision_gps') else None
+    except (TypeError, ValueError):
+        precision_gps = None
+
+    registro = AsistenciaEmpleado.objects.create(
+        empresa=empresa_actual,
+        empleado=mejor_emp,
+        sucursal=mejor_emp.sucursal,
+        tipo=tipo,
+        fecha=fecha_local,
+        fecha_hora=ahora,
+        latitud=latitud,
+        longitud=longitud,
+        precision_gps=precision_gps,
+        foto=None,
+        verificacion_facial=True,
+        similitud_facial=mejor_sim,
+        prueba_vida_superada=True,
+        ip_address=_obtener_ip_cliente(request),
+        user_agent=(request.META.get('HTTP_USER_AGENT') or '')[:255],
+        dispositivo_nombre='Checador Oficina (Kiosco)',
+    )
+
+    hora_local = timezone.localtime(registro.fecha_hora).strftime('%H:%M:%S')
+    return JsonResponse({
+        'success': True,
+        'empleado_nombre': nombre_emp,
+        'num_empleado': mejor_emp.num_empleado or '--',
+        'departamento': mejor_emp.departamento or '--',
+        'tipo_label': registro.get_tipo_display(),
+        'hora': hora_local,
+        'similitud': round(mejor_sim, 1),
+        'message': f'{nombre_emp} — {registro.get_tipo_display()} registrada a las {hora_local} ({mejor_sim:.0f}% coincidencia).',
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+@require_hr_permission('checador', 'registrar_rostro', json_response=True)
+def checador_validar_autorizacion_ajax(request):
+    """Valida la contraseña del usuario logueado antes de permitir el registro facial en el Checador Kiosco."""
+    password = request.POST.get('password') or ''
+    if not password or not request.user.check_password(password):
+        return JsonResponse({'success': False, 'error': 'Contraseña incorrecta.'}, status=403)
+    return JsonResponse({'success': True})
+
+
+@login_required(login_url='/login/')
+@require_POST
+@require_hr_permission('checador', 'registrar_rostro', json_response=True)
+def checador_registrar_rostro_ajax(request):
+    """Registra el rostro único y consentimiento biométrico de un empleado desde el Checador Kiosco."""
+    empresa_actual = get_empresa_actual(request)
+    password = request.POST.get('password') or ''
+    if not password or not request.user.check_password(password):
+        return JsonResponse({'success': False, 'error': 'Contraseña del usuario logueado incorrecta.'}, status=403)
+
+    empleado_id = (request.POST.get('empleado_id') or '').strip()
+    if not empleado_id:
+        return JsonResponse({'success': False, 'error': 'Selecciona un colaborador.'}, status=400)
+
+    empleado = get_object_or_404(Empleado, id=empleado_id, empresa=empresa_actual)
+
+    consent_ok = (request.POST.get('consentimiento_biometrico_aceptado') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+    if not consent_ok:
+        return JsonResponse({
+            'success': False,
+            'error': 'El colaborador debe aceptar el Aviso de Privacidad Biométrico.'
+        }, status=400)
+
+    liveness_ok = (request.POST.get('liveness_verified') or '').strip().lower() in ('1', 'true', 'si', 'yes')
+    if not liveness_ok:
+        return JsonResponse({
+            'success': False,
+            'error': 'Debes completar la prueba de vida frente a la cámara.'
+        }, status=400)
+
+    descriptor_nuevo = _parsear_descriptor_facial(request.POST.get('face_descriptor'))
+    if descriptor_nuevo is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'No se pudo capturar el perfil facial. Intenta con buena iluminación.'
+        }, status=400)
+
+    foto_file = request.FILES.get('foto')
+    if not foto_file:
+        return JsonResponse({'success': False, 'error': 'No se recibió la fotografía de referencia.'}, status=400)
+
+    ahora = timezone.now()
+    ext = foto_file.name.rsplit('.', 1)[-1].lower() if hasattr(foto_file, 'name') and '.' in foto_file.name else 'jpg'
+    nombre_base = f"rostro_emp_{empleado.id}_{timezone.localtime(ahora).strftime('%Y%m%d_%H%M%S')}.{ext}"
+    foto_referencia_nueva = _optimizar_foto_asistencia(foto_file, nombre_base)
+
+    if empleado.foto_referencia:
+        try:
+            empleado.foto_referencia.delete(save=False)
+        except Exception:
+            pass
+
+    empleado.foto_referencia = foto_referencia_nueva
+    empleado.descriptor_facial = descriptor_nuevo
+    empleado.rostro_registrado_en = ahora
+    empleado.consentimiento_biometrico_aceptado = True
+    empleado.consentimiento_biometrico_fecha = ahora
+    empleado.consentimiento_biometrico_ip = _obtener_ip_cliente(request)
+    empleado.consentimiento_biometrico_user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:255]
+    empleado.consentimiento_biometrico_version = _AVISO_PRIVACIDAD_BIOMETRICO_VERSION
+    empleado.consentimiento_biometrico_texto = _construir_aviso_privacidad_biometrico(empresa_actual)
+    empleado.save(update_fields=[
+        'foto_referencia',
+        'descriptor_facial',
+        'rostro_registrado_en',
+        'consentimiento_biometrico_aceptado',
+        'consentimiento_biometrico_fecha',
+        'consentimiento_biometrico_ip',
+        'consentimiento_biometrico_user_agent',
+        'consentimiento_biometrico_version',
+        'consentimiento_biometrico_texto',
+    ])
+
+    total_rostros = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado='activo',
+        descriptor_facial__isnull=False,
+    ).count()
+    nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip()
+    return JsonResponse({
+        'success': True,
+        'total_rostros': total_rostros,
+        'message': f'Rostro y consentimiento biométrico registrados correctamente para {nombre_emp}.',
+    })
 

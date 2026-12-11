@@ -1534,7 +1534,7 @@
                                             <div class="p-2 border rounded shadow-sm bg-light">
                                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                                     <h6 class="fw-bold text-uppercase text-muted mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">
-                                                        {% if submodulo == 'proveedores_contratistas' %}Proveedores{% else %}{{ submodulo|cut:"_"|title }}{% endif %}
+                                                        {% if submodulo == 'proveedores_contratistas' %}Proveedores{% elif submodulo == 'dashboard_asistencias' %}Dashboard Asistencias{% else %}{{ submodulo|cut:"_"|title }}{% endif %}
                                                     </h6>
                                                     <div class="btn-group">
                                                         <button type="button" class="btn btn-link text-decoration-none p-0 text-secondary fw-bold" style="font-size: 0.55rem;" onclick="toggleSubmoduloPermisos('{{ submodulo }}', true)">TODO</button>
@@ -1551,7 +1551,7 @@
                                                                    name="perm_recursos_humanos__{{ submodulo }}__{{ p_accion }}" id="perm_recursos_humanos__{{ submodulo }}__{{ p_accion }}">
                                                             <label class="form-check-label text-dark text-truncate w-100" style="font-size: 0.7rem;" for="perm_recursos_humanos__{{ submodulo }}__{{ p_accion }}"
                                                                    {% if p_accion == 'ver_asistencias' %}title="Ver asistencias por empleado"{% elif p_accion == 'ver_registro' %}title="Ver registro del colaborador (rostro, teléfono e historial de cambios)"{% endif %}>
-                                                                {% if p_accion == 'sua_bim' %}Sua bim{% elif p_accion == 'sua_men' %}Sua men{% elif p_accion == 'ver_registro' %}Ver registro{% elif p_accion == 'tipos_turno' %}Tipos de turno{% elif p_accion == 'ver_asistencias' %}Ver asistencias{% elif p_accion == 'editar_asistencias' %}Editar asistencias{% elif p_accion == 'eliminar_asistencia' %}Eliminar asistencia{% elif p_accion == 'exportar_excel_asistencias' %}Exportador de asistencias{% elif p_accion == 'ver_historial' %}Ver historial{% elif p_accion == 'exportador_asistencias' %}Exportador asistencias{% else %}{{ p_accion|cut:"_"|title }}{% endif %}
+                                                                {% if p_accion == 'sua_bim' %}Sua bim{% elif p_accion == 'sua_men' %}Sua men{% elif p_accion == 'ver_registro' %}Ver registro{% elif p_accion == 'tipos_turno' %}Tipos de turno{% elif p_accion == 'ver_asistencias' %}Ver asistencias{% elif p_accion == 'editar_asistencias' %}Editar asistencias{% elif p_accion == 'eliminar_asistencia' %}Eliminar asistencia{% elif p_accion == 'exportar_excel_asistencias' %}Exportador de asistencias{% elif p_accion == 'ver_historial' %}Ver historial{% elif p_accion == 'exportador_asistencias' %}Exportador asistencias{% elif p_accion == 'acuse_stps' %}Acuse STPS{% elif p_accion == 'registrar_rostro' %}Registrar rostro{% elif submodulo == 'ausencias' and p_accion == 'crear' %}Nueva ausencia{% else %}{{ p_accion|cut:"_"|title }}{% endif %}
                                                             </label>
                                                         </div>
                                                     </div>

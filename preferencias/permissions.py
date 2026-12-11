@@ -61,10 +61,19 @@ HR_PERMISSION_MATRIX = {
     'empleados': [
         'ver', 'crear', 'editar', 'ver_registro', 'eliminar',
         'tipos_turno', 'ver_asistencias', 'editar_asistencias',
-        'eliminar_asistencia', 'exportar_excel_asistencias',
+        'eliminar_asistencia', 'exportar_excel_asistencias', 'acuse_stps',
     ],
     'asistencias': [
-        'ver', 'editar', 'ver_historial', 'eliminar', 'exportador_asistencias',
+        'ver', 'editar', 'ver_historial', 'eliminar', 'exportador_asistencias', 'acuse_stps',
+    ],
+    'ausencias': [
+        'ver', 'crear', 'editar', 'eliminar', 'exportador',
+    ],
+    'dashboard_asistencias': [
+        'ver', 'imprimir',
+    ],
+    'checador': [
+        'ver', 'registrar_rostro',
     ],
     'contratos': ['ver', 'crear', 'editar', 'eliminar', 'importador'],
     'contratistas': ['ver', 'crear', 'editar', 'eliminar', 'importador', 'reporte_contratos', 'reporte_informacion', 'reporte_trabajadores', 'reporte_carga_trabajadores'],

@@ -89,12 +89,12 @@
             <a href="{% url 'lista_asistencias_dia' %}" class="btn btn-light text-secondary btn-pro shadow-sm border">
                 <i class="bi bi-arrow-left me-1" style="color: #00b8b9;"></i><span>Volver a Asistencias</span>
             </a>
-            {% if granular_hr_perms.asistencias.exportador_asistencias %}
+            {% if granular_hr_perms.ausencias.exportador %}
             <a href="{% url 'exportar_ausencias_excel' %}?q={{ filtros.q|urlencode }}&tipo={{ filtros.tipo|urlencode }}&fecha_inicio={{ filtros.fecha_inicio|urlencode }}&fecha_fin={{ filtros.fecha_fin|urlencode }}" class="btn btn-light text-secondary btn-pro shadow-sm border" title="Exportar Ausencias a Excel">
                 <i class="bi bi-download me-1" style="color: #00b8b9;"></i><span>Exportador</span>
             </a>
             {% endif %}
-            {% if granular_hr_perms.asistencias.editar %}
+            {% if granular_hr_perms.ausencias.crear %}
             <button type="button" class="btn text-white btn-pro shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="abrirModalNuevaAusencia()">
                 <i class="bi bi-plus-lg me-1"></i><span>Nueva Ausencia</span>
             </button>
@@ -156,14 +156,14 @@
                         <tr>
                             <td class="text-center text-nowrap">
                                 <div class="d-flex justify-content-center align-items-center gap-1">
-                                    {% if granular_hr_perms.asistencias.editar %}
+                                    {% if granular_hr_perms.ausencias.editar %}
                                     <span class="icon-action"
                                           title="Editar ausencia"
                                           onclick="abrirModalEditarAusencia('{{ aus.id }}', '{{ aus.empleado_id }}', '{{ aus.tipo }}', '{{ aus.fecha_inicio|date:'Y-m-d' }}', '{{ aus.fecha_fin|date:'Y-m-d' }}', '{{ aus.descripcion|escapejs }}')">
                                         <i class="bi bi-pencil-square"></i>
                                     </span>
                                     {% endif %}
-                                    {% if granular_hr_perms.asistencias.eliminar %}
+                                    {% if granular_hr_perms.ausencias.eliminar %}
                                     <span class="icon-action icon-action-danger"
                                           title="Eliminar ausencia"
                                           onclick="eliminarAusencia('{{ aus.id }}')">

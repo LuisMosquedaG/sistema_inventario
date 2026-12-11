@@ -113,11 +113,13 @@
                 <i class="bi bi-download me-1" style="color: #00b8b9;"></i><span>Exportar Excel</span>
             </a>
             {% endif %}
+            {% if granular_hr_perms.empleados.acuse_stps %}
             <button type="button"
                     onclick="abrirModalAcuseStps()"
                     class="btn btn-light text-secondary btn-pro shadow-sm border" title="Expediente / Acuse de Jornada STPS">
                 <i class="bi bi-file-earmark-check me-1" style="color: #00b8b9;"></i><span>Acuse STPS</span>
             </button>
+            {% endif %}
             {% if granular_hr_perms.empleados.editar_asistencias %}
             <button type="button" class="btn text-white btn-pro shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="abrirModalNuevaAsistencia()">
                 <i class="bi bi-plus-lg me-1"></i><span>Nueva Asistencia</span>
