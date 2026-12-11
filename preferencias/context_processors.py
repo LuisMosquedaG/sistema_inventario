@@ -112,6 +112,9 @@ def app_permissions(request):
     p_hr_ui = {
         'empleados': user_has_hr_permission(request, 'empleados', 'ver'),
         'asistencias': user_has_hr_permission(request, 'asistencias', 'ver'),
+        'ausencias': user_has_hr_permission(request, 'ausencias', 'ver'),
+        'dashboard_asistencias': user_has_hr_permission(request, 'dashboard_asistencias', 'ver'),
+        'checador': user_has_hr_permission(request, 'checador', 'ver'),
         'contratos': user_has_hr_permission(request, 'contratos', 'ver'),
         'contratistas': user_has_hr_permission(request, 'contratistas', 'ver'),
         'beneficiarios': user_has_hr_permission(request, 'beneficiarios', 'ver'),
