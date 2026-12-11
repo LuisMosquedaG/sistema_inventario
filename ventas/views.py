@@ -1481,6 +1481,7 @@ def punto_de_venta(request):
         productos_data.append({
             'id': prod.id,
             'nombre': prod.nombre,
+            'descripcion': (prod.descripcion or '').strip(),
             'sku': prod.clave or '',
             'tipo': prod.tipo,
             'categoria': prod.categoria or '',

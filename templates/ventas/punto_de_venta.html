@@ -375,7 +375,7 @@
                     <span class="position-absolute top-50 start-0 translate-middle-y ps-3 text-muted">
                         <i class="bi bi-search"></i>
                     </span>
-                    <input type="text" id="posSearch" class="form-control form-control-lg ps-5 border-0 shadow-sm" style="border-radius: 12px; font-size: 0.95rem;" placeholder="Buscar por SKU o Nombre del artículo..." autocomplete="off">
+                    <input type="text" id="posSearch" class="form-control form-control-lg ps-5 border-0 shadow-sm" style="border-radius: 12px; font-size: 0.95rem;" placeholder="Buscar por SKU, Nombre o Descripción del artículo..." autocomplete="off">
                     <!-- Contenedor de Resultados del Buscador Autocomplete -->
                     <div id="posSearchResults" class="bg-white shadow-lg border rounded-3 position-absolute w-100 mt-1" style="display: none; z-index: 1050; max-height: 300px; overflow-y: auto;"></div>
                 </div>
@@ -679,6 +679,7 @@
         "{{ prod.id }}": {
             id: {{ prod.id }},
             nombre: "{{ prod.nombre|escapejs }}",
+            descripcion: "{{ prod.descripcion|default:''|escapejs }}",
             precio_base: {{ prod.precio_venta }},
             iva: {{ prod.iva|default:0 }},
             sku: "{{ prod.sku|escapejs }}",
@@ -1339,6 +1340,15 @@
         parent.classList.remove('open');
     }
 
+    function escHtmlPOS(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function searchProducts() {
         const query = document.getElementById('posSearch').value.toLowerCase().trim();
         const resultsContainer = document.getElementById('posSearchResults');
@@ -1349,7 +1359,8 @@
         for (const id in productosPOS) {
             const prod = productosPOS[id];
             const matchesBarcode = prod.barcodes && prod.barcodes.some(b => b.toLowerCase().includes(query));
-            const matchesQuery = prod.nombre.toLowerCase().includes(query) || (prod.sku && prod.sku.toLowerCase().includes(query)) || matchesBarcode;
+            const matchesDesc = prod.descripcion && prod.descripcion.toLowerCase().includes(query);
+            const matchesQuery = prod.nombre.toLowerCase().includes(query) || (prod.sku && prod.sku.toLowerCase().includes(query)) || matchesBarcode || matchesDesc;
             const matchesType = (activeType === 'todos' || prod.tipo === activeType);
             const matchesCategory = (activeCategory === 'todas' || (prod.categoria && prod.categoria.toLowerCase() === activeCategory));
             const matchesSubcategory = (activeSubcategory === 'todas' || (prod.subcategoria && prod.subcategoria.toLowerCase() === activeSubcategory));
@@ -1381,17 +1392,22 @@
                     selectArg = `, 'base'`;
                 }
 
+                const descSearchHtml = (prod.descripcion && prod.descripcion.trim())
+                    ? `<div class="text-muted mt-1" style="font-size: 0.76rem; white-space: pre-line; line-height: 1.25;">${escHtmlPOS(prod.descripcion.trim())}</div>`
+                    : '';
+
                 html += `
                 <div class="d-flex justify-content-between align-items-center search-result-item" style="cursor: pointer;" onclick="selectSearchResult(${prod.id}${selectArg})">
-                    <div>
+                    <div class="pe-3">
                         <div class="fw-bold text-dark" style="font-size: 0.9rem;">
-                            ${prod.nombre}
-                            <span class="badge bg-light text-secondary border ms-1" style="font-size: 0.72rem;">${uMedida}</span>
+                            ${escHtmlPOS(prod.nombre)}
+                            <span class="badge bg-light text-secondary border ms-1" style="font-size: 0.72rem;">${escHtmlPOS(uMedida)}</span>
                             ${convBadge}
-                            ${convEnfocada ? `<span class="badge bg-success-subtle text-success border border-success ms-1 small" style="font-size: 0.72rem;">Código: ${convEnfocada.unidad_destino}</span>` : ''}
+                            ${convEnfocada ? `<span class="badge bg-success-subtle text-success border border-success ms-1 small" style="font-size: 0.72rem;">Código: ${escHtmlPOS(convEnfocada.unidad_destino)}</span>` : ''}
                         </div>
-                        <div class="text-muted small" style="font-size: 0.75rem;">
-                            Clave: ${prod.sku || 'N/A'} | Existencias: ${isService ? 'N/A' : prod.stock + ' ' + uMedida} | ${stockText}
+                        ${descSearchHtml}
+                        <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+                            Clave: ${escHtmlPOS(prod.sku || 'N/A')} | Existencias: ${isService ? 'N/A' : prod.stock + ' ' + escHtmlPOS(uMedida)} | ${stockText}
                         </div>
                     </div>
                     <div class="text-end">
@@ -1991,6 +2007,11 @@
                 </div>
             ` : '';
 
+            const descCartTexto = (prodData.descripcion || '').trim();
+            const descCartHtml = descCartTexto ? `
+                <div class="text-muted mt-1" style="font-size: 0.78rem; white-space: pre-line; line-height: 1.3;">${escHtmlPOS(descCartTexto)}</div>
+            ` : '';
+
             html += `
             <div class="cart-item-row d-flex justify-content-between align-items-center">
                 <!-- Columna Izquierda: Nombre, Unidad, Precio y Lista en una sola fila -->
@@ -2018,6 +2039,7 @@
                             </div>
                         ` : ''}
                     </div>
+                    ${descCartHtml}
                     ${equivalenciaHtml}
                     ${modsHtml}
                 </div>
