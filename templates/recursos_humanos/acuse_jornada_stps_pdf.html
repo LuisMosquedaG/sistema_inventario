@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Acuse de Jornada STPS — {{ empleado.nombre }} {{ empleado.apellido_paterno }}</title>
+    <style>
+        @page {
+            size: letter;
+            margin: 1.1cm 1.1cm 1.5cm 1.1cm;
+            @frame footer_frame {
+                -pdf-frame-content: footer_content;
+                left: 1.1cm;
+                right: 1.1cm;
+                bottom: 0.5cm;
+                height: 0.8cm;
+            }
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 9.5pt;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+        }
+        .header-table {
+            width: 100%;
+            border-bottom: 2.5pt solid #00b8b9;
+            padding-bottom: 8pt;
+            margin-bottom: 12pt;
+        }
+        .title-main {
+            font-size: 12pt;
+            font-weight: bold;
+            color: #1a252f;
+            margin: 0 0 2pt 0;
+        }
+        .subtitle-main {
+            font-size: 8.5pt;
+            color: #64748b;
+            margin: 0 0 4pt 0;
+        }
+        .empresa-name {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #0f172a;
+        }
+        .empresa-meta {
+            font-size: 8pt;
+            color: #64748b;
+        }
+        .period-badge {
+            background-color: #e6f7f8;
+            color: #008b8c;
+            font-weight: bold;
+            font-size: 8.5pt;
+            padding: 4pt 10pt;
+            border-radius: 10pt;
+            display: inline-block;
+        }
+        .section-title {
+            font-size: 8.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #1a252f;
+            border-left: 3pt solid #00b8b9;
+            padding-left: 6pt;
+            margin: 10pt 0 6pt 0;
+        }
+        .box-card {
+            background-color: #f8fafc;
+            border: 0.75pt solid #cbd5e1;
+            padding: 7pt 9pt;
+            font-size: 8.2pt;
+            line-height: 1.35;
+        }
+        .kpi-table {
+            width: 100%;
+            margin-bottom: 10pt;
+        }
+        .kpi-wrap {
+            padding: 0 3pt;
+            vertical-align: top;
+        }
+        .kpi-wrap-first {
+            padding: 0 3pt 0 0;
+            vertical-align: top;
+        }
+        .kpi-wrap-last {
+            padding: 0 0 0 3pt;
+            vertical-align: top;
+        }
+        .kpi-box {
+            background-color: #f8fafc;
+            border: 0.75pt solid #cbd5e1;
+            text-align: center;
+            padding: 6pt 4pt;
+        }
+        .kpi-label {
+            font-size: 7pt;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        .kpi-val {
+            font-size: 10.5pt;
+            font-weight: bold;
+            color: #1e293b;
+            margin-top: 2pt;
+        }
+        .stps-table {
+            width: 100%;
+            margin-bottom: 10pt;
+        }
+        .stps-table th {
+            background-color: #1a252f;
+            color: #ffffff;
+            font-size: 7.8pt;
+            font-weight: bold;
+            text-align: center;
+            padding: 6pt 4pt;
+            border: 0.5pt solid #1a252f;
+        }
+        .stps-table td {
+            font-size: 7.8pt;
+            padding: 4.5pt 4pt;
+            border: 0.5pt solid #cbd5e1;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .row-ausencia td {
+            background-color: #f8fafc;
+            color: #64748b;
+            font-style: italic;
+        }
+        .row-falta td {
+            background-color: #fff5f5;
+            color: #c92a2a;
+        }
+        .conf-box {
+            background-color: #f8fafc;
+            border: 0.75pt solid #cbd5e1;
+            padding: 9pt 12pt;
+            margin-top: 10pt;
+        }
+        .sig-table {
+            width: 100%;
+            margin-top: 26pt;
+        }
+        .sig-cell {
+            width: 50%;
+            text-align: center;
+            padding: 0 18pt;
+            font-size: 8pt;
+        }
+        .sig-line {
+            border-top: 0.75pt solid #334155;
+            padding-top: 4pt;
+        }
+        .footer-text {
+            text-align: right;
+            font-size: 7.5pt;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="footer_content" class="footer-text">
+        Hoja <pdf:pagenumber> de <pdf:pagecount>
+    </div>
+
+    <!-- ENCABEZADO -->
+    <table class="header-table" cellpadding="0" cellspacing="0">
+        <tr>
+            <td style="width: 68%; vertical-align: top;">
+                <div class="title-main">EXPEDIENTE Y ACUSE DE REGISTRO DE JORNADA LABORAL</div>
+                <div class="subtitle-main">Control de Asistencia, Horas Ordinarias, Tiempo Extraordinario y Auditoría (Art. 804 LFT)</div>
+                <div class="empresa-name">{{ empresa.nombre }}</div>
+                <div class="empresa-meta">
+                    {% if empresa.calle %}{{ empresa.calle }} #{{ empresa.numero|default:"" }}, {{ empresa.colonia|default:"" }}, {{ empresa.estado|default:"" }}{% endif %}
+                </div>
+            </td>
+            <td style="width: 32%; text-align: right; vertical-align: top;">
+                <div class="period-badge">Periodo: {{ fecha_inicio|date:"d/m/Y" }} al {{ fecha_fin|date:"d/m/Y" }}</div>
+                <div class="empresa-meta" style="margin-top: 4pt;">Generado el: {{ generado_en|date:"d/m/Y H:i" }}</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 1 y 2. DATOS DEL COLABORADOR Y EVIDENCIA -->
+    <table style="width: 100%; margin-bottom: 8pt;" cellpadding="0" cellspacing="0">
+        <tr>
+            <td style="width: 58%; vertical-align: top; padding-right: 6pt;">
+                <div class="section-title" style="margin-top: 0;">1. Datos del Trabajador y Jornada Asignada</div>
+                <div class="box-card">
+                    <table style="width: 100%; font-size: 8pt;" cellpadding="1" cellspacing="0">
+                        <tr>
+                            <td style="width: 55%;"><strong>Nombre:</strong> {{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno|default:"" }}</td>
+                            <td style="width: 45%;"><strong>No. Empleado:</strong> {{ empleado.num_empleado|default:"--" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>CURP:</strong> {{ empleado.curp|default:"--" }}</td>
+                            <td><strong>NSS:</strong> {{ empleado.nss|default:"--" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Puesto / Área:</strong> {{ empleado.puesto|default:"--" }} / {{ empleado.departamento|default:"--" }}</td>
+                            <td><strong>Fecha de Ingreso:</strong> {{ empleado.fecha_ingreso|date:"d/m/Y"|default:"--" }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="2">
+                                <strong>Turno:</strong>
+                                {% if turno_emp %}
+                                    {{ turno_emp.nombre }} ({{ turno_emp.jornada_diaria_horas }}h diarias / {{ turno_emp.jornada_semanal_horas }}h semanales)
+                                {% else %}
+                                    Jornada General de Empresa
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </td>
+            <td style="width: 42%; vertical-align: top; padding-left: 6pt;">
+                <div class="section-title" style="margin-top: 0;">2. Evidencia Biométrica y Privacidad</div>
+                <div class="box-card">
+                    <div>
+                        <strong>Aviso de Privacidad Biométrico:</strong>
+                        {% if empleado.consentimiento_biometrico_aceptado %}
+                            <span style="color: #2f9e44; font-weight: bold;">Aceptado ({{ empleado.consentimiento_biometrico_version|default:"LFPDPPP" }})</span>
+                        {% else %}
+                            <span style="color: #f08c00; font-weight: bold;">Pendiente</span>
+                        {% endif %}
+                    </div>
+                    <div><strong>Fecha Aceptación:</strong> {{ empleado.consentimiento_biometrico_fecha|date:"d/m/Y H:i"|default:"--" }}</div>
+                    <div><strong>IP Aceptación:</strong> {{ empleado.consentimiento_biometrico_ip|default:"--" }}</div>
+                    <div><strong>Dispositivo Vinculado:</strong> {{ empleado.dispositivo_nombre|default:"--" }}</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 3. RESUMEN CONSOLIDADO DEL PERIODO -->
+    <div class="section-title">3. Resumen Consolidado del Periodo</div>
+    <table class="kpi-table" cellpadding="0" cellspacing="0">
+        <tr>
+            <td class="kpi-wrap-first" style="width: 16%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Días Laborados</div>
+                    <div class="kpi-val">{{ resumen.dias_laborados }}</div>
+                </div>
+            </td>
+            <td class="kpi-wrap" style="width: 14%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Descansos</div>
+                    <div class="kpi-val" style="color: #64748b;">{{ resumen.dias_descanso }}</div>
+                </div>
+            </td>
+            <td class="kpi-wrap" style="width: 14%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Ausencias</div>
+                    <div class="kpi-val" style="color: #008b8c;">{{ resumen.dias_ausencia }}</div>
+                </div>
+            </td>
+            <td class="kpi-wrap" style="width: 14%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Faltas</div>
+                    <div class="kpi-val" style="color: #e03131;">{{ resumen.dias_falta }}</div>
+                </div>
+            </td>
+            <td class="kpi-wrap" style="width: 18%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Horas Netas</div>
+                    <div class="kpi-val">{{ resumen.total_netas }}</div>
+                </div>
+            </td>
+            <td class="kpi-wrap-last" style="width: 24%;">
+                <div class="kpi-box">
+                    <div class="kpi-label">Ordinarias / Extras</div>
+                    <div class="kpi-val">{{ resumen.total_ordinarias }} / {{ resumen.total_extras }}</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 4. BITÁCORA DIARIA -->
+    <div class="section-title">4. Bitácora Diaria de Asistencias y Tiempos</div>
+    <table class="stps-table">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Estatus</th>
+                <th>Entrada</th>
+                <th>Sal. Comer</th>
+                <th>Reg. Comer</th>
+                <th>Salida</th>
+                <th>Netas</th>
+                <th>Ordinarias</th>
+                <th>Extras</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in filas_stps %}
+            <tr class="{% if f.tipo_fila == 'ausencia' or f.tipo_fila == 'descanso' %}row-ausencia{% elif f.tipo_fila == 'falta' %}row-falta{% endif %}">
+                <td>{{ f.fecha|date:"d/m/Y" }}</td>
+                <td style="font-weight: bold;">{{ f.estatus }}</td>
+                <td>{{ f.entrada }}</td>
+                <td>{{ f.salida_comer }}</td>
+                <td>{{ f.regreso_comer }}</td>
+                <td>{{ f.salida }}</td>
+                <td style="font-weight: bold;">{{ f.horas_netas }}</td>
+                <td>{{ f.horas_ord }}</td>
+                <td>{{ f.horas_ext }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- 5. BITÁCORA DE MODIFICACIONES APROBADAS -->
+    {% if solicitudes_aprobadas %}
+    <div class="section-title">5. Bitácora de Modificaciones / Altas Aprobadas con Firma del Trabajador</div>
+    <table class="stps-table">
+        <thead>
+            <tr>
+                <th>Jornada</th>
+                <th>Solicitante</th>
+                <th>Fecha Aprobación</th>
+                <th>Cambios Autorizados</th>
+                <th>Validación Facial</th>
+                <th>Firma del Trabajador</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sol in solicitudes_aprobadas %}
+            <tr>
+                <td>{{ sol.fecha_destino|date:"d/m/Y" }}</td>
+                <td>{{ sol.solicitante_nombre|default:"RH" }}</td>
+                <td>{{ sol.respondido_en|date:"d/m/Y H:i"|default:"--" }}</td>
+                <td style="text-align: left;">
+                    {% for ch in sol.resumen_cambios %}
+                        <div><strong>{{ ch.campo }}:</strong> {{ ch.antes|default:"Sin registro" }} &rarr; {{ ch.despues|default:"Sin registro" }}</div>
+                    {% endfor %}
+                    {% if sol.notas_observaciones %}
+                        <div style="color: #64748b;"><em>Nota: {{ sol.notas_observaciones }}</em></div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if sol.verificacion_facial_aprobada %}
+                        <span style="color: #2f9e44; font-weight: bold;">Verificada{% if sol.similitud_facial %} ({{ sol.similitud_facial|floatformat:0 }}%){% endif %}</span>
+                    {% else %}
+                        --
+                    {% endif %}
+                </td>
+                <td>
+                    {% if sol.firma_colaborador %}
+                        <img src="{{ sol.firma_colaborador.path }}" style="height: 28pt;">
+                    {% else %}
+                        Aprobación electrónica
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- 6. ACUSE DE CONFORMIDAD Y FIRMAS -->
+    <div class="conf-box">
+        <div style="font-size: 8pt; line-height: 1.4;">
+            <strong>Manifestación de Conformidad:</strong> El trabajador manifiesta haber revisado el presente registro de asistencia y jornada laboral correspondiente al periodo del <strong>{{ fecha_inicio|date:"d/m/Y" }}</strong> al <strong>{{ fecha_fin|date:"d/m/Y" }}</strong>, reconociendo la veracidad de sus entradas, salidas, pausas de comida, ausencias y horas laboradas asentadas.
+        </div>
+        <table class="sig-table">
+            <tr>
+                <td class="sig-cell">
+                    <div class="sig-line">
+                        <strong>{{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno|default:"" }}</strong><br>
+                        <span style="color: #64748b;">Nombre y Firma de Conformidad del Trabajador</span>
+                    </div>
+                </td>
+                <td class="sig-cell">
+                    <div class="sig-line">
+                        <strong>{{ empresa.nombre }}</strong><br>
+                        <span style="color: #64748b;">Recursos Humanos / Representante Patronal</span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+</body>
+</html>

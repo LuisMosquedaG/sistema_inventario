@@ -4304,6 +4304,438 @@ def acuse_jornada_stps(request, id):
     return render(request, 'recursos_humanos/acuse_jornada_stps.html', ctx)
 
 
+def _generar_pdf_acuse_stps(ctx):
+    """Genera un PDF con esquinas redondeadas vectoriales (ReportLab) idéntico al Acuse STPS individual."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import (
+        Flowable,
+        Image as RLImage,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    class RoundedBox(Flowable):
+        def __init__(self, inner, width, bg_color="#F8FAFC", border_color="#CBD5E1", radius=6, pad=7):
+            super().__init__()
+            self.inner = inner
+            self.box_width = width
+            self.bg_color = colors.HexColor(bg_color)
+            self.border_color = colors.HexColor(border_color)
+            self.radius = radius
+            self.pad = pad
+            self._inner_w = max(10, width - 2 * pad)
+            _, ih = self.inner.wrap(self._inner_w, 10000)
+            self.box_height = ih + 2 * pad
+            self.width = width
+            self.height = self.box_height
+
+        def wrap(self, availWidth, availHeight):
+            _, ih = self.inner.wrap(self._inner_w, availHeight)
+            self.box_height = ih + 2 * self.pad
+            self.height = self.box_height
+            return self.box_width, self.box_height
+
+        def draw(self):
+            c = self.canv
+            c.saveState()
+            c.setFillColor(self.bg_color)
+            c.setStrokeColor(self.border_color)
+            c.setLineWidth(0.75)
+            c.roundRect(0, 0, self.box_width, self.box_height, self.radius, stroke=1, fill=1)
+            c.restoreState()
+            self.inner.drawOn(c, self.pad, self.pad)
+
+    class SectionTitleBar(Flowable):
+        def __init__(self, text, width):
+            super().__init__()
+            self.text = text
+            self.width = width
+            self.height = 14
+
+        def wrap(self, availWidth, availHeight):
+            return self.width, self.height
+
+        def draw(self):
+            c = self.canv
+            c.saveState()
+            c.setFillColor(colors.HexColor("#00B8B9"))
+            c.rect(0, 2, 2.8, 10, stroke=0, fill=1)
+            c.setFillColor(colors.HexColor("#1A252F"))
+            c.setFont("Helvetica-Bold", 8.2)
+            c.drawString(7, 4, self.text.upper())
+            c.restoreState()
+
+    class NumberedCanvasMixin:
+        pass
+
+    from reportlab.pdfgen import canvas as rl_canvas
+
+    class NumberedCanvas(rl_canvas.Canvas):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._saved_page_states = []
+
+        def showPage(self):
+            self._saved_page_states.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            num_pages = len(self._saved_page_states)
+            for state in self._saved_page_states:
+                self.__dict__.update(state)
+                self._draw_page_number(num_pages)
+                super().showPage()
+            super().save()
+
+        def _draw_page_number(self, page_count):
+            self.saveState()
+            self.setFont("Helvetica", 7.5)
+            self.setFillColor(colors.HexColor("#64748B"))
+            self.drawRightString(letter[0] - 12 * mm, 8 * mm, f"Hoja {self._pageNumber} de {page_count}")
+            self.restoreState()
+
+    buf = BytesIO()
+    margin_lr = 12 * mm
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=letter,
+        leftMargin=margin_lr,
+        rightMargin=margin_lr,
+        topMargin=11 * mm,
+        bottomMargin=14 * mm,
+    )
+    content_w = letter[0] - 2 * margin_lr
+
+    empresa = ctx['empresa']
+    empleado = ctx['empleado']
+    turno_emp = ctx['turno_emp']
+    resumen = ctx['resumen']
+    nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip()
+
+    st_title = ParagraphStyle('stTitle', fontName='Helvetica-Bold', fontSize=11.5, leading=14, textColor=colors.HexColor('#1A252F'))
+    st_sub = ParagraphStyle('stSub', fontName='Helvetica', fontSize=8, leading=10.5, textColor=colors.HexColor('#64748B'))
+    st_emp = ParagraphStyle('stEmp', fontName='Helvetica-Bold', fontSize=9.5, leading=12, textColor=colors.HexColor('#0F172A'))
+    st_body = ParagraphStyle('stBody', fontName='Helvetica', fontSize=7.8, leading=10.5, textColor=colors.HexColor('#1E293B'))
+    st_body_sm = ParagraphStyle('stBodySm', fontName='Helvetica', fontSize=7.5, leading=10, textColor=colors.HexColor('#1E293B'))
+    st_right = ParagraphStyle('stRight', fontName='Helvetica', fontSize=7.5, leading=10, alignment=TA_RIGHT, textColor=colors.HexColor('#64748B'))
+    st_badge = ParagraphStyle('stBadge', fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=TA_CENTER, textColor=colors.HexColor('#008B8C'))
+    st_kpi_lbl = ParagraphStyle('stKpiLbl', fontName='Helvetica', fontSize=6.5, leading=8, alignment=TA_CENTER, textColor=colors.HexColor('#64748B'))
+    st_th = ParagraphStyle('stTh', fontName='Helvetica-Bold', fontSize=7.5, leading=9, alignment=TA_CENTER, textColor=colors.white)
+    st_td = ParagraphStyle('stTd', fontName='Helvetica', fontSize=7.3, leading=9.5, alignment=TA_CENTER, textColor=colors.HexColor('#1E293B'))
+    st_td_bold = ParagraphStyle('stTdB', fontName='Helvetica-Bold', fontSize=7.3, leading=9.5, alignment=TA_CENTER, textColor=colors.HexColor('#1E293B'))
+    st_td_aus = ParagraphStyle('stTdA', fontName='Helvetica-Oblique', fontSize=7.3, leading=9.5, alignment=TA_CENTER, textColor=colors.HexColor('#64748B'))
+    st_td_falta = ParagraphStyle('stTdF', fontName='Helvetica-Bold', fontSize=7.3, leading=9.5, alignment=TA_CENTER, textColor=colors.HexColor('#C92A2A'))
+    st_sig = ParagraphStyle('stSig', fontName='Helvetica', fontSize=7.8, leading=10, alignment=TA_CENTER, textColor=colors.HexColor('#1E293B'))
+
+    story = []
+
+    # Encabezado
+    dir_parts = [p for p in [
+        getattr(empresa, 'calle', ''),
+        f"#{getattr(empresa, 'numero', '')}" if getattr(empresa, 'numero', '') else '',
+        getattr(empresa, 'colonia', ''),
+        getattr(empresa, 'estado', ''),
+    ] if str(p or '').strip()]
+    dir_txt = ', '.join(str(p).strip() for p in dir_parts)
+
+    left_hdr = Table([
+        [Paragraph("EXPEDIENTE Y ACUSE DE REGISTRO DE JORNADA LABORAL", st_title)],
+        [Paragraph("Control de Asistencia, Horas Ordinarias, Tiempo Extraordinario y Auditoría (Art. 804 LFT)", st_sub)],
+        [Spacer(1, 3)],
+        [Paragraph(empresa.nombre or "", st_emp)],
+        [Paragraph(dir_txt, st_sub)] if dir_txt else [Spacer(1, 1)],
+    ], colWidths=[content_w * 0.68])
+    left_hdr.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 1)]))
+
+    pill = RoundedBox(
+        Paragraph(f"Periodo: {ctx['fecha_inicio']:%d/%m/%Y} al {ctx['fecha_fin']:%d/%m/%Y}", st_badge),
+        width=content_w * 0.30,
+        bg_color="#E6F7F8",
+        border_color="#B8ECEC",
+        radius=9,
+        pad=5,
+    )
+    right_hdr = Table([
+        [pill],
+        [Spacer(1, 4)],
+        [Paragraph(f"Generado el: {ctx['generado_en']:%d/%m/%Y %H:%M}", st_right)],
+    ], colWidths=[content_w * 0.30])
+    right_hdr.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'RIGHT'), ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 0)]))
+
+    hdr_tbl = Table([[left_hdr, right_hdr]], colWidths=[content_w * 0.70, content_w * 0.30])
+    hdr_tbl.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LINEBELOW', (0, 0), (-1, -1), 2.2, colors.HexColor('#00B8B9')),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 10))
+
+    # 1 y 2. Datos del trabajador y evidencia biométrica (con esquinas redondeadas)
+    w1 = content_w * 0.56
+    w2 = content_w * 0.41
+    gap_w = content_w - w1 - w2
+
+    turno_txt = f"{turno_emp.nombre} ({turno_emp.jornada_diaria_horas}h diarias / {turno_emp.jornada_semanal_horas}h semanales)" if turno_emp else "Jornada General de Empresa"
+    f_ing_txt = empleado.fecha_ingreso.strftime('%d/%m/%Y') if empleado.fecha_ingreso else '--'
+    inner1 = Table([
+        [Paragraph(f"<b>Nombre:</b> {nombre_emp}", st_body), Paragraph(f"<b>No. Empleado:</b> {empleado.num_empleado or '--'}", st_body)],
+        [Paragraph(f"<b>CURP:</b> {empleado.curp or '--'}", st_body), Paragraph(f"<b>NSS:</b> {empleado.nss or '--'}", st_body)],
+        [Paragraph(f"<b>Puesto / Área:</b> {empleado.puesto or '--'} / {empleado.departamento or '--'}", st_body), Paragraph(f"<b>Fecha de Ingreso:</b> {f_ing_txt}", st_body)],
+        [Paragraph(f"<b>Turno:</b> {turno_txt}", st_body), ""],
+    ], colWidths=[(w1 - 14) * 0.56, (w1 - 14) * 0.44])
+    inner1.setStyle(TableStyle([
+        ('SPAN', (0, 3), (1, 3)),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 1.5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
+    ]))
+    box1 = RoundedBox(inner1, width=w1, bg_color="#F8FAFC", border_color="#CBD5E1", radius=6, pad=7)
+
+    consent_txt = (
+        f'<font color="#2F9E44"><b>Aceptado ({empleado.consentimiento_biometrico_version or "LFPDPPP"})</b></font>'
+        if empleado.consentimiento_biometrico_aceptado
+        else '<font color="#F08C00"><b>Pendiente</b></font>'
+    )
+    f_ac_txt = timezone.localtime(empleado.consentimiento_biometrico_fecha).strftime('%d/%m/%Y %H:%M') if empleado.consentimiento_biometrico_fecha else '--'
+    inner2 = Table([
+        [Paragraph(f"<b>Aviso de Privacidad Biométrico:</b> {consent_txt}", st_body)],
+        [Paragraph(f"<b>Fecha Aceptación:</b> {f_ac_txt}", st_body)],
+        [Paragraph(f"<b>IP Aceptación:</b> {empleado.consentimiento_biometrico_ip or '--'}", st_body)],
+        [Paragraph(f"<b>Dispositivo Vinculado:</b> {empleado.dispositivo_nombre or '--'}", st_body)],
+    ], colWidths=[w2 - 14])
+    inner2.setStyle(TableStyle([
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 1.5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1.5),
+    ]))
+    box2 = RoundedBox(inner2, width=w2, bg_color="#F8FAFC", border_color="#CBD5E1", radius=6, pad=7)
+
+    top_boxes = Table([
+        [SectionTitleBar("1. Datos del Trabajador y Jornada Asignada", w1), "", SectionTitleBar("2. Evidencia Biométrica y Privacidad", w2)],
+        [box1, "", box2],
+    ], colWidths=[w1, gap_w, w2])
+    top_boxes.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+    ]))
+    story.append(top_boxes)
+    story.append(Spacer(1, 10))
+
+    # 3. Resumen consolidado (6 tarjetas redondeadas)
+    story.append(SectionTitleBar("3. Resumen Consolidado del Periodo", content_w))
+    story.append(Spacer(1, 3))
+    kpi_specs = [
+        ("DÍAS LABORADOS", str(resumen['dias_laborados']), "#1E293B", 0.155),
+        ("DESCANSOS", str(resumen['dias_descanso']), "#64748B", 0.145),
+        ("AUSENCIAS", str(resumen['dias_ausencia']), "#008B8C", 0.145),
+        ("FALTAS", str(resumen['dias_falta']), "#E03131", 0.145),
+        ("HORAS NETAS", resumen['total_netas'], "#1E293B", 0.165),
+        ("ORDINARIAS / EXTRAS", f"{resumen['total_ordinarias']} / {resumen['total_extras']}", "#1E293B", 0.245),
+    ]
+    kpi_gap = 4.5
+    avail_kpi_w = content_w - kpi_gap * (len(kpi_specs) - 1)
+    kpi_row = []
+    kpi_col_widths = []
+    for idx, (lbl, val, col_hex, ratio) in enumerate(kpi_specs):
+        kw = avail_kpi_w * ratio
+        st_v = ParagraphStyle(f'kv{idx}', fontName='Helvetica-Bold', fontSize=10.5, leading=13, alignment=TA_CENTER, textColor=colors.HexColor(col_hex))
+        inner_k = Table([[Paragraph(lbl, st_kpi_lbl)], [Paragraph(val, st_v)]], colWidths=[kw - 10])
+        inner_k.setStyle(TableStyle([('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 1), ('BOTTOMPADDING', (0, 0), (-1, -1), 1)]))
+        kpi_row.append(RoundedBox(inner_k, width=kw, bg_color="#F8FAFC", border_color="#CBD5E1", radius=6, pad=5))
+        kpi_col_widths.append(kw)
+        if idx < len(kpi_specs) - 1:
+            kpi_row.append("")
+            kpi_col_widths.append(kpi_gap)
+
+    kpi_tbl = Table([kpi_row], colWidths=kpi_col_widths)
+    kpi_tbl.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 0)]))
+    story.append(kpi_tbl)
+    story.append(Spacer(1, 10))
+
+    # 4. Bitácora diaria
+    story.append(SectionTitleBar("4. Bitácora Diaria de Asistencias y Tiempos", content_w))
+    story.append(Spacer(1, 3))
+    dia_widths = [content_w * r for r in (0.11, 0.15, 0.11, 0.11, 0.11, 0.11, 0.10, 0.10, 0.10)]
+    dia_rows = [[Paragraph(h, st_th) for h in ["Fecha", "Estatus", "Entrada", "Sal. Comer", "Reg. Comer", "Salida", "Netas", "Ordinarias", "Extras"]]]
+    dia_styles = [
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1A252F')),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4.5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4.5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 3),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 3),
+    ]
+    for r_i, f in enumerate(ctx['filas_stps'], start=1):
+        es_aus = f['tipo_fila'] in ('ausencia', 'descanso')
+        es_falta = f['tipo_fila'] == 'falta'
+        st_use = st_td_aus if es_aus else (st_td_falta if es_falta else st_td)
+        st_est = st_td_aus if es_aus else (st_td_falta if es_falta else st_td_bold)
+        dia_rows.append([
+            Paragraph(f['fecha'].strftime('%d/%m/%Y'), st_use),
+            Paragraph(f['estatus'], st_est),
+            Paragraph(f['entrada'], st_use),
+            Paragraph(f['salida_comer'], st_use),
+            Paragraph(f['regreso_comer'], st_use),
+            Paragraph(f['salida'], st_use),
+            Paragraph(f['horas_netas'], st_est),
+            Paragraph(f['horas_ord'], st_use),
+            Paragraph(f['horas_ext'], st_use),
+        ])
+        if es_aus:
+            dia_styles.append(('BACKGROUND', (0, r_i), (-1, r_i), colors.HexColor('#F8FAFC')))
+        elif es_falta:
+            dia_styles.append(('BACKGROUND', (0, r_i), (-1, r_i), colors.HexColor('#FFF5F5')))
+
+    t_dia = Table(dia_rows, colWidths=dia_widths, repeatRows=1)
+    t_dia.setStyle(TableStyle(dia_styles))
+    story.append(t_dia)
+    story.append(Spacer(1, 10))
+
+    # 5. Bitácora de modificaciones aprobadas
+    if ctx['solicitudes_aprobadas']:
+        story.append(SectionTitleBar("5. Bitácora de Modificaciones / Altas Aprobadas con Firma del Trabajador", content_w))
+        story.append(Spacer(1, 3))
+        sol_widths = [content_w * r for r in (0.11, 0.14, 0.15, 0.32, 0.13, 0.15)]
+        sol_rows = [[Paragraph(h, st_th) for h in ["Jornada", "Solicitante", "Fecha Aprobación", "Cambios Autorizados", "Validación Facial", "Firma"]]]
+        for sol in ctx['solicitudes_aprobadas']:
+            cambios_html = "<br/>".join(
+                f"<b>{ch.get('campo', '')}:</b> {ch.get('antes') or 'Sin registro'} &rarr; {ch.get('despues') or 'Sin registro'}"
+                for ch in (sol.resumen_cambios or [])
+            ) or "--"
+            if sol.notas_observaciones:
+                cambios_html += f"<br/><i>Nota: {sol.notas_observaciones}</i>"
+            resp_txt = timezone.localtime(sol.respondido_en).strftime('%d/%m/%Y %H:%M') if sol.respondido_en else '--'
+            bio_html = (
+                f'<font color="#2F9E44"><b>Verificada ({sol.similitud_facial:.0f}%)</b></font>'
+                if sol.verificacion_facial_aprobada and sol.similitud_facial
+                else ('<font color="#2F9E44"><b>Verificada</b></font>' if sol.verificacion_facial_aprobada else '--')
+            )
+            firma_cell = Paragraph("Aprobación electrónica", st_td)
+            if sol.firma_colaborador:
+                try:
+                    firma_cell = RLImage(sol.firma_colaborador.path, width=26 * mm, height=11 * mm, kind='proportional')
+                except Exception:
+                    pass
+            sol_rows.append([
+                Paragraph(sol.fecha_destino.strftime('%d/%m/%Y'), st_td),
+                Paragraph(sol.solicitante_nombre or 'RH', st_td),
+                Paragraph(resp_txt, st_td),
+                Paragraph(cambios_html, ParagraphStyle('stCh', fontName='Helvetica', fontSize=7, leading=9.5, alignment=TA_LEFT, textColor=colors.HexColor('#1E293B'))),
+                Paragraph(bio_html, st_td),
+                firma_cell,
+            ])
+        t_sol = Table(sol_rows, colWidths=sol_widths, repeatRows=1)
+        t_sol.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1A252F')),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (5, 1), (5, -1), 'CENTER'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4.5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4.5),
+        ]))
+        story.append(t_sol)
+        story.append(Spacer(1, 10))
+
+    # 6. Manifestación de conformidad y firmas (con esquinas redondeadas)
+    sig_inner = Table([
+        [Paragraph(
+            f"<b>Manifestación de Conformidad:</b> El trabajador manifiesta haber revisado el presente registro de asistencia "
+            f"y jornada laboral correspondiente al periodo del <b>{ctx['fecha_inicio']:%d/%m/%Y}</b> al "
+            f"<b>{ctx['fecha_fin']:%d/%m/%Y}</b>, reconociendo la veracidad de sus entradas, salidas, pausas de comida, "
+            f"ausencias y horas laboradas asentadas.",
+            st_body_sm,
+        ), ""],
+        [Spacer(1, 26), Spacer(1, 26)],
+        [
+            Table([[Paragraph(f"<b>{nombre_emp}</b><br/><font color='#64748B'>Nombre y Firma de Conformidad del Trabajador</font>", st_sig)]], colWidths=[(content_w - 40) * 0.45]),
+            Table([[Paragraph(f"<b>{empresa.nombre or ''}</b><br/><font color='#64748B'>Recursos Humanos / Representante Patronal</font>", st_sig)]], colWidths=[(content_w - 40) * 0.45]),
+        ],
+    ], colWidths=[(content_w - 16) * 0.5, (content_w - 16) * 0.5])
+    sig_inner.setStyle(TableStyle([
+        ('SPAN', (0, 0), (1, 0)),
+        ('ALIGN', (0, 2), (1, 2), 'CENTER'),
+        ('LINEABOVE', (0, 2), (0, 2), 0.75, colors.HexColor('#334155')),
+        ('LINEABOVE', (1, 2), (1, 2), 0.75, colors.HexColor('#334155')),
+        ('TOPPADDING', (0, 2), (1, 2), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    story.append(RoundedBox(sig_inner, width=content_w, bg_color="#F8FAFC", border_color="#CBD5E1", radius=6, pad=8))
+
+    doc.build(story, canvasmaker=NumberedCanvas)
+    return buf.getvalue()
+
+
+def _encontrar_navegador_headless():
+    """Localiza Chrome/Edge/Chromium para renderizar HTML a PDF idéntico a Imprimir / Guardar PDF."""
+    import os
+    import shutil
+    for nombre in ('google-chrome', 'chromium', 'chromium-browser', 'chrome', 'msedge'):
+        ruta = shutil.which(nombre)
+        if ruta:
+            return ruta
+    rutas_comunes = [
+        r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+        r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+        r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+        r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+        '/usr/bin/google-chrome',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+    ]
+    for ruta in rutas_comunes:
+        if os.path.exists(ruta):
+            return ruta
+    return None
+
+
+def _html_a_pdf_chromium(html_str, browser_path=None):
+    """Convierte HTML a PDF usando Chrome/Edge headless con el diseño exacto de acuse_jornada_stps.html."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    if not browser_path:
+        browser_path = _encontrar_navegador_headless()
+    if not browser_path:
+        return None
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        html_path = Path(tmpdir) / 'acuse.html'
+        pdf_path = Path(tmpdir) / 'acuse.pdf'
+        html_path.write_text(html_str, encoding='utf-8')
+        cmd = [
+            browser_path,
+            '--headless',
+            '--disable-gpu',
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--no-pdf-header-footer',
+            f'--print-to-pdf={pdf_path}',
+            html_path.as_uri(),
+        ]
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        if res.returncode == 0 and pdf_path.exists() and pdf_path.stat().st_size > 0:
+            return pdf_path.read_bytes()
+    return None
+
+
 @login_required(login_url='/login/')
 @_require_any_hr_permission([
     ('asistencias', 'ver'),
@@ -4311,10 +4743,11 @@ def acuse_jornada_stps(request, id):
     ('empleados', 'exportar_excel_asistencias'),
 ])
 def exportar_acuse_stps_contratista_zip(request):
-    """Genera 1 documento Word (.docx) de Acuse STPS por cada trabajador del contratista/periodo y los descarga en ZIP."""
+    """Genera 1 documento PDF de Acuse STPS por cada trabajador del contratista/periodo y los descarga en ZIP."""
     import re as _re
     import zipfile
     from django.db.models import Q
+    from django.template.loader import render_to_string
 
     empresa_actual = get_empresa_actual(request)
     fecha_inicio, fecha_fin = _parsear_rango_fechas(request)
@@ -4343,28 +4776,41 @@ def exportar_acuse_stps_contratista_zip(request):
         messages.warning(request, 'No se encontraron empleados vigentes para el contratista y periodo seleccionados.')
         return redirect('lista_asistencias_dia')
 
-    from django.template.loader import render_to_string
-
+    browser_path = _encontrar_navegador_headless()
     try:
-        import docx  # noqa: F401
-        usar_docx = True
+        import reportlab  # noqa: F401
+        usar_reportlab = True
     except ImportError:
-        usar_docx = False
+        usar_reportlab = False
 
     zip_buffer = BytesIO()
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
         for emp in empleados_list:
             ctx = _construir_contexto_acuse_stps(empresa_actual, emp, fecha_inicio, fecha_fin)
+            ctx['es_pdf_zip'] = True
+            for sol in ctx['solicitudes_aprobadas']:
+                sol.firma_data_uri = ''
+                if sol.firma_colaborador:
+                    try:
+                        with open(sol.firma_colaborador.path, 'rb') as f_sig:
+                            b64 = base64.b64encode(f_sig.read()).decode('ascii')
+                            sol.firma_data_uri = f'data:image/png;base64,{b64}'
+                    except Exception:
+                        pass
+
             nombre_limpio = _re.sub(
                 r'[^A-Za-z0-9_-]+',
                 '_',
                 f"{emp.num_empleado or emp.id}_{emp.nombre}_{emp.apellido_paterno}".strip()
             ).strip('_')
-            if usar_docx:
-                docx_bytes = _generar_docx_acuse_stps(ctx)
-                zf.writestr(f"Acuse_STPS_{nombre_limpio}.docx", docx_bytes)
+
+            html_str = render_to_string('recursos_humanos/acuse_jornada_stps.html', ctx, request=request)
+            pdf_bytes = _html_a_pdf_chromium(html_str, browser_path=browser_path) if browser_path else None
+            if pdf_bytes:
+                zf.writestr(f"Acuse_STPS_{nombre_limpio}.pdf", pdf_bytes)
+            elif usar_reportlab:
+                zf.writestr(f"Acuse_STPS_{nombre_limpio}.pdf", _generar_pdf_acuse_stps(ctx))
             else:
-                html_str = render_to_string('recursos_humanos/acuse_jornada_stps.html', ctx, request=request)
                 zf.writestr(f"Acuse_STPS_{nombre_limpio}.html", html_str.encode('utf-8'))
 
     zip_buffer.seek(0)

@@ -6,5 +6,6 @@ Pillow
 pdfplumber
 openpyxl
 python-docx
+xhtml2pdf
 cryptography
 satcfdi
