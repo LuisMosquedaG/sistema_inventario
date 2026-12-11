@@ -267,18 +267,18 @@
                     <tr>
                         <td class="text-center text-nowrap">{{ sol.fecha_destino|date:"d/m/Y" }}</td>
                         <td class="text-center">{{ sol.solicitante_nombre|default:"RH" }}</td>
-                        <td class="text-center text-nowrap">{{ sol.fecha_respuesta|date:"d/m/Y H:i"|default:"--" }}</td>
+                        <td class="text-center text-nowrap">{{ sol.respondido_en|date:"d/m/Y H:i"|default:"--" }}</td>
                         <td>
                             {% for ch in sol.resumen_cambios %}
-                                <div><strong>{{ ch.campo }}:</strong> {{ ch.original }} → {{ ch.propuesto }}</div>
+                                <div><strong>{{ ch.campo }}:</strong> {{ ch.antes|default:"Sin registro" }} → {{ ch.despues|default:"Sin registro" }}</div>
                             {% endfor %}
                             {% if sol.notas_observaciones %}
                                 <div class="text-muted"><em>Nota: {{ sol.notas_observaciones }}</em></div>
                             {% endif %}
                         </td>
                         <td class="text-center">
-                            {% if sol.verificacion_facial %}
-                                <span class="text-success fw-bold">Verificada ({{ sol.similitud_facial|floatformat:0 }}%)</span>
+                            {% if sol.verificacion_facial_aprobada %}
+                                <span class="text-success fw-bold">Verificada{% if sol.similitud_facial %} ({{ sol.similitud_facial|floatformat:0 }}%){% endif %}</span>
                             {% else %}
                                 --
                             {% endif %}
