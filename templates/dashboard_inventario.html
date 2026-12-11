@@ -285,7 +285,7 @@
         
         <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarExistencias()" title="Exportador">
-                <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
+                <i class="bi bi-download me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Exportador</span>
             </button>
 
             {% if granular_inventory_perms.inventario.crear %}
@@ -293,25 +293,25 @@
                     data-bs-toggle="modal" 
                     data-bs-target="#modalImportarArticulos"
                     title="Importador">
-                <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
+                <i class="bi bi-upload me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Importador</span>
             </button>
             {% endif %}
 
             <!-- BOTÓN TRASLADO -->
             {% if granular_inventory_perms.inventario.traslado %}
             <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalTraslado" title="Traslado">
-                <i class="bi bi-arrow-left-right me-lg-1"></i><span class="d-none d-lg-inline">Traslado</span>
+                <i class="bi bi-arrow-left-right me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Traslado</span>
             </button>
             {% endif %}
 
             {% if granular_inventory_perms.inventario.receta %}
             <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="abrirConfigurarReceta()" title="Receta">
-                <i class="bi bi-gear-fill me-lg-1"></i><span class="d-none d-lg-inline">Receta</span>
+                <i class="bi bi-gear-fill me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Receta</span>
             </button>
             {% endif %}
 
             <button type="button" class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="abrirModalSolicitudStockMinimo()" title="Solicitud de Compra">
-                <i class="bi bi-cart-plus me-lg-1"></i><span class="d-none d-lg-inline">Solicitud de Compra</span>
+                <i class="bi bi-cart-plus me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Solicitud de Compra</span>
             </button>
 
             {% if granular_inventory_perms.inventario.crear %}

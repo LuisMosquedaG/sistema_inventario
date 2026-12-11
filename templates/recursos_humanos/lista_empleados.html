@@ -197,7 +197,7 @@
         <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             {% if vista == 'turnos' %}
             <a href="{% url 'lista_empleados' %}" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Ver Empleados">
-                <i class="bi bi-people me-lg-1"></i><span class="d-none d-lg-inline">Ver Empleados</span>
+                <i class="bi bi-people me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Ver Empleados</span>
             </a>
             {% if granular_hr_perms.empleados.tipos_turno %}
             <button class="btn btn-brand text-white btn-sm px-lg-3 shadow-sm mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalTipoTurno" onclick="prepararNuevoTurno()" title="Nuevo Turno">
@@ -207,12 +207,12 @@
             {% else %}
             {% if granular_hr_perms.empleados.exportar_excel_asistencias %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalReporteAsistenciasContratista" title="Asistencias">
-                <i class="bi bi-file-earmark-excel me-lg-1"></i><span class="d-none d-lg-inline">Asistencias</span>
+                <i class="bi bi-file-earmark-excel me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Asistencias</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.empleados.tipos_turno %}
             <a href="?vista=turnos" class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" title="Tipos de Turno">
-                <i class="bi bi-clock-history me-lg-1"></i><span class="d-none d-lg-inline">Tipos de Turno</span>
+                <i class="bi bi-clock-history me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Tipos de Turno</span>
             </a>
             {% endif %}
             {% if granular_hr_perms.empleados.crear %}

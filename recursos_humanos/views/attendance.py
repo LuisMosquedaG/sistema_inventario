@@ -832,6 +832,7 @@ def registrar_asistencia_ajax(request):
     return resp
 
 
+
 def _parsear_rango_fechas(request):
     hoy = timezone.localdate()
     inicio_default = hoy.replace(day=1)
@@ -1760,6 +1761,7 @@ def _render_libro_completo_asistencias(
     resp['Content-Disposition'] = f'attachment; filename="{filename}"'
     wb.save(resp)
     return resp
+
 
 
 def _exportar_asistencias_excel(empleado, resumen_dias, fecha_inicio, fecha_fin, total_horas_str, config_jornada=None):
@@ -2748,6 +2750,7 @@ def responder_comunicado_cambio_ajax(request, solicitud_id):
     return resp
 
 
+
 @login_required(login_url='/login/')
 @require_hr_permission('asistencias', 'ver')
 def lista_asistencias_dia(request):
@@ -3404,3 +3407,280 @@ def eliminar_ausencia_ajax(request, ausencia_id):
     ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
     ausencia.delete()
     return JsonResponse({'success': True})
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('asistencias', 'exportador_asistencias')
+def exportar_ausencias_excel(request):
+    """Exporta las ausencias registradas a Excel con el mismo estilo que el reporte de asistencias."""
+    from django.db.models import Q
+
+    empresa_actual = get_empresa_actual(request)
+    q = (request.GET.get('q') or '').strip()
+    tipo_filtro = (request.GET.get('tipo') or '').strip()
+    fecha_inicio_raw = (request.GET.get('fecha_inicio') or '').strip()
+    fecha_fin_raw = (request.GET.get('fecha_fin') or '').strip()
+
+    ausencias_qs = (
+        AusenciaEmpleado.objects.filter(empresa=empresa_actual)
+        .select_related('empleado', 'empleado__contratista', 'registrado_por')
+        .order_by('-fecha_inicio', '-id')
+    )
+
+    if q:
+        ausencias_qs = ausencias_qs.filter(
+            Q(empleado__nombre__icontains=q)
+            | Q(empleado__apellido_paterno__icontains=q)
+            | Q(empleado__apellido_materno__icontains=q)
+            | Q(empleado__num_empleado__icontains=q)
+            | Q(descripcion__icontains=q)
+        )
+    if tipo_filtro:
+        ausencias_qs = ausencias_qs.filter(tipo=tipo_filtro)
+    if fecha_inicio_raw:
+        try:
+            f_ini = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
+            ausencias_qs = ausencias_qs.filter(fecha_fin__gte=f_ini)
+        except ValueError:
+            fecha_inicio_raw = ''
+    if fecha_fin_raw:
+        try:
+            f_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
+            ausencias_qs = ausencias_qs.filter(fecha_inicio__lte=f_fin)
+        except ValueError:
+            fecha_fin_raw = ''
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Ausencias"
+
+    fill_brand = PatternFill(start_color="00B8B9", end_color="00B8B9", fill_type="solid")
+    fill_sub = PatternFill(start_color="1A252F", end_color="1A252F", fill_type="solid")
+    font_header = Font(bold=True, color="FFFFFF", size=10)
+    font_title = Font(bold=True, size=13, color="1A252F")
+    font_sub = Font(size=10, color="475569")
+    font_cell = Font(size=10, color="1E293B")
+    thin_border = Border(
+        left=Side(style='thin', color='CBD5E1'),
+        right=Side(style='thin', color='CBD5E1'),
+        top=Side(style='thin', color='CBD5E1'),
+        bottom=Side(style='thin', color='CBD5E1'),
+    )
+
+    headers = [
+        "No. Empleado",
+        "Nombre del Trabajador",
+        "CURP",
+        "RFC",
+        "Puesto",
+        "Departamento",
+        "Contratista",
+        "Tipo de Ausencia",
+        "Fecha Inicio",
+        "Fecha Fin",
+        "Días",
+        "Descripción / Nota",
+        "Registrado por",
+        "Fecha Registro",
+    ]
+    dark_headers = {
+        "No. Empleado",
+        "Nombre del Trabajador",
+        "CURP",
+        "RFC",
+        "Puesto",
+        "Departamento",
+        "Contratista",
+    }
+
+    empresa_nom = empresa_actual.nombre if empresa_actual else "Empresa"
+    ws['A1'] = f"Reporte de Ausencias — {empresa_nom}"
+    ws['A1'].font = font_title
+    partes_sub = [f"Generado el {timezone.localtime().strftime('%d/%m/%Y %H:%M')}"]
+    if tipo_filtro:
+        partes_sub.append(f"Tipo: {dict(AusenciaEmpleado.TIPO_CHOICES).get(tipo_filtro, tipo_filtro)}")
+    if fecha_inicio_raw or fecha_fin_raw:
+        partes_sub.append(f"Periodo: {fecha_inicio_raw or '--'} al {fecha_fin_raw or '--'}")
+    ws['A2'] = " | ".join(partes_sub)
+    ws['A2'].font = font_sub
+
+    ws.append([])
+    ws.append(headers)
+    header_row = 4
+    ws.row_dimensions[header_row].height = 24
+    for col_idx, header_name in enumerate(headers, start=1):
+        cell = ws.cell(row=header_row, column=col_idx)
+        cell.fill = fill_sub if header_name in dark_headers else fill_brand
+        cell.font = font_header
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = thin_border
+
+    left_cols = {2, 5, 6, 7, 12}
+    wrap_cols = {2, 12}
+    ausencias_list = list(ausencias_qs)
+    if ausencias_list:
+        for r_idx, aus in enumerate(ausencias_list, start=header_row + 1):
+            emp = aus.empleado
+            nombre_emp = f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno or ''}".strip()
+            reg_por = (
+                (aus.registrado_por.get_full_name() or aus.registrado_por.username)
+                if aus.registrado_por
+                else '--'
+            )
+            vals = [
+                emp.num_empleado or '--',
+                nombre_emp or '--',
+                emp.curp or '--',
+                emp.rfc or '--',
+                emp.puesto or '--',
+                emp.departamento or '--',
+                emp.contratista.nombre_razon_social if emp.contratista else '--',
+                aus.get_tipo_display(),
+                aus.fecha_inicio.strftime('%d/%m/%Y') if aus.fecha_inicio else '--',
+                aus.fecha_fin.strftime('%d/%m/%Y') if aus.fecha_fin else '--',
+                aus.total_dias,
+                aus.descripcion or '--',
+                reg_por,
+                timezone.localtime(aus.fecha_creacion).strftime('%d/%m/%Y %H:%M') if aus.fecha_creacion else '--',
+            ]
+            for c_idx, val in enumerate(vals, start=1):
+                c = ws.cell(row=r_idx, column=c_idx, value=val)
+                c.border = thin_border
+                c.font = font_cell
+                c.alignment = Alignment(
+                    horizontal="left" if c_idx in left_cols else "center",
+                    vertical="center",
+                    wrap_text=(c_idx in wrap_cols),
+                )
+    else:
+        ws.merge_cells(start_row=header_row + 1, start_column=1, end_row=header_row + 1, end_column=len(headers))
+        c = ws.cell(row=header_row + 1, column=1, value="No se encontraron ausencias con los filtros seleccionados.")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.font = Font(italic=True, color="64748B")
+
+    widths = {
+        "No. Empleado": 15,
+        "Nombre del Trabajador": 32,
+        "CURP": 21,
+        "RFC": 16,
+        "Puesto": 22,
+        "Departamento": 22,
+        "Contratista": 26,
+        "Tipo de Ausencia": 18,
+        "Fecha Inicio": 15,
+        "Fecha Fin": 15,
+        "Días": 10,
+        "Descripción / Nota": 38,
+        "Registrado por": 22,
+        "Fecha Registro": 19,
+    }
+    for col_idx, header_name in enumerate(headers, start=1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = widths.get(header_name, 18)
+
+    ws.freeze_panes = "A5"
+    filename = f"Reporte_Ausencias_{timezone.localdate():%Y%m%d}.xlsx"
+    resp = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = f'attachment; filename="{filename}"'
+    wb.save(resp)
+    return resp
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('empleados', 'editar_asistencias', json_response=True)
+@require_POST
+def crear_asistencia_dia_ajax(request, id):
+    """Crea una solicitud de nueva asistencia manual pendiente de aprobación por el colaborador en Comunicados."""
+    empresa_actual = get_empresa_actual(request)
+    empleado = get_object_or_404(Empleado, id=id, empresa=empresa_actual)
+
+    fecha_str = (request.POST.get('fecha') or '').strip()
+    try:
+        fecha_jornada = datetime.strptime(fecha_str, '%Y-%m-%d').date()
+    except ValueError:
+        return JsonResponse({'success': False, 'error': 'La fecha de jornada no es válida.'}, status=400)
+
+    if AsistenciaEmpleado.objects.filter(empresa=empresa_actual, empleado=empleado, fecha=fecha_jornada).exists():
+        return JsonResponse({
+            'success': False,
+            'error': f'Ya existen registros de asistencia para el {fecha_jornada.strftime("%d/%m/%Y")}. Usa el botón Editar en ese día.'
+        }, status=400)
+
+    notas = (request.POST.get('notas') or '').strip()
+    al_menos_uno = False
+    movs_propuestos = {}
+    parsed_horas = {}
+
+    for tipo in _TIPOS_ORDEN:
+        hora_raw = (request.POST.get(f'{tipo}_hora') or '').strip()
+        fecha_raw = (request.POST.get(f'{tipo}_fecha') or '').strip()
+        if not hora_raw:
+            movs_propuestos[tipo] = None
+            continue
+
+        al_menos_uno = True
+        hora_obj = _parsear_hora(hora_raw)
+        if not hora_obj:
+            return JsonResponse({'success': False, 'error': f'Hora inválida en {tipo.replace("_", " ")}.'}, status=400)
+        parsed_horas[tipo] = hora_obj
+
+        fecha_mov = None
+        if fecha_raw:
+            try:
+                fecha_mov = datetime.strptime(fecha_raw, '%Y-%m-%d').date()
+            except ValueError:
+                return JsonResponse({'success': False, 'error': f'Fecha inválida en {tipo.replace("_", " ")}.'}, status=400)
+
+        movs_propuestos[tipo] = {
+            'fecha': fecha_mov.strftime('%Y-%m-%d') if fecha_mov else '',
+            'hora': hora_obj.strftime('%H:%M:%S'),
+            'latitud': '',
+            'longitud': '',
+        }
+
+    if not al_menos_uno:
+        return JsonResponse({'success': False, 'error': 'Ingresa al menos una hora de checada (Entrada, Comida o Salida).'}, status=400)
+
+    entrada_hora = parsed_horas.get('entrada_laboral')
+    for tipo in _TIPOS_ORDEN:
+        m = movs_propuestos.get(tipo)
+        if m and not m['fecha']:
+            f_real = fecha_jornada
+            if tipo != 'entrada_laboral' and entrada_hora and parsed_horas.get(tipo) and parsed_horas[tipo] < entrada_hora:
+                f_real = fecha_jornada + timedelta(days=1)
+            m['fecha'] = f_real.strftime('%Y-%m-%d')
+
+    snapshot_original = _capturar_snapshot_dia(empresa_actual, empleado, fecha_jornada)
+    snapshot_propuesto = {
+        'fecha': fecha_jornada.strftime('%Y-%m-%d'),
+        'notas': notas,
+        'movimientos': movs_propuestos,
+    }
+    resumen_cambios = _construir_resumen_cambios(snapshot_original, snapshot_propuesto)
+
+    solicitante_nombre = (request.user.get_full_name() or '').strip() or request.user.username
+
+    solicitud = SolicitudCambioAsistencia.objects.create(
+        empresa=empresa_actual,
+        empleado=empleado,
+        fecha_original=fecha_jornada,
+        fecha_destino=fecha_jornada,
+        estado='pendiente',
+        solicitado_por=request.user,
+        solicitante_nombre=solicitante_nombre,
+        notas_observaciones=notas,
+        datos_originales=snapshot_original,
+        datos_propuestos=snapshot_propuesto,
+        resumen_cambios=resumen_cambios,
+    )
+
+    nombre_emp = f"{empleado.nombre} {empleado.apellido_paterno}".strip()
+    return JsonResponse({
+        'success': True,
+        'pendiente_aprobacion': True,
+        'solicitud_id': solicitud.id,
+        'message': (
+            f'Solicitud de nueva asistencia enviada a {nombre_emp} para la jornada del {fecha_jornada.strftime("%d/%m/%Y")}. '
+            'Se aplicará cuando el colaborador la apruebe con su rostro y firma en el módulo Comunicados.'
+        )
+    })
+

@@ -193,7 +193,7 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2 btn-print-hide">
             <button type="button" class="btn btn-light text-secondary border shadow-sm btn-sm fw-semibold" onclick="window.print()">
-                <i class="bi bi-printer me-1"></i> Imprimir
+                <i class="bi bi-printer me-1" style="color: #00b8b9;"></i> Imprimir
             </button>
             {% if granular_sales_perms.reportes.exportar or request.user.is_superuser %}
             <a href="{% url 'exportar_reporte_ventas_excel' %}?periodo={{ datos.periodo }}&fecha_inicio={{ datos.fecha_inicio_str }}&fecha_fin={{ datos.fecha_fin_str }}&sucursal_id={{ datos.sucursal_id }}&vendedor_id={{ datos.vendedor_id }}&canal={{ datos.canal }}&forma_pago={{ datos.forma_pago_filtro }}&estado={{ datos.estado }}" class="btn btn-brand text-white shadow-sm btn-sm fw-semibold" style="background-color: #00b8b9; border-color: #00b8b9;">

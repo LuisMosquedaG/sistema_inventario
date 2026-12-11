@@ -87,8 +87,13 @@
         </div>
         <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-2 flex-shrink-0">
             <a href="{% url 'lista_asistencias_dia' %}" class="btn btn-light text-secondary btn-pro shadow-sm border">
-                <i class="bi bi-arrow-left me-1"></i><span>Volver a Asistencias</span>
+                <i class="bi bi-arrow-left me-1" style="color: #00b8b9;"></i><span>Volver a Asistencias</span>
             </a>
+            {% if granular_hr_perms.asistencias.exportador_asistencias %}
+            <a href="{% url 'exportar_ausencias_excel' %}?q={{ filtros.q|urlencode }}&tipo={{ filtros.tipo|urlencode }}&fecha_inicio={{ filtros.fecha_inicio|urlencode }}&fecha_fin={{ filtros.fecha_fin|urlencode }}" class="btn btn-light text-secondary btn-pro shadow-sm border" title="Exportar Ausencias a Excel">
+                <i class="bi bi-download me-1" style="color: #00b8b9;"></i><span>Exportador</span>
+            </a>
+            {% endif %}
             {% if granular_hr_perms.asistencias.editar %}
             <button type="button" class="btn text-white btn-pro shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="abrirModalNuevaAusencia()">
                 <i class="bi bi-plus-lg me-1"></i><span>Nueva Ausencia</span>

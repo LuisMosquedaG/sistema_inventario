@@ -104,14 +104,19 @@
             </span>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="{% url 'lista_empleados' %}" class="btn btn-light border btn-sm px-3 text-secondary">
-                <i class="bi bi-arrow-left me-1"></i> Volver a Empleados
+            <a href="{% url 'lista_empleados' %}" class="btn btn-light text-secondary btn-pro shadow-sm border">
+                <i class="bi bi-arrow-left me-1" style="color: #00b8b9;"></i><span>Volver a Empleados</span>
             </a>
             {% if granular_hr_perms.empleados.exportar_excel_asistencias %}
             <a href="{% url 'asistencias_empleado_detalle' empleado.id %}?fecha_inicio={{ fecha_inicio }}&fecha_fin={{ fecha_fin }}&export=excel"
-               class="btn btn-brand text-white btn-sm px-3 shadow-sm">
-                <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+               class="btn btn-light text-secondary btn-pro shadow-sm border" title="Exportar Excel">
+                <i class="bi bi-download me-1" style="color: #00b8b9;"></i><span>Exportar Excel</span>
             </a>
+            {% endif %}
+            {% if granular_hr_perms.empleados.editar_asistencias %}
+            <button type="button" class="btn text-white btn-pro shadow-sm" style="background-color: #00b8b9; border-color: #00b8b9;" onclick="abrirModalNuevaAsistencia()">
+                <i class="bi bi-plus-lg me-1"></i><span>Nueva Asistencia</span>
+            </button>
             {% endif %}
         </div>
     </div>
@@ -570,6 +575,47 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Nueva Asistencia del Día -->
+<div class="modal fade" id="modalNuevaAsistenciaDia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form id="formNuevaAsistenciaDia" class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;" onsubmit="guardarNuevaAsistencia(event)">
+            {% csrf_token %}
+            <div class="modal-header bg-white border-bottom py-3">
+                <div>
+                    <h6 class="modal-title fw-bold text-dark mb-0">
+                        <i class="bi bi-calendar-plus me-2" style="color: #00b8b9;"></i>Solicitar Nueva Asistencia
+                    </h6>
+                    <small class="text-muted">Al guardar se enviará a Comunicados del colaborador; el registro se aplicará cuando lo apruebe con su rostro y firma</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body bg-light p-3 p-md-4">
+                <div class="card border-0 shadow-sm mb-3">
+                    <div class="card-body p-3">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label-custom" for="new_asist_fecha">Fecha de Jornada *</label>
+                                <input type="date" name="fecha" id="new_asist_fecha" class="form-control form-control-sm" required onchange="sincronizarFechasNuevaAsistencia()">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label-custom" for="new_asist_notas">Notas / Observaciones</label>
+                                <input type="text" name="notas" id="new_asist_notas" class="form-control form-control-sm" placeholder="Motivo u observación del registro...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="contenedorMovimientosNuevo" class="row g-3"></div>
+            </div>
+            <div class="modal-footer bg-white border-top py-3">
+                <button type="button" class="btn btn-light text-secondary btn-sm border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn text-white btn-sm px-4 fw-bold shadow-sm" id="btnGuardarNuevaAsistencia" style="background-color: #00b8b9; border-color: #00b8b9;">
+                    <i class="bi bi-send-check me-1"></i> Enviar Solicitud
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -621,6 +667,78 @@ function _renderFormularioMovimientos(movimientos, fechaJornada) {
         `;
         cont.appendChild(col);
     }
+}
+
+function abrirModalNuevaAsistencia() {
+    const hoy = new Date().toISOString().split('T')[0];
+    document.getElementById('new_asist_fecha').value = hoy;
+    document.getElementById('new_asist_notas').value = '';
+    const cont = document.getElementById('contenedorMovimientosNuevo');
+    cont.innerHTML = '';
+    for (const cfg of MOVIMIENTOS_EDIT_CONFIG) {
+        const col = document.createElement('div');
+        col.className = 'col-md-6';
+        col.innerHTML = `
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-3">
+                    <div class="fw-bold text-dark small mb-2">${cfg.label}</div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label-custom">Fecha Checada</label>
+                            <input type="date" name="${cfg.key}_fecha" class="form-control form-control-sm input-fecha-mov-nuevo" value="${hoy}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label-custom">Hora (HH:MM:SS)</label>
+                            <input type="time" step="1" name="${cfg.key}_hora" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        cont.appendChild(col);
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNuevaAsistenciaDia')).show();
+}
+
+function sincronizarFechasNuevaAsistencia() {
+    const f = document.getElementById('new_asist_fecha').value;
+    document.querySelectorAll('.input-fecha-mov-nuevo').forEach(inp => {
+        inp.value = f;
+    });
+}
+
+function guardarNuevaAsistencia(e) {
+    e.preventDefault();
+    const form = document.getElementById('formNuevaAsistenciaDia');
+    const btn = document.getElementById('btnGuardarNuevaAsistencia');
+    const formData = new FormData(form);
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando solicitud...';
+
+    fetch("{% url 'crear_asistencia_dia_ajax' empleado.id %}", {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.success) {
+            if (res.message) alert(res.message);
+            location.reload();
+        } else {
+            alert(res.error || 'No se pudo enviar la solicitud de asistencia.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send-check me-1"></i> Enviar Solicitud';
+        }
+    })
+    .catch(() => {
+        alert('Ocurrió un error de conexión al enviar la solicitud.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send-check me-1"></i> Enviar Solicitud';
+    });
 }
 
 function abrirEditarAsistenciaDia(fechaIso) {

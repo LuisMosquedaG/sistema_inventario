@@ -180,17 +180,17 @@
         <div class="d-flex flex-nowrap flex-lg-wrap align-items-center gap-1 gap-lg-2 flex-shrink-0">
             {% if granular_hr_perms.nomina.importador %}
             <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalImportarNomina" title="Importador">
-                <i class="bi bi-upload me-lg-1"></i><span class="d-none d-lg-inline">Importador</span>
+                <i class="bi bi-upload me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Importador</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.exportador %}
             <button class="btn btn-light border text-secondary btn-pro shadow-sm mobile-icon-btn" onclick="exportarNominas()" title="Exportador">
-                <i class="bi bi-download me-lg-1"></i><span class="d-none d-lg-inline">Exportador</span>
+                <i class="bi bi-download me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Exportador</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.xml_sat %}
             <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalDescargaXML" title="XML (SAT)">
-                <i class="bi bi-file-earmark-code me-lg-1"></i><span class="d-none d-lg-inline">XML (SAT)</span>
+                <i class="bi bi-file-earmark-code me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">XML (SAT)</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.nomina.crear %}
