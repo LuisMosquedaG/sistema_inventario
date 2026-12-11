@@ -1037,7 +1037,7 @@
     </header>
 
     <!-- BARRA INDICADORA DE SUCURSAL DE COMPRA -->
-    {% if sucursales %}
+    {% if sucursales and tiene_multiples_sucursales %}
     <div class="container px-3 pb-2 pt-1" style="max-width: 720px;">
         <div class="d-flex align-items-center justify-content-between p-2 px-3 rounded-4 bg-white border shadow-sm">
             <div class="d-flex align-items-center gap-2 overflow-hidden cursor-pointer" onclick="abrirModalSeleccionSucursal()" style="cursor: pointer;">
@@ -1048,21 +1048,13 @@
                     <div class="text-muted" style="font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Sucursal de Compra</div>
                     <div class="fw-bold text-dark d-flex align-items-center gap-1 text-truncate" style="font-size: 0.86rem;">
                         <span class="text-truncate" id="nombreSucursalPill">{{ sucursal_seleccionada.nombre|default:"General" }}</span>
-                        {% if tiene_multiples_sucursales %}
                         <i class="bi bi-chevron-down text-muted fs-7 flex-shrink-0"></i>
-                        {% endif %}
                     </div>
                 </div>
             </div>
-            {% if tiene_multiples_sucursales %}
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 flex-shrink-0" style="font-size: 0.75rem; font-weight: 600;" onclick="abrirModalSeleccionSucursal()">
                 Cambiar
             </button>
-            {% else %}
-            <span class="badge bg-light text-success border rounded-pill px-2 py-1" style="font-size: 0.7rem;">
-                <i class="bi bi-check-circle-fill me-1"></i> Única
-            </span>
-            {% endif %}
         </div>
     </div>
     {% endif %}
