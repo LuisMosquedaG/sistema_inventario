@@ -327,8 +327,12 @@ def importar_articulos_ajax(request):
 
             non_empty_headers = [h for h in header_row if h is not None and str(h).strip() != '']
             header_col_27 = str(header_row[27] or '').strip().lower() if len(header_row) > 27 else ''
-            has_produccion_col = ('producc' in header_col_27) or (
-                'barra' not in header_col_27 and len(non_empty_headers) >= 34
+            header_col_28 = str(header_row[28] or '').strip().lower() if len(header_row) > 28 else ''
+            header_col_29 = str(header_row[29] or '').strip().lower() if len(header_row) > 29 else ''
+            has_produccion_col = (
+                ('producc' in header_col_27)
+                or ('existenc' in header_col_29)
+                or ('barra' not in header_col_27 and 'existenc' not in header_col_28 and len(non_empty_headers) >= 34)
             )
             is_33_cols = len(header_row) >= 20
 
@@ -731,6 +735,10 @@ def importar_articulos_ajax(request):
 
             if has_barcodes or has_existencias:
                 for r, producto in row_product_refs:
+                    if r['val_existencias'] > 0 and producto.tipo == 'servicio':
+                        errores.append(
+                            f"Fila {r['idx']} ({producto.clave or producto.nombre}): No se registraron existencias ({r['val_existencias']}) porque el Tipo es 'servicio'. Cambia la columna Tipo a 'producto'."
+                        )
                     if not r['val_barcodes'] and not (r['val_existencias'] > 0 and producto.tipo != 'servicio'):
                         continue
                     try:
