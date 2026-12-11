@@ -303,7 +303,14 @@
 
         <div id="alertaResultadoChecada" class="alert border-0 shadow-sm rounded-3 small d-none mb-3"></div>
 
-        {% if estado_jornada == 'dia_cerrado' %}
+        {% if bloqueo_ausencia_titulo %}
+        <div class="alert border-0 shadow-sm rounded-3 small mb-3 d-flex align-items-start gap-2" style="background-color: rgba(0, 184, 185, 0.1); color: #00898a;">
+            <i class="bi bi-lock-fill mt-1"></i>
+            <div>
+                <strong>{{ bloqueo_ausencia_titulo }}</strong> {{ bloqueo_ausencia_detalle }}
+            </div>
+        </div>
+        {% elif estado_jornada == 'dia_cerrado' %}
         <div class="alert border-0 shadow-sm rounded-3 small mb-3 d-flex align-items-start gap-2" style="background-color: rgba(0, 184, 185, 0.1); color: #00898a;">
             <i class="bi bi-lock-fill mt-1"></i>
             <div>

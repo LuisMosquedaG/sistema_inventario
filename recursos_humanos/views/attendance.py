@@ -556,6 +556,39 @@ def portal_asistencias_empleado(request):
     )
     resumen_reciente, _ = _agrupar_asistencias_por_dia(historial_qs)
 
+    bloqueo_ausencia_titulo = ''
+    bloqueo_ausencia_detalle = ''
+    ausencia_hoy = AusenciaEmpleado.objects.filter(
+        empleado=empleado,
+        fecha_inicio__lte=hoy,
+        fecha_fin__gte=hoy,
+    ).order_by('-id').first()
+
+    if empleado.estado in ('vacaciones', 'incapacidades', 'permiso'):
+        titulos_estado = {
+            'vacaciones': 'Periodo de vacaciones activo.',
+            'incapacidades': 'Incapacidad registrada.',
+            'permiso': 'Permiso registrado.',
+        }
+        bloqueo_ausencia_titulo = titulos_estado.get(empleado.estado, 'Ausencia registrada.')
+        bloqueo_ausencia_detalle = 'No es posible registrar checadas mientras te encuentres en este estado.'
+        acciones_permitidas = []
+        siguiente_sugerido = None
+    elif empleado.estado != 'activo':
+        bloqueo_ausencia_titulo = 'Perfil no activo.'
+        bloqueo_ausencia_detalle = 'No es posible registrar checadas porque tu perfil de empleado no se encuentra activo.'
+        acciones_permitidas = []
+        siguiente_sugerido = None
+    elif ausencia_hoy:
+        bloqueo_ausencia_titulo = f'{ausencia_hoy.get_tipo_display()} vigente.'
+        if ausencia_hoy.fecha_inicio == ausencia_hoy.fecha_fin:
+            rango_txt = ausencia_hoy.fecha_inicio.strftime('%d/%m/%Y')
+        else:
+            rango_txt = f'{ausencia_hoy.fecha_inicio.strftime("%d/%m/%Y")} al {ausencia_hoy.fecha_fin.strftime("%d/%m/%Y")}'
+        bloqueo_ausencia_detalle = f'Periodo registrado ({rango_txt}). No es posible checar asistencia durante una ausencia.'
+        acciones_permitidas = []
+        siguiente_sugerido = None
+
     return render(request, 'recursos_humanos/portal_asistencias.html', {
         'empresa': empresa,
         'empleado': empleado,
@@ -569,6 +602,8 @@ def portal_asistencias_empleado(request):
         'siguiente_sugerido': siguiente_sugerido,
         'acciones_permitidas': acciones_permitidas,
         'resumen_reciente': resumen_reciente,
+        'bloqueo_ausencia_titulo': bloqueo_ausencia_titulo,
+        'bloqueo_ausencia_detalle': bloqueo_ausencia_detalle,
         'tiene_rostro_registrado': bool(
             empleado.descriptor_facial
             and isinstance(empleado.descriptor_facial, list)
