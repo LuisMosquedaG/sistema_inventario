@@ -342,6 +342,26 @@
             color: #e11d48;
             border: 1px solid #fecdd3;
         }
+        .product-brand-pill {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            max-width: calc(100% - 16px);
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            color: #ffffff;
+            font-size: 0.64rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+        }
 
         .product-body {
             padding: 10px 12px 12px 12px;
@@ -365,7 +385,7 @@
             font-weight: 700;
             color: var(--text-dark);
             line-height: 1.3;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
@@ -373,6 +393,17 @@
             min-height: 2.7em;
             height: 2.7em;
             padding-bottom: 1px;
+        }
+        .product-desc {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            line-height: 1.3;
+            margin-bottom: 8px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            min-height: 2.6em;
         }
         .product-price {
             font-size: 1.05rem;
@@ -1093,11 +1124,14 @@
                         {% if p.permite_documentos %}
                             <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
                         {% endif %}
+                        {% if p.marca %}
+                            <span class="product-brand-pill" title="{{ p.marca }}">{{ p.marca }}</span>
+                        {% endif %}
                     </div>
                     <div class="product-body">
                         <div>
-                            <div class="product-meta">{{ p.marca|default:p.categoria }}</div>
                             <div class="product-title" title="{{ p.nombre }}">{{ p.nombre }}</div>
+                            <div class="product-desc" title="{{ p.descripcion|default:'' }}">{{ p.descripcion|default:'' }}</div>
                         </div>
                         <div>
                             <div class="product-price">
@@ -1171,11 +1205,14 @@
                             {% if p.permite_documentos %}
                                 <span class="doc-badge-corner" title="Permite adjuntar documentos (PDF, Word o Imagen)"><i class="bi bi-paperclip"></i></span>
                             {% endif %}
+                            {% if p.marca %}
+                                <span class="product-brand-pill" title="{{ p.marca }}">{{ p.marca }}</span>
+                            {% endif %}
                         </div>
                         <div class="product-body">
                             <div>
-                                <div class="product-meta">{{ p.marca|default:p.subcategoria }}</div>
                                 <div class="product-title" title="{{ p.nombre }}">{{ p.nombre }}</div>
+                                <div class="product-desc" title="{{ p.descripcion|default:'' }}">{{ p.descripcion|default:'' }}</div>
                             </div>
                             <div>
                                 <div class="product-price">
@@ -1913,17 +1950,24 @@
                     ? `<span class="text-muted text-decoration-line-through ms-1" style="font-size: 0.72rem; font-weight: 500;">$${p.precio_base.toFixed(2)}</span>`
                     : '';
 
+                const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                const marcaPillHtml = p.marca
+                    ? `<span class="product-brand-pill" title="${escAttr(p.marca)}">${escAttr(p.marca)}</span>`
+                    : '';
+                const descTexto = escAttr(p.descripcion || '');
+
                 html += `
                     <div class="product-card grid-card" data-product-id="${p.id}">
                         <div class="product-img-wrapper" onclick="abrirModalDetalleProducto(${p.id})" role="button" title="Ver detalle del producto">
                             ${imgHtml}
                             ${stockBadge}
                             ${docCorner}
+                            ${marcaPillHtml}
                         </div>
                         <div class="product-body">
                             <div>
-                                <div class="product-meta">${p.marca || p.categoria}</div>
-                                <div class="product-title" title="${p.nombre}">${p.nombre}</div>
+                                <div class="product-title" title="${escAttr(p.nombre)}">${escAttr(p.nombre)}</div>
+                                <div class="product-desc" title="${descTexto}">${descTexto}</div>
                             </div>
                             <div>
                                 <div class="product-price">
