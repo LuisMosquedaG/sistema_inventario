@@ -4109,8 +4109,10 @@ def _generar_docx_acuse_stps(ctx):
 
     p_sub = doc.add_paragraph()
     p_sub.paragraph_format.space_after = Pt(6)
+    empresa_rfc = (getattr(empresa, 'rfc', '') or '').strip()
+    rfc_seg = f" | RFC: {empresa_rfc}" if empresa_rfc else ""
     r_sub = p_sub.add_run(
-        f"{empresa.nombre} | RFC: {empresa.rfc or '--'} | "
+        f"{empresa.nombre}{rfc_seg} | "
         f"Periodo: {ctx['fecha_inicio']:%d/%m/%Y} al {ctx['fecha_fin']:%d/%m/%Y}"
     )
     r_sub.font.size = Pt(9)
@@ -4126,7 +4128,7 @@ def _generar_docx_acuse_stps(ctx):
         r.font.color.rgb = RGBColor(0x00, 0x8B, 0x8C)
 
     # 1. Datos del trabajador y privacidad
-    _add_section("1. DATOS DEL TRABAJADOR Y EVIDENCIA BIOMÉTRICA (LFPDPPP)")
+    _add_section("1. DATOS DEL TRABAJADOR Y EVIDENCIA BIOMÉTRICA")
     t_info = doc.add_table(rows=4, cols=2)
     t_info.style = 'Table Grid'
     turno_txt = f"{turno_emp.nombre} ({turno_emp.jornada_diaria_horas}h/día, {turno_emp.jornada_semanal_horas}h/sem)" if turno_emp else "Jornada General"
@@ -4181,7 +4183,7 @@ def _generar_docx_acuse_stps(ctx):
 
     # 3. Bitácora diaria
     _add_section("3. BITÁCORA DIARIA DE ASISTENCIAS Y TIEMPOS")
-    headers_dia = ["Fecha", "Día", "Estatus", "Entrada", "Sal. Comer", "Reg. Comer", "Salida", "Netas", "Ord.", "Ext."]
+    headers_dia = ["Fecha", "Estatus", "Entrada", "Sal. Comer", "Reg. Comer", "Salida", "Netas", "Ord.", "Ext."]
     t_dia = doc.add_table(rows=1, cols=len(headers_dia))
     t_dia.style = 'Table Grid'
     t_dia.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -4199,7 +4201,6 @@ def _generar_docx_acuse_stps(ctx):
         row_cells = t_dia.add_row().cells
         vals = [
             f['fecha'].strftime('%d/%m/%Y'),
-            f['dia_nombre'],
             f['estatus'],
             f['entrada'],
             f['salida_comer'],
