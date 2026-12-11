@@ -691,13 +691,34 @@
             color: var(--text-dark);
             font-size: 0.76rem;
             font-weight: 700;
-            padding: 4px 11px;
+            padding: 5px 12px;
             border-radius: 999px;
             white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .subcategory-pill:hover {
+            background: var(--brand-light);
+            border-color: rgba(0, 184, 185, 0.55);
+            color: var(--brand-dark);
+            transform: translateY(-1px);
         }
         .subcategory-pill i {
             color: var(--brand-color);
             font-size: 0.74rem;
+        }
+        @keyframes ecomViewFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .view-fade-in {
+            animation: ecomViewFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
         .subcategory-line {
             flex-grow: 1;
@@ -978,14 +999,16 @@
 
     <!-- CONTENEDOR DE RESULTADOS DE BÚSQUEDA Y FILTROS (GRID) -->
     <div id="contenedorResultadosFiltrados" class="d-none">
-        <div class="section-header">
-            <h2 class="section-title">
-                <i class="bi bi-funnel text-primary"></i> Resultados
-                <span class="section-badge" id="badgeTotalResultados">0</span>
-            </h2>
-            <button class="btn btn-sm btn-link text-decoration-none text-muted p-0" onclick="limpiarTodosLosFiltros()">
-                Restablecer
-            </button>
+        <div class="section-header mb-2">
+            <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <button type="button" id="btnVolverCatalogoGeneral" class="btn btn-light border btn-sm rounded-pill px-2 py-1 text-secondary flex-shrink-0" onclick="limpiarTodosLosFiltros()" title="Volver al catálogo general">
+                    <i class="bi bi-arrow-left"></i>
+                </button>
+                <h2 class="section-title text-truncate" id="tituloResultadosFiltrados">
+                    <i class="bi bi-funnel text-primary"></i> Resultados
+                </h2>
+            </div>
+            <span class="category-count-badge flex-shrink-0" id="badgeTotalResultados">0 artículos</span>
         </div>
         <div class="products-grid" id="gridProductosFiltrados">
             <!-- Se llena dinámicamente -->
@@ -1081,10 +1104,11 @@
             <div class="subcategory-block">
                 {% if cat.tiene_subcategorias and sub.nombre %}
                 <div class="subcategory-header">
-                    <span class="subcategory-pill">
+                    <button type="button" class="subcategory-pill" onclick="abrirSubcategoria('{{ cat.nombre|escapejs }}', '{{ sub.nombre|escapejs }}')" title="Ver artículos de {{ sub.nombre }}">
                         <i class="bi bi-tag-fill"></i>
-                        {{ sub.nombre }}
-                    </span>
+                        <span>{{ sub.nombre }}</span>
+                        <i class="bi bi-chevron-right opacity-50" style="font-size: 0.65rem;"></i>
+                    </button>
                     <span class="subcategory-line"></span>
                     <span class="subcategory-count">{{ sub.total }}</span>
                 </div>
@@ -1658,6 +1682,25 @@
         const sinResultados = document.getElementById('sinResultadosBox');
         const badgeTotalResultados = document.getElementById('badgeTotalResultados');
         const badgeFiltrosActivos = document.getElementById('badgeFiltrosActivos');
+        const tituloResultados = document.getElementById('tituloResultadosFiltrados');
+        const btnVolverGeneral = document.getElementById('btnVolverCatalogoGeneral');
+        let subcategoriaActiva = null;
+
+        function animarVista(el) {
+            if (!el) return;
+            el.classList.remove('view-fade-in');
+            void el.offsetWidth;
+            el.classList.add('view-fade-in');
+        }
+
+        function abrirSubcategoria(categoriaNombre, subcategoriaNombre) {
+            subcategoriaActiva = {
+                categoria: categoriaNombre || '',
+                subcategoria: subcategoriaNombre || ''
+            };
+            aplicarFiltros();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
 
         inputBuscador.addEventListener('input', function() {
             if (this.value.trim().length > 0) {
@@ -1676,6 +1719,7 @@
         }
 
         function limpiarTodosLosFiltros() {
+            subcategoriaActiva = null;
             inputBuscador.value = '';
             btnClear.style.display = 'none';
             document.querySelectorAll('.filter-checkbox').forEach(cb => cb.checked = false);
@@ -1703,24 +1747,54 @@
             const subcategoriasMarcadas = Array.from(document.querySelectorAll('.filter-checkbox[data-group="subcategoria"]:checked')).map(cb => cb.value.toLowerCase());
             const marcasMarcadas = Array.from(document.querySelectorAll('.filter-checkbox[data-group="marca"]:checked')).map(cb => cb.value.toLowerCase());
 
-            const hayFiltros = (query.length > 0) || (categoriasMarcadas.length > 0) || (subcategoriasMarcadas.length > 0) || (marcasMarcadas.length > 0);
+            const hayFiltros = (query.length > 0) || (categoriasMarcadas.length > 0) || (subcategoriasMarcadas.length > 0) || (marcasMarcadas.length > 0) || (subcategoriaActiva !== null);
 
             if (!hayFiltros) {
                 // Modo vista normal con carruseles
-                contenedorNormal.classList.remove('d-none');
+                if (contenedorNormal.classList.contains('d-none')) {
+                    contenedorNormal.classList.remove('d-none');
+                    animarVista(contenedorNormal);
+                }
                 contenedorFiltrados.classList.add('d-none');
+                if (btnVolverGeneral) btnVolverGeneral.classList.add('d-none');
                 return;
             }
 
+            // Actualizar encabezado según si viene de clic en subcategoría o de búsqueda/filtros
+            if (subcategoriaActiva && tituloResultados) {
+                const subLbl = subcategoriaActiva.subcategoria;
+                tituloResultados.innerHTML = `<i class="bi bi-tag-fill" style="color: var(--brand-color);"></i> <span class="text-truncate">${subLbl}</span>`;
+                if (btnVolverGeneral) btnVolverGeneral.classList.remove('d-none');
+            } else if (tituloResultados) {
+                tituloResultados.innerHTML = `<i class="bi bi-funnel text-primary"></i> Resultados`;
+                if (btnVolverGeneral) btnVolverGeneral.classList.add('d-none');
+            }
+
             // Modo filtrado activo
+            const estabaOculto = contenedorFiltrados.classList.contains('d-none');
             contenedorNormal.classList.add('d-none');
             contenedorFiltrados.classList.remove('d-none');
+            if (estabaOculto) animarVista(contenedorFiltrados);
 
             // Filtrar productos
             const resultados = PRODUCTOS_CATALOGO.filter(p => {
                 // Si la tienda oculta productos sin existencias
                 if (SOLO_CON_STOCK && (!p.tiene_stock || p.stock_disponible <= 0)) {
                     return false;
+                }
+
+                // Match subcategoría seleccionada por clic
+                if (subcategoriaActiva) {
+                    const pCat = (p.categoria || '').trim().toLowerCase();
+                    const pSub = (p.subcategoria || '').trim().toLowerCase();
+                    const tCat = subcategoriaActiva.categoria.trim().toLowerCase();
+                    const tSub = subcategoriaActiva.subcategoria.trim().toLowerCase();
+                    if (pCat !== tCat) return false;
+                    if (tSub === 'general') {
+                        if (pSub !== '' && pSub !== 'general') return false;
+                    } else if (pSub !== tSub) {
+                        return false;
+                    }
                 }
 
                 // Match por texto (nombre, descripción, clave)
@@ -1757,7 +1831,9 @@
                 return true;
             });
 
-            badgeTotalResultados.textContent = resultados.length;
+            if (badgeTotalResultados) {
+                badgeTotalResultados.textContent = `${resultados.length} artículo${resultados.length === 1 ? '' : 's'}`;
+            }
 
             if (resultados.length === 0) {
                 gridFiltrados.innerHTML = '';
