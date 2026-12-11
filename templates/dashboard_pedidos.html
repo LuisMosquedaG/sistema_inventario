@@ -2303,12 +2303,24 @@
                 if (elNotas) elNotas.innerText = data.notas || '--';
 
                 tbody.innerHTML = '';
+                const escHtml = (str) => String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
                 if (data.detalles && data.detalles.length > 0) {
                     data.detalles.forEach(det => {
+                        const descHtml = det.descripcion
+                            ? `<div class="text-muted fw-normal mt-1" style="font-size: 0.75rem; white-space: pre-line;">${escHtml(det.descripcion)}</div>`
+                            : '';
                         tbody.insertAdjacentHTML('beforeend', `
                             <tr>
-                                <td class="ps-3 fw-semibold small text-dark">${det.producto}</td>
-                                <td class="text-center small text-secondary">${det.unidad_medida || 'Pz'}</td>
+                                <td class="ps-3 fw-semibold small text-dark">
+                                    <div>${escHtml(det.producto)}</div>
+                                    ${descHtml}
+                                </td>
+                                <td class="text-center small text-secondary">${escHtml(det.unidad_medida || 'Pz')}</td>
                                 <td class="text-center small">${det.solicitado}</td>
                                 <td class="text-end small text-muted">$${parseFloat(det.precio).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
                                 <td class="text-end small text-dark">$${parseFloat(det.subtotal).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>

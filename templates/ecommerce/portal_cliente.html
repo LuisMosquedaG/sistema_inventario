@@ -78,6 +78,7 @@
         }
 
         .header-logo-circle {
+            position: relative;
             width: 44px;
             height: 44px;
             border-radius: 50%;
@@ -90,17 +91,52 @@
             flex-shrink: 0;
             overflow: hidden;
             padding: 5px;
-            transition: all 0.2s ease;
+            transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
             text-decoration: none;
+            cursor: pointer;
         }
         .header-logo-circle:hover, .header-logo-circle:active {
             transform: scale(0.96);
         }
-        .header-logo-img {
-            width: 100%;
-            height: 100%;
+        .header-logo-circle.is-client-logo {
+            border-color: rgba(0, 184, 185, 0.55);
+            box-shadow: 0 4px 16px rgba(0, 184, 185, 0.2);
+        }
+        .header-logo-img,
+        .header-logo-initial {
+            position: absolute;
+            inset: 5px;
+            width: calc(100% - 10px);
+            height: calc(100% - 10px);
             object-fit: contain;
             border-radius: 50%;
+            transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+        .header-logo-initial {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--brand-color);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 1rem;
+        }
+        .logo-layer-sistema {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+        }
+        .logo-layer-cliente {
+            opacity: 0;
+            transform: scale(0.72) rotate(-12deg);
+        }
+        .header-logo-circle.is-client-logo .logo-layer-sistema {
+            opacity: 0;
+            transform: scale(0.72) rotate(12deg);
+        }
+        .header-logo-circle.is-client-logo .logo-layer-cliente {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
         }
 
         .badge-cart-counter {
@@ -957,10 +993,15 @@
                 </button>
             </div>
 
-            <!-- Logo del sistema a la derecha (círculo flotante) -->
-            <a href="javascript:void(0)" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="header-logo-circle" title="CrossoverSuite">
-                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" class="header-logo-img">
-            </a>
+            <!-- Logo del sistema / cliente a la derecha (círculo flotante con transición) -->
+            <button type="button" id="btnHeaderLogoToggle" onclick="toggleHeaderLogo()" class="header-logo-circle" title="CrossoverSuite / {{ empresa.nombre }}" aria-label="Alternar logo del sistema y cliente">
+                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" class="header-logo-img logo-layer-sistema">
+                {% if empresa.logo %}
+                <img src="{{ empresa.logo.url }}" alt="{{ empresa.nombre }}" class="header-logo-img logo-layer-cliente">
+                {% else %}
+                <span class="header-logo-initial logo-layer-cliente">{{ empresa.nombre|slice:":1"|upper }}</span>
+                {% endif %}
+            </button>
         </div>
     </header>
 
@@ -1685,6 +1726,12 @@
         const tituloResultados = document.getElementById('tituloResultadosFiltrados');
         const btnVolverGeneral = document.getElementById('btnVolverCatalogoGeneral');
         let subcategoriaActiva = null;
+
+        function toggleHeaderLogo() {
+            const btn = document.getElementById('btnHeaderLogoToggle');
+            if (!btn) return;
+            btn.classList.toggle('is-client-logo');
+        }
 
         function animarVista(el) {
             if (!el) return;

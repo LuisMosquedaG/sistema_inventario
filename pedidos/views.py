@@ -1167,6 +1167,7 @@ def obtener_pedido_json(request, pedido_id):
             data['detalles'].append({
                 'id': det.id,
                 'producto': det.producto.nombre,
+                'descripcion': (det.producto.descripcion or '').strip(),
                 'unidad_medida': u_med,
                 'solicitado': det.cantidad_solicitada,
                 'precio': str(det.precio_unitario),
