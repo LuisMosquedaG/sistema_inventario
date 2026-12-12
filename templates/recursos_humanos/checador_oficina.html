@@ -5,50 +5,215 @@
 
 {% block content %}
 <style>
-    .kiosk-hero {
-        background: linear-gradient(135deg, #1a252f 0%, #243442 100%);
-        border-radius: 16px;
-        color: #ffffff;
-    }
-    .kiosk-clock {
-        font-size: 2.6rem;
-        font-weight: 800;
-        letter-spacing: 1px;
-        line-height: 1.1;
-        font-variant-numeric: tabular-nums;
-    }
-    .kiosk-btn {
-        border: 1.5px solid #e2e8f0;
-        border-radius: 16px;
+    .kiosk-exec-shell {
         background: #ffffff;
-        padding: 1.25rem 1.1rem;
-        text-align: left;
-        transition: all 0.2s ease;
-        cursor: pointer;
-        width: 100%;
-        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        border-radius: 20px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        min-height: calc(100vh - 150px);
+        display: flex;
+        flex-direction: column;
     }
-    .kiosk-btn:hover {
-        border-color: #00b8b9;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(0, 184, 185, 0.14);
+    .kiosk-top-bar {
+        padding: 1rem 1.75rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        flex-shrink: 0;
     }
-    .kiosk-btn:active {
-        transform: scale(0.98);
-    }
-    .kiosk-btn-primary {
-        border-color: #00b8b9;
-        background: linear-gradient(135deg, rgba(0, 184, 185, 0.08), rgba(0, 184, 185, 0.02));
-    }
-    .kiosk-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
+    .kiosk-orbit-stage {
+        position: relative;
+        flex: 1;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.35rem;
+        padding: 2rem 1.5rem;
+        background: radial-gradient(circle at 50% 50%, rgba(0, 184, 185, 0.035) 0%, rgba(255, 255, 255, 0) 68%);
+    }
+    .kiosk-orbit-grid {
+        position: relative;
+        width: 100%;
+        max-width: clamp(680px, 88vmin, 1040px);
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: minmax(190px, clamp(210px, 26vmin, 310px)) auto minmax(190px, clamp(210px, 26vmin, 310px));
+        grid-template-rows: auto auto auto;
+        grid-template-areas:
+            ". top ."
+            "left center right"
+            ". bottom .";
+        gap: clamp(1rem, 2.8vmin, 2.75rem) clamp(1.25rem, 3.4vmin, 3.5rem);
+        align-items: center;
+        justify-content: center;
+        justify-items: center;
+    }
+    @keyframes kioskRingBreathe {
+        0%, 100% {
+            border-color: rgba(148, 163, 184, 0.35);
+            box-shadow: 0 0 0 4px rgba(0, 184, 185, 0.03), 0 0 10px rgba(0, 184, 185, 0.05);
+        }
+        50% {
+            border-color: rgba(0, 184, 185, 0.48);
+            box-shadow: 0 0 0 14px rgba(0, 184, 185, 0.10), 0 0 26px rgba(0, 184, 185, 0.20);
+        }
+    }
+    .kiosk-orbit-ring-bg {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: clamp(340px, 49vmin, 540px);
+        height: clamp(340px, 49vmin, 540px);
+        border-radius: 50%;
+        border: 1.5px solid rgba(148, 163, 184, 0.35);
+        box-shadow: 0 0 0 4px rgba(0, 184, 185, 0.03), 0 0 10px rgba(0, 184, 185, 0.05);
+        animation: kioskRingBreathe 3.6s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+    }
+    .kiosk-orbit-top { grid-area: top; width: 100%; position: relative; z-index: 1; }
+    .kiosk-orbit-left { grid-area: left; width: 100%; position: relative; z-index: 1; }
+    .kiosk-orbit-center { grid-area: center; position: relative; z-index: 2; }
+    .kiosk-orbit-right { grid-area: right; width: 100%; position: relative; z-index: 1; }
+    .kiosk-orbit-bottom { grid-area: bottom; width: 100%; position: relative; z-index: 1; }
+
+    @media (max-width: 991.98px) {
+        .kiosk-orbit-ring-bg { display: none; }
+        .kiosk-orbit-grid {
+            grid-template-columns: 1fr 1fr;
+            grid-template-areas:
+                "center center"
+                "top left"
+                "right bottom";
+            gap: 1rem;
+        }
+    }
+    @media (max-width: 575.98px) {
+        .kiosk-orbit-grid {
+            grid-template-columns: 1fr;
+            grid-template-areas:
+                "center"
+                "top"
+                "left"
+                "right"
+                "bottom";
+        }
+    }
+
+    .kiosk-clock-hub {
+        width: clamp(185px, 26vmin, 290px);
+        height: clamp(185px, 26vmin, 290px);
+        border-radius: 50%;
+        background: linear-gradient(145deg, #1a252f 0%, #243442 100%);
+        border: 3px solid rgba(0, 184, 185, 0.45);
+        box-shadow: 0 14px 32px rgba(26, 37, 47, 0.22), 0 0 0 8px #ffffff;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        user-select: none;
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .kiosk-clock-hub:hover {
+        transform: scale(1.03);
+        border-color: #00b8b9;
+        box-shadow: 0 18px 38px rgba(0, 184, 185, 0.22), 0 0 0 8px #ffffff;
+    }
+    .kiosk-clock-hub:active {
+        transform: scale(0.985);
+    }
+    .kiosk-clock-mode {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        padding: 1rem;
+    }
+    .kiosk-clock-mode.is-hidden {
+        opacity: 0;
+        transform: scale(0.92);
+        pointer-events: none;
+    }
+    .kiosk-clock-digital {
+        font-size: clamp(1.75rem, 3.4vmin, 2.75rem);
+        font-weight: 800;
+        letter-spacing: 1px;
+        line-height: 1.1;
+        color: #ffffff;
+        font-variant-numeric: tabular-nums;
+    }
+    .kiosk-mode-hint {
+        position: absolute;
+        bottom: clamp(8px, 1.3vmin, 14px);
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: clamp(0.6rem, 0.9vmin, 0.72rem);
+        font-weight: 600;
+        color: #66e6e7;
+        background: rgba(0, 184, 185, 0.14);
+        border: 1px solid rgba(0, 184, 185, 0.35);
+        border-radius: 999px;
+        padding: 2px 10px;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+    .kiosk-analog-svg {
+        width: 86%;
+        height: 86%;
+        display: block;
+    }
+
+    .kiosk-capsule-btn {
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: clamp(0.65rem, 1.3vmin, 1.1rem) clamp(0.95rem, 1.75vmin, 1.45rem);
+        display: flex;
+        align-items: center;
+        gap: clamp(0.6rem, 1.1vmin, 0.95rem);
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+    .kiosk-capsule-btn:hover {
+        border-color: var(--accent-color, #00b8b9);
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.09);
+    }
+    .kiosk-capsule-btn:active {
+        transform: scale(0.985);
+    }
+    .kiosk-icon {
+        width: clamp(38px, 4.8vmin, 52px);
+        height: clamp(38px, 4.8vmin, 52px);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(1.05rem, 1.8vmin, 1.4rem);
         flex-shrink: 0;
+    }
+    .kiosk-capsule-title {
+        font-weight: 700;
+        color: #1e293b;
+        font-size: clamp(0.88rem, 1.45vmin, 1.12rem);
+        line-height: 1.2;
+    }
+    .kiosk-capsule-sub {
+        color: #64748b;
+        font-size: clamp(0.7rem, 1.1vmin, 0.86rem);
+        line-height: 1.2;
+        margin-top: 2px;
     }
     .face-guide-oval {
         position: absolute;
@@ -77,10 +242,6 @@
             <span class="section-subtitle d-none d-lg-block">Modo Kiosco de Oficina — Identificación Facial por Dispositivo Compartido</span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-shrink-0">
-            <span class="badge bg-white text-dark border shadow-sm px-3 py-2 fw-semibold">
-                <i class="bi bi-person-bounding-box me-1" style="color: #00b8b9;"></i>
-                Rostros activos: <strong id="kioskRostrosCount">{{ total_rostros }}</strong>
-            </span>
             {% if granular_hr_perms.checador.registrar_rostro %}
             <button type="button" class="btn btn-light text-secondary btn-pro shadow-sm border" onclick="abrirModalEnrolarKiosco()" title="Registrar rostro de colaborador">
                 <i class="bi bi-person-plus me-1" style="color: #00b8b9;"></i><span>Registrar Rostro</span>
@@ -92,81 +253,99 @@
     <!-- ALERTA RESULTADO -->
     <div id="alertaKioscoResultado" class="alert border-0 shadow-sm rounded-4 d-none mb-3 p-3"></div>
 
-    <div class="row g-4">
-        <!-- RELOJ Y BOTONERA -->
-        <div class="col-12">
-            <div class="kiosk-hero p-4 mb-4 shadow-sm d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
-                <div>
-                    <div class="text-uppercase small opacity-75 fw-semibold mb-1">{{ empresa.nombre }}</div>
-                    <div class="kiosk-clock" id="kioskReloj">--:--:--</div>
-                    <div class="small opacity-75 mt-1" id="kioskFecha">--</div>
-                </div>
-                <div class="text-sm-end">
-                    <span class="badge rounded-pill px-3 py-2" style="background-color: rgba(0, 184, 185, 0.22); color: #66e6e7; border: 1px solid rgba(0, 184, 185, 0.45);">
-                        <i class="bi bi-camera-video-fill me-1"></i> Reconocimiento Facial Activo
-                    </span>
-                </div>
+    <!-- OPCIÓN 3: RELOJ CENTRAL CON ARO FINO + 4 CÁPSULAS BLANCAS -->
+    <div class="kiosk-exec-shell">
+        <div class="kiosk-top-bar">
+            <div>
+                <div class="text-uppercase small fw-bold text-secondary" style="letter-spacing: 0.8px;">{{ empresa.nombre }}</div>
+                <div class="small text-muted" id="kioskFechaBanner">--</div>
             </div>
+            <span class="badge rounded-pill px-3 py-1" style="background-color: rgba(0, 184, 185, 0.12); color: #008b8c; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                <i class="bi bi-camera-video-fill me-1"></i> Biométrico Activo
+            </span>
+        </div>
 
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body p-4">
-                    <h6 class="fw-bold text-dark mb-1">Selecciona el tipo de checada</h6>
-                    <p class="text-muted small mb-4">Al seleccionar una opción se abrirá la cámara para identificar automáticamente al colaborador por su rostro.</p>
+        <div class="kiosk-orbit-stage">
+            <div class="kiosk-orbit-grid">
+                <div class="kiosk-orbit-ring-bg"></div>
 
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="kiosk-btn kiosk-btn-primary" onclick="iniciarChecadaKiosco('entrada_laboral')">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="kiosk-icon" style="background-color: rgba(0, 184, 185, 0.14); color: #008b8c;">
-                                        <i class="bi bi-box-arrow-in-right"></i>
-                                    </div>
-                                    <div>
-                                        <div class="fw-bold text-dark fs-6">Entrada Laboral</div>
-                                        <div class="text-muted small">Inicio de jornada</div>
-                                    </div>
-                                </div>
-                            </button>
+                <!-- ARRIBA: ENTRADA LABORAL -->
+                <div class="kiosk-orbit-top">
+                    <button type="button" class="kiosk-capsule-btn" style="--accent-color: #00b8b9;" onclick="iniciarChecadaKiosco('entrada_laboral')">
+                        <div class="kiosk-icon" style="background-color: rgba(0, 184, 185, 0.14); color: #008b8c;">
+                            <i class="bi bi-box-arrow-in-right"></i>
                         </div>
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('salida_comer')">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="kiosk-icon" style="background-color: #fff9db; color: #f08c00;">
-                                        <i class="bi bi-cup-hot-fill"></i>
-                                    </div>
-                                    <div>
-                                        <div class="fw-bold text-dark fs-6">Salida a Comer</div>
-                                        <div class="text-muted small">Inicio de comida</div>
-                                    </div>
-                                </div>
-                            </button>
+                        <div>
+                            <div class="kiosk-capsule-title">Entrada Laboral</div>
+                            <div class="kiosk-capsule-sub">Inicio de jornada</div>
                         </div>
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('regreso_comer')">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="kiosk-icon" style="background-color: #e7f5ff; color: #1971c2;">
-                                        <i class="bi bi-arrow-return-right"></i>
-                                    </div>
-                                    <div>
-                                        <div class="fw-bold text-dark fs-6">Regreso de Comer</div>
-                                        <div class="text-muted small">Reanudación de jornada</div>
-                                    </div>
-                                </div>
-                            </button>
+                    </button>
+                </div>
+
+                <!-- IZQUIERDA: SALIDA A COMER -->
+                <div class="kiosk-orbit-left">
+                    <button type="button" class="kiosk-capsule-btn" style="--accent-color: #f08c00;" onclick="iniciarChecadaKiosco('salida_comer')">
+                        <div class="kiosk-icon" style="background-color: #fff9db; color: #f08c00;">
+                            <i class="bi bi-cup-hot-fill"></i>
                         </div>
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="kiosk-btn" onclick="iniciarChecadaKiosco('salida_laboral')">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="kiosk-icon" style="background-color: #ebfbee; color: #2f9e44;">
-                                        <i class="bi bi-box-arrow-right"></i>
-                                    </div>
-                                    <div>
-                                        <div class="fw-bold text-dark fs-6">Salida Laboral</div>
-                                        <div class="text-muted small">Fin de jornada</div>
-                                    </div>
-                                </div>
-                            </button>
+                        <div>
+                            <div class="kiosk-capsule-title">Salida a Comer</div>
+                            <div class="kiosk-capsule-sub">Inicio de comida</div>
                         </div>
+                    </button>
+                </div>
+
+                <!-- CENTRO: RELOJ -->
+                <div class="kiosk-orbit-center">
+                    <div class="kiosk-clock-hub" id="kioskClockHub" onclick="alternarModoRelojKiosco()" role="button" tabindex="0" title="Clic para cambiar entre reloj analógico y digital" aria-label="Reloj checador, clic para cambiar entre analógico y digital">
+                        <div class="kiosk-clock-mode" id="kioskModoAnalogico">
+                            <svg class="kiosk-analog-svg" viewBox="0 0 200 200" aria-hidden="true">
+                                <circle cx="100" cy="100" r="92" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+                                <g id="kioskClockTicks"></g>
+                                <line id="kioskHandHour" x1="100" y1="106" x2="100" y2="54" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+                                <line id="kioskHandMinute" x1="100" y1="108" x2="100" y2="34" stroke="#e2e8f0" stroke-width="3.5" stroke-linecap="round"/>
+                                <line id="kioskHandSecond" x1="100" y1="116" x2="100" y2="24" stroke="#00b8b9" stroke-width="2" stroke-linecap="round"/>
+                                <circle cx="100" cy="100" r="6" fill="#00b8b9"/>
+                                <circle cx="100" cy="100" r="2.5" fill="#1a252f"/>
+                            </svg>
+                        </div>
+
+                        <div class="kiosk-clock-mode is-hidden text-center" id="kioskModoDigital">
+                            <div class="text-uppercase fw-bold mb-1" style="font-size: 0.6rem; letter-spacing: 1.5px; color: #66e6e7;">Hora Actual</div>
+                            <div class="kiosk-clock-digital" id="kioskReloj">--:--:--</div>
+                            <div class="small text-white-50 mt-1" style="font-size: 0.68rem;">Tiempo real</div>
+                        </div>
+
+                        <span class="kiosk-mode-hint" id="kioskModoHint">
+                            <i class="bi bi-arrow-repeat me-1"></i>Digital
+                        </span>
                     </div>
+                </div>
+
+                <!-- DERECHA: REGRESO DE COMER -->
+                <div class="kiosk-orbit-right">
+                    <button type="button" class="kiosk-capsule-btn" style="--accent-color: #1971c2;" onclick="iniciarChecadaKiosco('regreso_comer')">
+                        <div class="kiosk-icon" style="background-color: #e7f5ff; color: #1971c2;">
+                            <i class="bi bi-arrow-return-right"></i>
+                        </div>
+                        <div>
+                            <div class="kiosk-capsule-title">Regreso de Comer</div>
+                            <div class="kiosk-capsule-sub">Reanudación</div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- ABAJO: SALIDA LABORAL -->
+                <div class="kiosk-orbit-bottom">
+                    <button type="button" class="kiosk-capsule-btn" style="--accent-color: #2f9e44;" onclick="iniciarChecadaKiosco('salida_laboral')">
+                        <div class="kiosk-icon" style="background-color: #ebfbee; color: #2f9e44;">
+                            <i class="bi bi-box-arrow-right"></i>
+                        </div>
+                        <div>
+                            <div class="kiosk-capsule-title">Salida Laboral</div>
+                            <div class="kiosk-capsule-sub">Fin de jornada</div>
+                        </div>
+                    </button>
                 </div>
             </div>
         </div>
@@ -281,12 +460,66 @@ let kioskEscaneoActivo = false;
 let kioskEscaneoToken = 0;
 let kioskTipoPendiente = null;
 
+let kioskModoDigital = false;
+
+(function inicializarMarcasRelojKiosco() {
+    const ticksGroup = document.getElementById('kioskClockTicks');
+    if (!ticksGroup) return;
+    let html = '';
+    for (let i = 0; i < 60; i++) {
+        const isHour = i % 5 === 0;
+        const angle = i * 6;
+        const y1 = isHour ? 13 : 16;
+        const y2 = isHour ? 23 : 20;
+        const stroke = isHour ? '#ffffff' : 'rgba(255,255,255,0.32)';
+        const width = isHour ? 2.4 : 1.1;
+        html += `<line x1="100" y1="${y1}" x2="100" y2="${y2}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" transform="rotate(${angle} 100 100)"/>`;
+    }
+    ticksGroup.innerHTML = html;
+})();
+
+function alternarModoRelojKiosco() {
+    kioskModoDigital = !kioskModoDigital;
+    const analogEl = document.getElementById('kioskModoAnalogico');
+    const digitalEl = document.getElementById('kioskModoDigital');
+    const hintEl = document.getElementById('kioskModoHint');
+    if (analogEl) analogEl.classList.toggle('is-hidden', kioskModoDigital);
+    if (digitalEl) digitalEl.classList.toggle('is-hidden', !kioskModoDigital);
+    if (hintEl) {
+        hintEl.innerHTML = kioskModoDigital
+            ? '<i class="bi bi-arrow-repeat me-1"></i>Manecillas'
+            : '<i class="bi bi-arrow-repeat me-1"></i>Digital';
+    }
+}
+
+document.getElementById('kioskClockHub')?.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        alternarModoRelojKiosco();
+    }
+});
+
 function actualizarRelojKiosco() {
     const ahora = new Date();
     const relojEl = document.getElementById('kioskReloj');
     const fechaEl = document.getElementById('kioskFecha');
+    const fechaBannerEl = document.getElementById('kioskFechaBanner');
+    const fechaTexto = ahora.toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     if (relojEl) relojEl.textContent = ahora.toLocaleTimeString('es-MX', { hour12: false });
-    if (fechaEl) fechaEl.textContent = ahora.toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    if (fechaEl) fechaEl.textContent = fechaTexto;
+    if (fechaBannerEl) fechaBannerEl.textContent = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
+
+    const secs = ahora.getSeconds();
+    const mins = ahora.getMinutes();
+    const hrs = ahora.getHours() % 12;
+
+    const secAngle = secs * 6;
+    const minAngle = mins * 6 + secs * 0.1;
+    const hourAngle = hrs * 30 + mins * 0.5;
+
+    document.getElementById('kioskHandSecond')?.setAttribute('transform', `rotate(${secAngle} 100 100)`);
+    document.getElementById('kioskHandMinute')?.setAttribute('transform', `rotate(${minAngle} 100 100)`);
+    document.getElementById('kioskHandHour')?.setAttribute('transform', `rotate(${hourAngle} 100 100)`);
 }
 setInterval(actualizarRelojKiosco, 1000);
 actualizarRelojKiosco();
