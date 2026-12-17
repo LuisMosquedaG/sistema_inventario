@@ -1276,77 +1276,11 @@ def _resolver_regla_jornada_fecha(empresa, tipo_turno, fecha, config_jornada=Non
         dias_set = vigencia.dias_laborales_set
         return diaria_sec, semanal_sec, dias_set
 
-
-def _es_dia_descanso_empleado(empresa, empleado, fecha, config_jornada=None, vigencias_cache=None):
-    """Indica si `fecha` es día de descanso programado según el turno/vigencia del empleado."""
-    if not fecha:
-        return False
-    turno_emp = getattr(empleado, 'tipo_turno', None)
-    _, _, dias_set = _resolver_regla_jornada_fecha(
-        empresa,
-        turno_emp,
-        fecha,
-        config_jornada=config_jornada,
-        vigencias_cache=vigencias_cache,
-    )
-    return fecha.weekday() not in dias_set
-
-
-def _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin, config_jornada=None, vigencias_cache=None):
-    """Cuenta solo los días laborables dentro de [fecha_inicio, fecha_fin], excluyendo días de descanso."""
-    if not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
-        return 0
-    if vigencias_cache is None:
-        vigencias_cache = {}
-    if config_jornada is None and empresa and getattr(empresa, 'id', None):
-        config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
-
-    dias = 0
-    cur = fecha_inicio
-    while cur <= fecha_fin:
-        if not _es_dia_descanso_empleado(empresa, empleado, cur, config_jornada=config_jornada, vigencias_cache=vigencias_cache):
-            dias += 1
-        cur += timedelta(days=1)
-    return dias
-
     if tipo_turno:
         diaria_sec = max(0, int(round(float(tipo_turno.jornada_diaria_horas or 8) * 3600)))
         semanal_sec = max(0, int(round(float(tipo_turno.jornada_semanal_horas or 48) * 3600)))
         dias_set = tipo_turno.dias_laborales_set
         return diaria_sec, semanal_sec, dias_set
-
-
-def _es_dia_descanso_empleado(empresa, empleado, fecha, config_jornada=None, vigencias_cache=None):
-    """Indica si `fecha` es día de descanso programado según el turno/vigencia del empleado."""
-    if not fecha:
-        return False
-    turno_emp = getattr(empleado, 'tipo_turno', None)
-    _, _, dias_set = _resolver_regla_jornada_fecha(
-        empresa,
-        turno_emp,
-        fecha,
-        config_jornada=config_jornada,
-        vigencias_cache=vigencias_cache,
-    )
-    return fecha.weekday() not in dias_set
-
-
-def _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin, config_jornada=None, vigencias_cache=None):
-    """Cuenta solo los días laborables dentro de [fecha_inicio, fecha_fin], excluyendo días de descanso."""
-    if not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
-        return 0
-    if vigencias_cache is None:
-        vigencias_cache = {}
-    if config_jornada is None and empresa and getattr(empresa, 'id', None):
-        config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
-
-    dias = 0
-    cur = fecha_inicio
-    while cur <= fecha_fin:
-        if not _es_dia_descanso_empleado(empresa, empleado, cur, config_jornada=config_jornada, vigencias_cache=vigencias_cache):
-            dias += 1
-        cur += timedelta(days=1)
-    return dias
 
     semanal_sec = max(0, int(round(float(config_jornada.horas_ordinarias_semanales or 48) * 3600))) if config_jornada else 48 * 3600
     dias_set = config_jornada.dias_laborales_set if config_jornada and hasattr(config_jornada, 'dias_laborales_set') else {0, 1, 2, 3, 4, 5}
