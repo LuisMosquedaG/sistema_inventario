@@ -202,3 +202,8 @@ from django.views.static import serve
 urlpatterns += [
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
 ]
+
+from recursos_humanos.views.attendance import service_worker_checador
+urlpatterns += [
+    path('sw-checador.js', service_worker_checador, name='service_worker_checador'),
+]

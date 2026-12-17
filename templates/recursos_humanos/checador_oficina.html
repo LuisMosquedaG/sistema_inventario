@@ -260,9 +260,17 @@
                 <div class="text-uppercase small fw-bold text-secondary" style="letter-spacing: 0.8px;">{{ empresa.nombre }}</div>
                 <div class="small text-muted" id="kioskFechaBanner">--</div>
             </div>
-            <span class="badge rounded-pill px-3 py-1" style="background-color: rgba(0, 184, 185, 0.12); color: #008b8c; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
-                <i class="bi bi-camera-video-fill me-1"></i> Biométrico Activo
-            </span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span id="kioskOfflineBadge" class="badge rounded-pill px-3 py-1 bg-light text-dark border" style="font-size: 0.72rem;" title="Estado de conexión del sistema">
+                    <i class="bi bi-wifi me-1" style="color: #00b8b9;"></i> Conectado
+                </span>
+                <button type="button" id="kioskSyncBtn" class="btn btn-sm btn-outline-info rounded-pill py-0 px-2 d-none" style="font-size: 0.72rem;" onclick="sincronizarKioscoAhora()">
+                    <i class="bi bi-arrow-repeat me-1"></i> Sincronizar (<span id="kioskPendCount">0</span>)
+                </button>
+                <span class="badge rounded-pill px-3 py-1" style="background-color: rgba(0, 184, 185, 0.12); color: #008b8c; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                    <i class="bi bi-camera-video-fill me-1"></i> Biométrico Activo
+                </span>
+            </div>
         </div>
 
         <div class="kiosk-orbit-stage">
@@ -450,9 +458,10 @@
     </div>
 </div>
 
-<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script defer src="{% static 'vendor/face-api/face-api.js' %}"></script>
+<script src="{% static 'js/checador-offline.js' %}"></script>
 <script>
-const KIOSK_FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+const KIOSK_FACE_MODELS_URL = "{% static 'vendor/face-api/model/' %}";
 let kioskStream = null;
 let kioskModelosCargados = false;
 let kioskPromesaModelos = null;
@@ -655,7 +664,38 @@ async function iniciarEscaneoKiosco() {
     }
 }
 
+async function guardarChecadaKioscoOffline(tipo, descriptorArray) {
+    const res = await ChecadorOffline.verificarRostroOffline('kiosco', descriptorArray);
+    detenerCamaraKiosco();
+    const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
+    if (modal) modal.hide();
+
+    if (!res.ok) {
+        mostrarAlertaKiosco(false, res.error || 'No se pudo validar el rostro en modo offline.');
+        return;
+    }
+
+    await ChecadorOffline.encolarChecadaOffline('kiosco', "{% url 'checador_registrar_ajax' %}", {
+        tipo: tipo,
+        face_descriptor: JSON.stringify(descriptorArray),
+        liveness_verified: '1'
+    });
+    const labels = {
+        entrada_laboral: 'Entrada Laboral',
+        salida_comer: 'Salida a Comer',
+        regreso_comer: 'Regreso de Comer',
+        salida_laboral: 'Salida Laboral'
+    };
+    const hora = new Date().toLocaleTimeString('es-MX', { hour12: false });
+    mostrarAlertaKiosco(true, `${res.empleado.nombre} — ${labels[tipo] || tipo} guardada en modo offline (${hora}). Se sincronizará automáticamente al volver el internet.`);
+    actualizarEstadoOfflineKiosco();
+}
+
 async function enviarChecadaKiosco(tipo, descriptorArray) {
+    if (!navigator.onLine && window.ChecadorOffline) {
+        return await guardarChecadaKioscoOffline(tipo, descriptorArray);
+    }
+
     const formData = new FormData();
     formData.append('tipo', tipo);
     formData.append('face_descriptor', JSON.stringify(descriptorArray));
@@ -670,6 +710,10 @@ async function enviarChecadaKiosco(tipo, descriptorArray) {
             },
             body: formData
         });
+        const ct = resp.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+            throw new Error('Respuesta no JSON');
+        }
         const data = await resp.json();
         detenerCamaraKiosco();
         const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
@@ -681,12 +725,71 @@ async function enviarChecadaKiosco(tipo, descriptorArray) {
             mostrarAlertaKiosco(false, data.error || 'No se pudo registrar la checada.');
         }
     } catch (err) {
-        detenerCamaraKiosco();
-        const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
-        if (modal) modal.hide();
-        mostrarAlertaKiosco(false, 'Error de conexión al registrar la checada.');
+        if (window.ChecadorOffline) {
+            await guardarChecadaKioscoOffline(tipo, descriptorArray);
+        } else {
+            detenerCamaraKiosco();
+            const modal = bootstrap.Modal.getInstance(document.getElementById('modalCamaraKiosco'));
+            if (modal) modal.hide();
+            mostrarAlertaKiosco(false, 'Error de conexión al registrar la checada.');
+        }
     }
 }
+
+async function actualizarEstadoOfflineKiosco(syncResult) {
+    if (!window.ChecadorOffline) return;
+    const badge = document.getElementById('kioskOfflineBadge');
+    const btn = document.getElementById('kioskSyncBtn');
+    const cntEl = document.getElementById('kioskPendCount');
+    const items = await ChecadorOffline.listarCola();
+    const pendientes = items.filter(i => i.status === 'pending').length;
+    const online = navigator.onLine;
+
+    if (cntEl) cntEl.textContent = pendientes;
+    if (btn) btn.classList.toggle('d-none', pendientes === 0 || !online);
+
+    if (!badge) return;
+    if (!online) {
+        badge.innerHTML = `<i class="bi bi-wifi-off me-1 text-danger"></i> Offline`;
+    } else {
+        badge.innerHTML = `<i class="bi bi-wifi me-1" style="color: #00b8b9;"></i> Conectado`;
+    }
+}
+
+async function sincronizarKioscoAhora() {
+    if (!window.ChecadorOffline) return;
+    const res = await ChecadorOffline.sincronizarCola({
+        onAfterSync: (r) => {
+            actualizarEstadoOfflineKiosco(r);
+            if (r.synced > 0) {
+                mostrarAlertaKiosco(true, `Se sincronizaron ${r.synced} checada(s) pendientes correctamente.`);
+            }
+            if (r.sessionExpired) {
+                mostrarAlertaKiosco(false, 'Tu sesión expiró. Inicia sesión para sincronizar las checadas pendientes.');
+            }
+        }
+    });
+    return res;
+}
+
+document.addEventListener('DOMContentLoaded', async function() {
+    if (!window.ChecadorOffline) return;
+    ChecadorOffline.requestPersistentStorage();
+    ChecadorOffline.registrarServiceWorker();
+    await ChecadorOffline.actualizarBundleDesdeServidor('kiosco', "{% url 'asistencia_offline_bundle_json' %}");
+    await sincronizarKioscoAhora();
+    await actualizarEstadoOfflineKiosco();
+});
+
+window.addEventListener('online', () => {
+    sincronizarKioscoAhora();
+});
+window.addEventListener('offline', () => {
+    actualizarEstadoOfflineKiosco();
+});
+setInterval(() => {
+    if (navigator.onLine) sincronizarKioscoAhora();
+}, 20000);
 
 // ==========================================
 // REGISTRO FACIAL EN KIOSCO (CON CONTRASEÑA)

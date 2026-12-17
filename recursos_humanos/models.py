@@ -1262,6 +1262,9 @@ class AsistenciaEmpleado(models.Model):
     dispositivo_token = models.CharField(max_length=64, blank=True, null=True, verbose_name="Token de Dispositivo")
     dispositivo_nombre = models.CharField(max_length=150, blank=True, null=True, verbose_name="Dispositivo")
     notas = models.TextField(blank=True, null=True, verbose_name="Notas")
+    offline_uuid = models.CharField(max_length=64, blank=True, null=True, unique=True, db_index=True, verbose_name="UUID Offline")
+    sincronizado_offline = models.BooleanField(default=False, verbose_name="Sincronizado Offline")
+    fecha_sincronizacion = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de Sincronización")
 
     class Meta:
         verbose_name = "Asistencia de Empleado"

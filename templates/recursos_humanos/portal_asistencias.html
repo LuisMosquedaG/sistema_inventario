@@ -14,12 +14,15 @@
     }
 
     .reloj-digital {
-        font-size: 1.65rem;
+        font-size: clamp(2.1rem, 9vw, 3rem);
         font-weight: 800;
-        letter-spacing: -0.5px;
+        letter-spacing: -1px;
         color: #1a252f;
-        line-height: 1.05;
+        line-height: 0.95;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .estado-pill {
@@ -264,17 +267,10 @@
 
                 <hr class="my-2 opacity-25">
 
-                <!-- Línea 3: Reloj y sensores solo icono a un lado -->
+                <!-- Línea 3: Reloj y 4 sensores en 1 línea -->
                 <div class="d-flex justify-content-between align-items-center gap-2">
-                    <div class="d-flex align-items-center gap-2 overflow-hidden">
-                        <div>
-                            <div class="reloj-digital" id="relojVivo">--:--:--</div>
-                            <div class="text-muted fw-semibold text-capitalize text-truncate" style="font-size: 0.72rem;" id="fechaVivo">
-                                {{ hoy|date:"l, d \d\e F \d\e Y" }}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <div class="reloj-digital" id="relojVivo">--:--:--</div>
+                    <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
                         <button type="button" id="badgeGpsStatus" class="sensor-icon-pill" title="Ver información de ubicación GPS" onclick="abrirModalSensor('gps')">
                             <i class="bi bi-geo-alt-fill"></i>
                         </button>
@@ -290,7 +286,17 @@
                                 onclick="abrirModalSensor('rostro')">
                             <i class="bi bi-person-bounding-box"></i>
                         </button>
+                        <button type="button" id="badgeInternetStatus"
+                                class="sensor-icon-pill sensor-on"
+                                title="Ver estado de conexión y modo offline"
+                                onclick="abrirModalSensor('internet')">
+                            <i class="bi bi-wifi"></i>
+                        </button>
                     </div>
+                </div>
+                <!-- Línea 4: Fecha -->
+                <div class="text-muted fw-semibold text-capitalize text-truncate mt-1" style="font-size: 0.72rem;" id="fechaVivo">
+                    {{ hoy|date:"l, d \d\e F \d\e Y" }}
                 </div>
             </div>
         </div>
@@ -605,6 +611,27 @@
                     </div>
                 </div>
 
+                <!-- CONTENIDO INTERNET / OFFLINE -->
+                <div id="sensorPaneInternet" class="d-none">
+                    <div class="bg-white border rounded-3 p-3 text-center">
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2" id="internetModalIconWrap" style="width: 48px; height: 48px; background: rgba(0, 184, 185, 0.14); color: #00b8b9;">
+                            <i class="bi bi-wifi fs-4" id="internetModalIcon"></i>
+                        </div>
+                        <div class="mb-2">
+                            <span id="internetModalBadge" class="badge rounded-pill" style="background-color: rgba(0, 184, 185, 0.14); color: #00898a; border: 1px solid rgba(0, 184, 185, 0.35); font-size: 0.72rem;">
+                                Conectado
+                            </span>
+                        </div>
+                        <div class="fw-bold text-dark small mb-1" id="internetModalTitulo">Conexión activa</div>
+                        <div class="text-muted small mb-2" id="internetModalDetalle" style="font-size: 0.76rem;">
+                            Listo para checar en línea o sin conexión.
+                        </div>
+                        <button type="button" id="portalSyncBtn" class="btn btn-sm text-white rounded-pill px-3 d-none" style="background-color: #00b8b9; font-size: 0.76rem;" onclick="sincronizarPortalAhora()">
+                            <i class="bi bi-arrow-repeat me-1"></i> Sincronizar (<span id="portalPendCount">0</span>)
+                        </button>
+                    </div>
+                </div>
+
                 <!-- CONTENIDO DINÁMICO: DETALLE DE UN REGISTRO DEL DÍA -->
                 <div id="sensorPaneRegistroDetalle" class="d-none"></div>
             </div>
@@ -673,13 +700,14 @@
 </div>
 
 <!-- Motor de reconocimiento facial en el navegador (sin sobrecargar el servidor) -->
-<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script defer src="{% static 'vendor/face-api/face-api.js' %}"></script>
+<script src="{% static 'js/checador-offline.js' %}"></script>
 
 <script>
     const TIENE_ROSTRO_REGISTRADO = {% if tiene_rostro_registrado %}true{% else %}false{% endif %};
     let CONSENTIMIENTO_BIOMETRICO_ACEPTADO = {% if consentimiento_biometrico_aceptado %}true{% else %}false{% endif %};
     let pendingChecadaAfterAviso = null;
-    const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+    const FACE_MODELS_URL = "{% static 'vendor/face-api/model/' %}";
 
     let streamCamara = null;
     let tipoPendiente = null;
@@ -906,7 +934,7 @@
     }
 
     function ocultarPanesModalSensor() {
-        ['sensorPaneGps', 'sensorPaneTelefono', 'sensorPaneRostro', 'sensorPaneRegistroDetalle'].forEach((id) => {
+        ['sensorPaneGps', 'sensorPaneTelefono', 'sensorPaneRostro', 'sensorPaneInternet', 'sensorPaneRegistroDetalle'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.classList.add('d-none');
         });
@@ -926,6 +954,10 @@
         } else if (tipo === 'rostro') {
             tituloEl.innerHTML = '<i class="bi bi-person-bounding-box me-2" style="color: #00b8b9;"></i>Rostro Registrado';
             document.getElementById('sensorPaneRostro').classList.remove('d-none');
+        } else if (tipo === 'internet') {
+            tituloEl.innerHTML = '<i class="bi bi-wifi me-2" style="color: #00b8b9;"></i>Estado de Internet';
+            actualizarEstadoOfflinePortal();
+            document.getElementById('sensorPaneInternet').classList.remove('d-none');
         }
 
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleSensor')).show();
@@ -1457,7 +1489,45 @@
         return cachedDeviceName;
     }
 
+    async function guardarChecadaPortalOffline(tipo, coords, faceDescriptor, livenessVerified, devName, storedToken) {
+        if (tipo === 'entrada_laboral' || tipo === 'salida_laboral') {
+            const resFace = await ChecadorOffline.verificarRostroOffline('portal', faceDescriptor);
+            if (!resFace.ok) {
+                mostrarAlerta('err', resFace.error || 'No se pudo validar el rostro en modo offline.');
+                return false;
+            }
+        }
+        const payload = {
+            tipo: tipo,
+            latitud: coords && coords.lat !== undefined && coords.lat !== null ? coords.lat : '',
+            longitud: coords && coords.lng !== undefined && coords.lng !== null ? coords.lng : '',
+            precision_gps: coords && coords.accuracy !== undefined && coords.accuracy !== null ? coords.accuracy : '',
+            face_descriptor: (faceDescriptor && Array.isArray(faceDescriptor)) ? JSON.stringify(faceDescriptor) : '',
+            liveness_verified: livenessVerified ? '1' : '',
+            consentimiento_biometrico_aceptado: CONSENTIMIENTO_BIOMETRICO_ACEPTADO ? '1' : '',
+            dispositivo_nombre: devName || '',
+            device_token: storedToken || ''
+        };
+        await ChecadorOffline.encolarChecadaOffline('portal', "{% url 'registrar_asistencia_ajax' %}", payload);
+        mostrarAlerta('ok', 'Checada guardada en modo offline. Se sincronizará automáticamente al recuperar conexión.');
+        actualizarEstadoOfflinePortal();
+        return true;
+    }
+
     async function enviarRegistroChecada(tipo, coords, fotoBlob, faceDescriptor, livenessVerified) {
+        let devName = '';
+        let storedToken = '';
+        try {
+            devName = await obtenerInfoDispositivo();
+        } catch (e) {}
+        try {
+            storedToken = localStorage.getItem(DEVICE_STORAGE_KEY) || '';
+        } catch (e) {}
+
+        if (!navigator.onLine && window.ChecadorOffline) {
+            return await guardarChecadaPortalOffline(tipo, coords, faceDescriptor, livenessVerified, devName, storedToken);
+        }
+
         const formData = new FormData();
         formData.append('tipo', tipo);
         formData.append('latitud', coords.lat);
@@ -1477,16 +1547,8 @@
         if (CONSENTIMIENTO_BIOMETRICO_ACEPTADO) {
             formData.append('consentimiento_biometrico_aceptado', '1');
         }
-
-        try {
-            const devName = await obtenerInfoDispositivo();
-            if (devName) formData.append('dispositivo_nombre', devName);
-        } catch (e) {}
-
-        try {
-            const storedToken = localStorage.getItem(DEVICE_STORAGE_KEY);
-            if (storedToken) formData.append('device_token', storedToken);
-        } catch (e) {}
+        if (devName) formData.append('dispositivo_nombre', devName);
+        if (storedToken) formData.append('device_token', storedToken);
 
         try {
             const resp = await fetch("{% url 'registrar_asistencia_ajax' %}", {
@@ -1497,6 +1559,10 @@
                 },
                 body: formData
             });
+            const ct = resp.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+                throw new Error('Respuesta no JSON');
+            }
             const data = await resp.json();
             if (data.success) {
                 if (data.signed_device_token) {
@@ -1520,9 +1586,100 @@
                 return false;
             }
         } catch (err) {
+            if (window.ChecadorOffline) {
+                return await guardarChecadaPortalOffline(tipo, coords, faceDescriptor, livenessVerified, devName, storedToken);
+            }
             mostrarAlerta('err', 'Error de red al enviar el registro. Verifica tu conexión.');
             return false;
         }
     }
+
+    async function actualizarEstadoOfflinePortal(syncResult) {
+        if (!window.ChecadorOffline) return;
+        const iconBtn = document.getElementById('badgeInternetStatus');
+        const btn = document.getElementById('portalSyncBtn');
+        const cntEl = document.getElementById('portalPendCount');
+        const modalBadge = document.getElementById('internetModalBadge');
+        const modalTitulo = document.getElementById('internetModalTitulo');
+        const modalDetalle = document.getElementById('internetModalDetalle');
+        const modalIcon = document.getElementById('internetModalIcon');
+
+        const items = await ChecadorOffline.listarCola();
+        const pendientes = items.filter(i => i.status === 'pending').length;
+        const rechazadas = items.filter(i => i.status === 'rejected');
+        const bundle = await ChecadorOffline.obtenerBundle('portal');
+        const online = navigator.onLine;
+
+        if (cntEl) cntEl.textContent = pendientes;
+        if (btn) btn.classList.toggle('d-none', pendientes === 0 || !online);
+
+        if (iconBtn) {
+            iconBtn.classList.remove('sensor-on', 'sensor-err');
+            iconBtn.classList.add(online ? 'sensor-on' : 'sensor-err');
+            iconBtn.innerHTML = `<i class="bi ${online ? 'bi-wifi' : 'bi-wifi-off'}"></i>`;
+            iconBtn.title = online
+                ? (pendientes > 0 ? `En línea (${pendientes} pendientes)` : 'Internet conectado')
+                : `Sin internet${pendientes > 0 ? ` (${pendientes} en cola)` : ' — Modo offline'}`;
+        }
+        if (modalIcon) {
+            modalIcon.className = `bi ${online ? 'bi-wifi' : 'bi-wifi-off'} fs-4`;
+        }
+        if (modalBadge) {
+            modalBadge.textContent = online ? 'Conectado' : 'Offline';
+        }
+        if (modalTitulo) {
+            if (syncResult && syncResult.sessionExpired && pendientes > 0) {
+                modalTitulo.textContent = `Sesión expirada (${pendientes} pendientes)`;
+            } else if (!online) {
+                modalTitulo.textContent = pendientes > 0 ? `Sin conexión · ${pendientes} en cola` : 'Sin conexión (Modo Offline)';
+            } else if (pendientes > 0) {
+                modalTitulo.textContent = `${pendientes} checada(s) pendiente(s)`;
+            } else if (rechazadas.length > 0) {
+                modalTitulo.textContent = `${rechazadas.length} rechazada(s) al sincronizar`;
+            } else {
+                modalTitulo.textContent = 'Conexión activa';
+            }
+        }
+        if (modalDetalle) {
+            modalDetalle.textContent = (bundle && bundle.empleado && bundle.empleado.descriptor_facial)
+                ? 'Tu perfil facial está guardado para operar sin internet.'
+                : 'Inicia y registra tu rostro con conexión para habilitar el modo sin internet.';
+        }
+    }
+
+    async function sincronizarPortalAhora() {
+        if (!window.ChecadorOffline) return;
+        const res = await ChecadorOffline.sincronizarCola({
+            onAfterSync: (r) => {
+                actualizarEstadoOfflinePortal(r);
+                if (r.synced > 0) {
+                    mostrarAlerta('ok', `Se sincronizaron ${r.synced} checada(s) pendientes correctamente.`);
+                }
+                if (r.sessionExpired) {
+                    mostrarAlerta('err', 'Tu sesión expiró. Inicia sesión nuevamente para sincronizar tus checadas.');
+                }
+            }
+        });
+        return res;
+    }
+
+    document.addEventListener('DOMContentLoaded', async function() {
+        if (!window.ChecadorOffline) return;
+        ChecadorOffline.requestPersistentStorage();
+        ChecadorOffline.registrarServiceWorker();
+        await ChecadorOffline.actualizarBundleDesdeServidor('portal', "{% url 'portal_asistencia_offline_bundle_json' %}");
+        await sincronizarPortalAhora();
+        await actualizarEstadoOfflinePortal();
+    });
+
+    window.addEventListener('online', () => {
+        sincronizarPortalAhora();
+    });
+    window.addEventListener('offline', () => {
+        actualizarEstadoOfflinePortal();
+    });
+    setInterval(() => {
+        if (navigator.onLine) sincronizarPortalAhora();
+    }, 20000);
 </script>
 {% endblock %}

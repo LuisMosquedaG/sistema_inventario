@@ -696,6 +696,23 @@ def portal_asistencias_empleado(request):
     })
 
 
+def _resolver_contexto_offline_request(request):
+    """Extrae offline_uuid, timestamp real del momento de checada y banderas de sincronización."""
+    offline_uuid = (request.POST.get('offline_uuid') or '').strip()[:64] or None
+    es_offline = (request.POST.get('sincronizado_offline') or '').strip().lower() in ('1', 'true', 'si', 'yes') or bool(offline_uuid)
+    ts_raw = (request.POST.get('offline_timestamp_ms') or '').strip()
+    ahora_srv = timezone.now()
+    if es_offline and ts_raw:
+        try:
+            ts_ms = int(float(ts_raw))
+            dt_off = datetime.fromtimestamp(ts_ms / 1000.0, tz=dt_timezone.utc)
+            if (ahora_srv - timedelta(days=90)) <= dt_off <= (ahora_srv + timedelta(minutes=5)):
+                return offline_uuid, True, dt_off, ahora_srv
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
+    return offline_uuid, es_offline, ahora_srv, (ahora_srv if es_offline else None)
+
+
 @login_required(login_url='/login/')
 @require_POST
 def registrar_asistencia_ajax(request):
@@ -703,6 +720,16 @@ def registrar_asistencia_ajax(request):
     empleado = getattr(request.user, 'empleado', None)
     if not empleado:
         return JsonResponse({'success': False, 'error': 'Tu usuario no está vinculado a un empleado.'}, status=403)
+
+    offline_uuid, sinc_offline, ahora, fecha_sinc = _resolver_contexto_offline_request(request)
+    if offline_uuid:
+        existente = AsistenciaEmpleado.objects.filter(offline_uuid=offline_uuid).first()
+        if existente:
+            return JsonResponse({
+                'success': True,
+                'duplicate': True,
+                'message': 'Checada ya sincronizada previamente.',
+            })
 
     if empleado.estado == 'vacaciones':
         return JsonResponse({'success': False, 'error': 'Tu perfil se encuentra actualmente en periodo de vacaciones.'}, status=403)
@@ -713,7 +740,7 @@ def registrar_asistencia_ajax(request):
     if empleado.estado != 'activo':
         return JsonResponse({'success': False, 'error': 'Tu perfil de empleado no se encuentra activo.'}, status=403)
 
-    hoy_local_check = timezone.localdate()
+    hoy_local_check = timezone.localdate(ahora)
     ausencia_hoy = AusenciaEmpleado.objects.filter(
         empleado=empleado,
         estado='aprobada',
@@ -731,7 +758,6 @@ def registrar_asistencia_ajax(request):
     if tipo not in tipos_validos:
         return JsonResponse({'success': False, 'error': 'Tipo de registro de asistencia inválido.'}, status=400)
 
-    ahora = timezone.now()
     fecha_local, registros_hoy = _obtener_jornada_activa(empleado, ahora)
     dia_cerrado = _jornada_del_dia_cerrada(empleado, timezone.localdate(ahora))
     estado_jornada, _, _, acciones_permitidas, _ = _obtener_estado_jornada(registros_hoy, dia_cerrado=dia_cerrado)
@@ -741,24 +767,30 @@ def registrar_asistencia_ajax(request):
             'error': _mensaje_movimiento_no_permitido(estado_jornada, tipo)
         }, status=400)
 
-    # Validar GPS obligatorio
+    # Validar GPS obligatorio (en modo offline interior puede omitirse si el navegador no obtuvo fijación)
     lat_raw = (request.POST.get('latitud') or '').strip()
     lng_raw = (request.POST.get('longitud') or '').strip()
     prec_raw = (request.POST.get('precision_gps') or '').strip()
 
     if not lat_raw or not lng_raw:
-        return JsonResponse({
-            'success': False,
-            'error': 'No se pudo obtener tu ubicación GPS. Activa la ubicación y otorga permiso al navegador.'
-        }, status=400)
-
-    try:
-        latitud = Decimal(lat_raw).quantize(Decimal('0.0000001'))
-        longitud = Decimal(lng_raw).quantize(Decimal('0.0000001'))
-        if not (-90 <= latitud <= 90) or not (-180 <= longitud <= 180):
-            raise ValueError('Coordenadas fuera de rango')
-    except (InvalidOperation, ValueError):
-        return JsonResponse({'success': False, 'error': 'Las coordenadas GPS recibidas no son válidas.'}, status=400)
+        if not sinc_offline:
+            return JsonResponse({
+                'success': False,
+                'error': 'No se pudo obtener tu ubicación GPS. Activa la ubicación y otorga permiso al navegador.'
+            }, status=400)
+        latitud = None
+        longitud = None
+    else:
+        try:
+            latitud = Decimal(lat_raw).quantize(Decimal('0.0000001'))
+            longitud = Decimal(lng_raw).quantize(Decimal('0.0000001'))
+            if not (-90 <= latitud <= 90) or not (-180 <= longitud <= 180):
+                raise ValueError('Coordenadas fuera de rango')
+        except (InvalidOperation, ValueError):
+            if not sinc_offline:
+                return JsonResponse({'success': False, 'error': 'Las coordenadas GPS recibidas no son válidas.'}, status=400)
+            latitud = None
+            longitud = None
 
     precision_gps = None
     if prec_raw:
@@ -933,6 +965,9 @@ def registrar_asistencia_ajax(request):
             user_agent=user_agent,
             dispositivo_token=token_final,
             dispositivo_nombre=dispositivo_nombre,
+            offline_uuid=offline_uuid,
+            sincronizado_offline=sinc_offline,
+            fecha_sincronizacion=fecha_sinc,
         )
 
     signed_device_token = _firmar_token_dispositivo(empleado.id, token_final)
@@ -5023,6 +5058,16 @@ def checador_oficina(request):
 def checador_registrar_ajax(request):
     """Identifica al colaborador por su descriptor facial 128-D dentro de la empresa y registra su checada."""
     empresa_actual = get_empresa_actual(request)
+    offline_uuid, sinc_offline, ahora, fecha_sinc = _resolver_contexto_offline_request(request)
+    if offline_uuid:
+        existente = AsistenciaEmpleado.objects.filter(offline_uuid=offline_uuid).select_related('empleado').first()
+        if existente:
+            return JsonResponse({
+                'success': True,
+                'duplicate': True,
+                'message': 'Checada ya sincronizada previamente.',
+            })
+
     tipo = (request.POST.get('tipo') or '').strip()
     tipos_validos = {k for k, _ in AsistenciaEmpleado.TIPO_REGISTRO_CHOICES}
     if tipo not in tipos_validos:
@@ -5080,7 +5125,7 @@ def checador_registrar_ajax(request):
             'error': f'{nombre_emp}: tu perfil de empleado no se encuentra activo.'
         }, status=403)
 
-    hoy_local = timezone.localdate()
+    hoy_local = timezone.localdate(ahora)
     aus_hoy = AusenciaEmpleado.objects.filter(
         empleado=mejor_emp,
         estado='aprobada',
@@ -5093,7 +5138,6 @@ def checador_registrar_ajax(request):
             'error': f'{nombre_emp}: tienes registrada una ausencia ({aus_hoy.get_tipo_display()}) para hoy.'
         }, status=403)
 
-    ahora = timezone.now()
     fecha_local, registros_hoy = _obtener_jornada_activa(mejor_emp, ahora)
     dia_cerrado = _jornada_del_dia_cerrada(mejor_emp, timezone.localdate(ahora))
     estado_jornada, _, _, acciones_permitidas, _ = _obtener_estado_jornada(registros_hoy, dia_cerrado=dia_cerrado)
@@ -5135,6 +5179,9 @@ def checador_registrar_ajax(request):
         ip_address=_obtener_ip_cliente(request),
         user_agent=(request.META.get('HTTP_USER_AGENT') or '')[:255],
         dispositivo_nombre='Checador Oficina (Kiosco)',
+        offline_uuid=offline_uuid,
+        sincronizado_offline=sinc_offline,
+        fecha_sincronizacion=fecha_sinc,
     )
 
     hora_local = timezone.localtime(registro.fecha_hora).strftime('%H:%M:%S')
@@ -5496,4 +5543,155 @@ def portal_marcar_notificacion_ausencia_leida_ajax(request, ausencia_id):
     ausencia.notificacion_empleado_vista = True
     ausencia.save(update_fields=['notificacion_empleado_vista', 'fecha_actualizacion'])
     return JsonResponse({'success': True})
+
+
+@login_required(login_url='/login/')
+def asistencia_offline_bundle_json(request):
+    """Entrega hora de servidor y perfiles faciales mínimos para operar en modo offline (Portal o Kiosco)."""
+    modo = (request.GET.get('modo') or 'portal').strip().lower()
+    ahora_srv = timezone.now()
+    server_time_ms = int(ahora_srv.timestamp() * 1000)
+
+    if modo == 'kiosco':
+        if not user_has_hr_permission(request, 'checador', 'ver'):
+            return JsonResponse({'success': False, 'error': 'Sin permiso para el Checador Kiosco.'}, status=403)
+        empresa_actual = get_empresa_actual(request)
+        empleados_qs = Empleado.objects.filter(
+            empresa=empresa_actual,
+            estado='activo',
+            descriptor_facial__isnull=False,
+        ).only('id', 'nombre', 'apellido_paterno', 'apellido_materno', 'num_empleado', 'departamento', 'descriptor_facial')
+        empleados_data = []
+        for emp in empleados_qs:
+            desc = _parsear_descriptor_facial(emp.descriptor_facial)
+            if desc is None:
+                continue
+            empleados_data.append({
+                'id': emp.id,
+                'nombre': f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno or ''}".strip(),
+                'num_empleado': emp.num_empleado or '--',
+                'departamento': emp.departamento or '--',
+                'descriptor_facial': desc,
+            })
+        return JsonResponse({
+            'success': True,
+            'modo': 'kiosco',
+            'server_time_ms': server_time_ms,
+            'empleados': empleados_data,
+        })
+
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return JsonResponse({'success': False, 'error': 'Acceso exclusivo para colaboradores.'}, status=403)
+    desc = _parsear_descriptor_facial(empleado.descriptor_facial)
+    return JsonResponse({
+        'success': True,
+        'modo': 'portal',
+        'server_time_ms': server_time_ms,
+        'empleado': {
+            'id': empleado.id,
+            'nombre': f"{empleado.nombre} {empleado.apellido_paterno} {empleado.apellido_materno or ''}".strip(),
+            'estado': empleado.estado,
+            'dispositivo_token': empleado.dispositivo_token or '',
+            'descriptor_facial': desc,
+        },
+    })
+
+
+def service_worker_checador(request):
+    """Sirve el Service Worker desde la raíz '/' para cachear vistas y modelos faciales en modo offline."""
+    sw_code = r"""
+const CACHE_NAME = 'checador-offline-v1';
+const STATIC_ASSETS = [
+    '/static/vendor/face-api/face-api.js',
+    '/static/vendor/face-api/model/tiny_face_detector_model-weights_manifest.json',
+    '/static/vendor/face-api/model/tiny_face_detector_model-shard1',
+    '/static/vendor/face-api/model/face_landmark_68_model-weights_manifest.json',
+    '/static/vendor/face-api/model/face_landmark_68_model-shard1',
+    '/static/vendor/face-api/model/face_landmark_68_tiny_model-weights_manifest.json',
+    '/static/vendor/face-api/model/face_landmark_68_tiny_model-shard1',
+    '/static/vendor/face-api/model/face_expression_model-weights_manifest.json',
+    '/static/vendor/face-api/model/face_expression_model-shard1',
+    '/static/vendor/face-api/model/face_recognition_model-weights_manifest.json',
+    '/static/vendor/face-api/model/face_recognition_model-shard1',
+    '/static/js/checador-offline.js',
+    '/static/js/utils.js',
+];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    );
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys().then((keys) =>
+            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        )
+    );
+    self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+
+    // No cachear endpoints API dinámicos ni notificaciones
+    if (
+        url.pathname.startsWith('/notificaciones/') ||
+        url.pathname.includes('offline-bundle') ||
+        url.pathname.startsWith('/admin/')
+    ) {
+        return;
+    }
+
+    // Vistas del Portal y Kiosco: Network-first con fallback a caché para abrir offline
+    if (
+        url.origin === self.location.origin &&
+        (url.pathname === '/recursos-humanos/asistencias/portal/' ||
+         url.pathname === '/recursos-humanos/asistencias/checador/')
+    ) {
+        event.respondWith(
+            fetch(req)
+                .then((res) => {
+                    if (res && res.status === 200) {
+                        const clone = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+                    }
+                    return res;
+                })
+                .catch(() => caches.match(req))
+        );
+        return;
+    }
+
+    // Archivos estáticos locales y librerías CDN: Cache-first con actualización en caché
+    if (
+        url.pathname.startsWith('/static/') ||
+        url.hostname.includes('cdn.jsdelivr.net') ||
+        url.hostname.includes('fonts.googleapis.com') ||
+        url.hostname.includes('fonts.gstatic.com')
+    ) {
+        event.respondWith(
+            caches.match(req).then((cached) => {
+                if (cached) return cached;
+                return fetch(req).then((res) => {
+                    if (res && (res.status === 200 || res.type === 'opaque')) {
+                        const clone = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+                    }
+                    return res;
+                });
+            })
+        );
+    }
+});
+""".strip()
+    resp = HttpResponse(sw_code, content_type='application/javascript')
+    resp['Service-Worker-Allowed'] = '/'
+    resp['Cache-Control'] = 'no-cache'
+    return resp
 
