@@ -20,7 +20,10 @@ def get_empresa_actual(request):
         try:
             return Empresa.objects.get(subdominio=subdominio)
         except Empresa.DoesNotExist:
-            return None
+            pass
+    emp_perfil = getattr(request.user, 'empleado', None)
+    if emp_perfil and getattr(emp_perfil, 'empresa_id', None):
+        return emp_perfil.empresa
     return None
 
 @csrf_exempt
@@ -86,7 +89,10 @@ def api_notificaciones_recientes(request):
     es_admin = es_maestro or request.user.is_superuser or request.user.is_staff or username.startswith('admin@')
 
     if es_admin:
-        qs = Notificacion.objects.filter(empresa=empresa, visto_en_toast=False).exclude(actor=request.user)
+        from django.db.models import Q
+        qs = Notificacion.objects.filter(empresa=empresa, visto_en_toast=False).exclude(actor=request.user).filter(
+            Q(propietario_recurso=request.user) | ~Q(link='/recursos-humanos/asistencias/portal/ausencias/')
+        )
         
         # PRIVACIDAD: Si no es maestro (madmin o sadmin@), no ve mensajes de ventas
         if not es_maestro:

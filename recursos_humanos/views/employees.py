@@ -170,6 +170,11 @@ def lista_empleados(request):
     page_number = request.GET.get('page') if vista != 'turnos' else 1
     page_obj = paginator.get_page(page_number)
 
+    empleados_supervisores = Empleado.objects.filter(
+        empresa=empresa_actual,
+        estado='activo',
+    ).order_by('nombre', 'apellido_paterno', 'apellido_materno')
+
     return render(request, 'recursos_humanos/lista_empleados.html', {
         'page_obj': page_obj,
         'turnos_page_obj': turnos_page_obj,
@@ -178,6 +183,7 @@ def lista_empleados(request):
         'beneficiarios': beneficiarios,
         'contratos_disponibles': contratos_disponibles,
         'tipos_turno': tipos_turno,
+        'empleados_supervisores': empleados_supervisores,
         'vista': vista,
         'empresa': empresa_actual,
         'filtros': {
@@ -235,6 +241,7 @@ def obtener_empleado_json(request, id):
             'puesto': emp.puesto,
             'departamento': emp.departamento,
             'supervisor': emp.supervisor,
+            'supervisor_empleado_id': emp.supervisor_empleado_id or '',
             'clave_ubicacion': emp.clave_ubicacion or '',
             'notas': emp.notas or '',
             'riesgo_trabajo': emp.riesgo_trabajo,
@@ -311,7 +318,14 @@ def editar_empleado_ajax(request, id):
         emp.tipo_turno_id = int(tipo_turno_raw) if tipo_turno_raw and str(tipo_turno_raw).isdigit() else None
         emp.puesto = data.get('puesto') or ''
         emp.departamento = data.get('departamento') or ''
-        emp.supervisor = data.get('supervisor')
+        sup_raw = (data.get('supervisor_empleado_id') or '').strip()
+        if sup_raw.isdigit() and int(sup_raw) != emp.id:
+            sup_emp = Empleado.objects.filter(id=int(sup_raw), empresa=empresa_actual).first()
+            emp.supervisor_empleado = sup_emp
+            emp.supervisor = f"{sup_emp.nombre} {sup_emp.apellido_paterno} {sup_emp.apellido_materno or ''}".strip() if sup_emp else None
+        else:
+            emp.supervisor_empleado = None
+            emp.supervisor = None
         emp.riesgo_trabajo = data.get('riesgo_trabajo') or emp.riesgo_trabajo or 'I'
         emp.tipo_trabajador = data.get('tipo_trabajador') or emp.tipo_trabajador or 'base'
         
@@ -420,6 +434,10 @@ def crear_empleado_ajax(request):
                 transaction.set_rollback(True)
                 return JsonResponse({'success': False, 'error': user_error})
 
+            sup_raw = (data.get('supervisor_empleado_id') or '').strip()
+            sup_emp = Empleado.objects.filter(id=int(sup_raw), empresa=empresa_actual).first() if sup_raw.isdigit() else None
+            sup_nombre = f"{sup_emp.nombre} {sup_emp.apellido_paterno} {sup_emp.apellido_materno or ''}".strip() if sup_emp else None
+
             nuevo_empleado = Empleado(
                 empresa=empresa_actual,
                 sucursal_id=sucursal_id,
@@ -455,7 +473,8 @@ def crear_empleado_ajax(request):
                 tipo_turno_id=int(data.get('tipo_turno_id')) if data.get('tipo_turno_id') and str(data.get('tipo_turno_id')).isdigit() else None,
                 puesto=data.get('puesto') or '',
                 departamento=data.get('departamento') or '',
-                supervisor=data.get('supervisor'),
+                supervisor=sup_nombre,
+                supervisor_empleado=sup_emp,
                 clave_ubicacion=data.get('clave_ubicacion'),
                 notas=data.get('notas'),
                 riesgo_trabajo=data.get('riesgo_trabajo') or 'I',

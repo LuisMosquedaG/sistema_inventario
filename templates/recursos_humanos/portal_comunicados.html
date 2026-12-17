@@ -266,57 +266,52 @@
 
 <div class="container-fluid py-3 py-md-4 px-3">
     <div class="comunicados-wrapper">
-        <!-- TARJETA FIJA SUPERIOR DEL COLABORADOR (IDÉNTICA A MI ASISTENCIA) -->
-        <div class="card border-0 shadow-sm rounded-4 mb-3 brand-accent-card bg-white">
-            <div class="card-body py-2 px-3 py-md-3 px-md-4">
-                <div class="mb-1">
-                    <span class="text-uppercase fw-bold text-muted" style="font-size: 0.68rem; letter-spacing: 0.5px;">
-                        Control de Asistencias
-                    </span>
-                </div>
-
-                <div class="fw-bold text-dark text-truncate mb-2" style="font-size: 0.96rem;" title="{{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno }}">
-                    {{ empleado.nombre }} {{ empleado.apellido_paterno }} {{ empleado.apellido_materno }}
-                </div>
-
-                <hr class="my-2 opacity-25">
-
-                <div class="d-flex justify-content-between align-items-center gap-2">
-                    <div class="d-flex align-items-center gap-2 overflow-hidden">
-                        <div>
-                            <div class="reloj-digital" id="relojVivo">--:--:--</div>
-                            <div class="text-muted fw-semibold text-capitalize text-truncate" style="font-size: 0.72rem;" id="fechaVivo">
-                                {{ hoy|date:"l, d \d\e F \d\e Y" }}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        <button type="button" id="badgeGpsStatus" class="sensor-icon-pill" title="Ver información de ubicación GPS" onclick="abrirModalSensor('gps')">
-                            <i class="bi bi-geo-alt-fill"></i>
-                        </button>
-                        <button type="button" id="badgeDeviceStatus"
-                                class="sensor-icon-pill {% if empleado.dispositivo_token %}sensor-on{% endif %}"
-                                title="Ver información del teléfono vinculado"
-                                onclick="abrirModalSensor('telefono')">
-                            <i class="bi bi-phone-fill"></i>
-                        </button>
-                        <button type="button" id="badgeFaceStatus"
-                                class="sensor-icon-pill {% if tiene_rostro_registrado %}sensor-on{% endif %}"
-                                title="Ver información del rostro registrado"
-                                onclick="abrirModalSensor('rostro')">
-                            <i class="bi bi-person-bounding-box"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- ENCABEZADO -->
-        <div class="card border-0 shadow-sm rounded-4 mb-3 bg-white">
-            <div class="card-body py-2 px-3 py-md-3 px-md-4">
-                <h5 class="fw-bold text-dark mb-0" style="font-size: 1.05rem;">Comunicados</h5>
+        <div class="card border-0 shadow-sm rounded-4 mb-3 brand-accent-card bg-white">
+            <div class="card-body py-3 px-3 px-md-4">
+                <h5 class="fw-bold text-dark mb-0" style="font-size: 1.05rem;">Mis Comunicados</h5>
             </div>
         </div>
+
+        {% if solicitudes_ausencia_equipo %}
+        <div class="mb-4">
+            <h6 class="fw-bold text-dark mb-2 px-1 d-flex align-items-center justify-content-between" style="font-size: 0.88rem;">
+                <span class="d-flex align-items-center gap-2">
+                    <i class="bi bi-calendar-check" style="color: #00b8b9;"></i>
+                    <span>Ausencias de mi Equipo (1ª Aprobación)</span>
+                </span>
+                <span class="badge rounded-pill" style="background-color: #f59e0b; color: #ffffff; font-size: 0.68rem;">{{ solicitudes_ausencia_equipo|length }}</span>
+            </h6>
+            <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+                {% for aus in solicitudes_ausencia_equipo %}
+                <div class="comunicado-list-item d-flex justify-content-between align-items-center gap-2">
+                    <div class="overflow-hidden flex-grow-1">
+                        <div class="fw-bold text-dark text-truncate" style="font-size: 0.84rem;">
+                            {{ aus.empleado.nombre }} {{ aus.empleado.apellido_paterno }} {{ aus.empleado.apellido_materno|default:"" }}
+                        </div>
+                        <div class="text-muted" style="font-size: 0.75rem;">
+                            <span class="fw-semibold" style="color: #00898a;">{{ aus.get_tipo_display }}</span>
+                            &middot; {{ aus.fecha_inicio|date:"d/m/Y" }}{% if aus.fecha_inicio != aus.fecha_fin %} — {{ aus.fecha_fin|date:"d/m/Y" }}{% endif %} ({{ aus.dias_efectivos|default:aus.total_dias }} día{{ aus.dias_efectivos|default:aus.total_dias|pluralize }})
+                        </div>
+                        {% if aus.descripcion %}
+                        <div class="text-muted text-truncate mt-1" style="font-size: 0.72rem;" title="{{ aus.descripcion }}">
+                            <i class="bi bi-chat-left-text me-1" style="color: #00b8b9;"></i>{{ aus.descripcion }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button" class="com-icon-btn com-icon-btn-approve" title="Aprobar (1ª aprobación)" onclick="resolverAusenciaJefe('{{ aus.id }}', 'aprobar')">
+                            <i class="bi bi-check-circle-fill"></i>
+                        </button>
+                        <button type="button" class="com-icon-btn com-icon-btn-reject" title="Rechazar solicitud" onclick="resolverAusenciaJefe('{{ aus.id }}', 'rechazar')">
+                            <i class="bi bi-x-circle"></i>
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
         {% if not tiene_rostro_registrado or not tiene_dispositivo_vinculado %}
         <div class="alert alert-warning border-0 shadow-sm rounded-3 small mb-3 py-2 px-3">
@@ -1390,6 +1385,39 @@
             btn.textContent = 'Rechazar';
             errorBox.textContent = 'Error de red al rechazar la solicitud.';
             errorBox.classList.remove('d-none');
+        }
+    }
+</script>
+
+<script>
+    async function resolverAusenciaJefe(id, accion) {
+        let motivo = '';
+        if (accion === 'aprobar') {
+            if (!confirm('¿Confirmas aprobar esta solicitud como jefe inmediato?')) return;
+        } else {
+            motivo = prompt('Motivo del rechazo (opcional):') || '';
+            if (!confirm('¿Confirmas rechazar esta solicitud?')) return;
+        }
+        const fd = new FormData();
+        fd.append('accion', accion);
+        if (motivo) fd.append('motivo', motivo);
+        try {
+            const resp = await fetch(`/recursos-humanos/asistencias/portal/ausencias/${id}/resolver-jefe/`, {
+                method: 'POST',
+                body: fd,
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            const data = await resp.json();
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.error || 'No se pudo procesar la solicitud.');
+            }
+        } catch (err) {
+            alert('Error de conexión al procesar la solicitud.');
         }
     }
 </script>

@@ -638,9 +638,12 @@ def portal_asistencias_empleado(request):
     bloqueo_ausencia_detalle = ''
     ausencia_hoy = AusenciaEmpleado.objects.filter(
         empleado=empleado,
+        estado='aprobada',
         fecha_inicio__lte=hoy,
         fecha_fin__gte=hoy,
     ).order_by('-id').first()
+    if ausencia_hoy and _es_dia_descanso_empleado(empresa, empleado, hoy):
+        ausencia_hoy = None
 
     if empleado.estado in ('vacaciones', 'incapacidades', 'permiso'):
         titulos_estado = {
@@ -713,10 +716,11 @@ def registrar_asistencia_ajax(request):
     hoy_local_check = timezone.localdate()
     ausencia_hoy = AusenciaEmpleado.objects.filter(
         empleado=empleado,
+        estado='aprobada',
         fecha_inicio__lte=hoy_local_check,
         fecha_fin__gte=hoy_local_check,
     ).first()
-    if ausencia_hoy:
+    if ausencia_hoy and not _es_dia_descanso_empleado(empleado.empresa, empleado, hoy_local_check):
         return JsonResponse({
             'success': False,
             'error': f'Tienes registrada una ausencia ({ausencia_hoy.get_tipo_display()}) para el día de hoy.',
@@ -1237,11 +1241,77 @@ def _resolver_regla_jornada_fecha(empresa, tipo_turno, fecha, config_jornada=Non
         dias_set = vigencia.dias_laborales_set
         return diaria_sec, semanal_sec, dias_set
 
+
+def _es_dia_descanso_empleado(empresa, empleado, fecha, config_jornada=None, vigencias_cache=None):
+    """Indica si `fecha` es día de descanso programado según el turno/vigencia del empleado."""
+    if not fecha:
+        return False
+    turno_emp = getattr(empleado, 'tipo_turno', None)
+    _, _, dias_set = _resolver_regla_jornada_fecha(
+        empresa,
+        turno_emp,
+        fecha,
+        config_jornada=config_jornada,
+        vigencias_cache=vigencias_cache,
+    )
+    return fecha.weekday() not in dias_set
+
+
+def _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin, config_jornada=None, vigencias_cache=None):
+    """Cuenta solo los días laborables dentro de [fecha_inicio, fecha_fin], excluyendo días de descanso."""
+    if not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
+        return 0
+    if vigencias_cache is None:
+        vigencias_cache = {}
+    if config_jornada is None and empresa and getattr(empresa, 'id', None):
+        config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
+
+    dias = 0
+    cur = fecha_inicio
+    while cur <= fecha_fin:
+        if not _es_dia_descanso_empleado(empresa, empleado, cur, config_jornada=config_jornada, vigencias_cache=vigencias_cache):
+            dias += 1
+        cur += timedelta(days=1)
+    return dias
+
     if tipo_turno:
         diaria_sec = max(0, int(round(float(tipo_turno.jornada_diaria_horas or 8) * 3600)))
         semanal_sec = max(0, int(round(float(tipo_turno.jornada_semanal_horas or 48) * 3600)))
         dias_set = tipo_turno.dias_laborales_set
         return diaria_sec, semanal_sec, dias_set
+
+
+def _es_dia_descanso_empleado(empresa, empleado, fecha, config_jornada=None, vigencias_cache=None):
+    """Indica si `fecha` es día de descanso programado según el turno/vigencia del empleado."""
+    if not fecha:
+        return False
+    turno_emp = getattr(empleado, 'tipo_turno', None)
+    _, _, dias_set = _resolver_regla_jornada_fecha(
+        empresa,
+        turno_emp,
+        fecha,
+        config_jornada=config_jornada,
+        vigencias_cache=vigencias_cache,
+    )
+    return fecha.weekday() not in dias_set
+
+
+def _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin, config_jornada=None, vigencias_cache=None):
+    """Cuenta solo los días laborables dentro de [fecha_inicio, fecha_fin], excluyendo días de descanso."""
+    if not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
+        return 0
+    if vigencias_cache is None:
+        vigencias_cache = {}
+    if config_jornada is None and empresa and getattr(empresa, 'id', None):
+        config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
+
+    dias = 0
+    cur = fecha_inicio
+    while cur <= fecha_fin:
+        if not _es_dia_descanso_empleado(empresa, empleado, cur, config_jornada=config_jornada, vigencias_cache=vigencias_cache):
+            dias += 1
+        cur += timedelta(days=1)
+    return dias
 
     semanal_sec = max(0, int(round(float(config_jornada.horas_ordinarias_semanales or 48) * 3600))) if config_jornada else 48 * 3600
     dias_set = config_jornada.dias_laborales_set if config_jornada and hasattr(config_jornada, 'dias_laborales_set') else {0, 1, 2, 3, 4, 5}
@@ -1251,6 +1321,39 @@ def _resolver_regla_jornada_fecha(empresa, tipo_turno, fecha, config_jornada=Non
         dias_cnt = max(1, len(dias_set))
         diaria_sec = int(round(semanal_sec / dias_cnt)) if semanal_sec > 0 else 8 * 3600
     return diaria_sec, semanal_sec, dias_set
+
+
+def _es_dia_descanso_empleado(empresa, empleado, fecha, config_jornada=None, vigencias_cache=None):
+    """Indica si `fecha` es día de descanso programado según el turno/vigencia del empleado."""
+    if not fecha:
+        return False
+    turno_emp = getattr(empleado, 'tipo_turno', None)
+    _, _, dias_set = _resolver_regla_jornada_fecha(
+        empresa,
+        turno_emp,
+        fecha,
+        config_jornada=config_jornada,
+        vigencias_cache=vigencias_cache,
+    )
+    return fecha.weekday() not in dias_set
+
+
+def _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin, config_jornada=None, vigencias_cache=None):
+    """Cuenta solo los días laborables dentro de [fecha_inicio, fecha_fin], excluyendo días de descanso."""
+    if not fecha_inicio or not fecha_fin or fecha_fin < fecha_inicio:
+        return 0
+    if vigencias_cache is None:
+        vigencias_cache = {}
+    if config_jornada is None and empresa and getattr(empresa, 'id', None):
+        config_jornada = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
+
+    dias = 0
+    cur = fecha_inicio
+    while cur <= fecha_fin:
+        if not _es_dia_descanso_empleado(empresa, empleado, cur, config_jornada=config_jornada, vigencias_cache=vigencias_cache):
+            dias += 1
+        cur += timedelta(days=1)
+    return dias
 
 
 def _aplicar_calculo_jornada_dias(resumen_dias, config_jornada, tipo_turno=None):
@@ -1728,6 +1831,7 @@ def _render_libro_completo_asistencias(
     if emp_ids_reporte and fecha_inicio and fecha_fin:
         aus_qs = AusenciaEmpleado.objects.filter(
             empleado_id__in=emp_ids_reporte,
+            estado='aprobada',
             fecha_inicio__lte=fecha_fin,
             fecha_fin__gte=fecha_inicio,
         ).order_by('fecha_inicio', 'id')
@@ -1785,7 +1889,12 @@ def _render_libro_completo_asistencias(
             continue
 
         fechas_con_checadas = {d['fecha'] for d in resumen_dias}
-        dias_ausencia_sin_checada = sorted(d for d in aus_dias_emp.keys() if d not in fechas_con_checadas)
+        vigencias_aus_cache = {}
+        dias_ausencia_sin_checada = sorted(
+            d for d in aus_dias_emp.keys()
+            if d not in fechas_con_checadas
+            and not _es_dia_descanso_empleado(empresa_actual, emp, d, config_jornada=config_jornada, vigencias_cache=vigencias_aus_cache)
+        )
 
         # Llenar datos Hoja 1 (Asistencias + días con ausencia ordenada por fecha)
         items_hoja1 = []
@@ -2769,6 +2878,19 @@ def portal_comunicados_empleado(request):
         and len(empleado.descriptor_facial) == _FACE_DESCRIPTOR_LEN
     )
 
+    solicitudes_ausencia_equipo = list(AusenciaEmpleado.objects.filter(
+        empresa=empresa,
+        empleado__supervisor_empleado=empleado,
+        estado='pendiente_jefe',
+    ).select_related('empleado', 'empleado__tipo_turno').order_by('-fecha_creacion', '-id'))
+    cfg_com = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
+    vig_com_cache = {}
+    for aus_eq in solicitudes_ausencia_equipo:
+        aus_eq.dias_efectivos = _contar_dias_ausencia_efectivos(
+            empresa, aus_eq.empleado, aus_eq.fecha_inicio, aus_eq.fecha_fin,
+            config_jornada=cfg_com, vigencias_cache=vig_com_cache,
+        )
+
     return render(request, 'recursos_humanos/portal_comunicados.html', {
         'empresa': empresa,
         'empleado': empleado,
@@ -2777,6 +2899,8 @@ def portal_comunicados_empleado(request):
         'historial': historial[:60],
         'tiene_rostro_registrado': tiene_rostro_registrado,
         'tiene_dispositivo_vinculado': bool(empleado.dispositivo_token),
+        'tipos_ausencia': AusenciaEmpleado.TIPO_CHOICES,
+        'solicitudes_ausencia_equipo': solicitudes_ausencia_equipo,
     })
 
 
@@ -3217,6 +3341,7 @@ def dashboard_asistencias(request):
         aus_dash_qs = AusenciaEmpleado.objects.filter(
             empresa=empresa_actual,
             empleado__in=empleados_list,
+            estado='aprobada',
             fecha_inicio__lte=dias_rango[-1],
             fecha_fin__gte=dias_rango[0],
         ).order_by('fecha_inicio', 'id')
@@ -3240,6 +3365,19 @@ def dashboard_asistencias(request):
 
             emp_nom = f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno or ''}".strip()
             depto_nom = (emp.departamento or '').strip() or 'Sin Área / Depto.'
+            turno_emp = emp.tipo_turno or default_turno
+            turno_nom = turno_emp.nombre if turno_emp else 'General'
+            _, _, dias_set_dia = _resolver_regla_jornada_fecha(
+                empresa_actual,
+                turno_emp,
+                d_cur,
+                config_jornada=config_jornada,
+                vigencias_cache=vigencias_dash_cache,
+            )
+            es_descanso_dia = d_cur.weekday() not in dias_set_dia
+            if es_descanso_dia and not (dia_info and dia_info.get('todos')):
+                continue
+
             aus_info_dia = ausencias_por_emp_dia.get(emp.id, {}).get(d_cur)
             aus_tipo_dia = aus_info_dia[0] if aus_info_dia else None
             aus_desc_dia = aus_info_dia[1] if aus_info_dia else ''
@@ -3289,9 +3427,6 @@ def dashboard_asistencias(request):
                     'descripcion': 'Estado actual del empleado',
                 })
                 continue
-
-            turno_emp = emp.tipo_turno or default_turno
-            turno_nom = turno_emp.nombre if turno_emp else 'General'
 
             if dia_info and dia_info.get('todos'):
                 reg_ent = dia_info.get('entrada_laboral')
@@ -3514,12 +3649,16 @@ def ausencias_asistencias(request):
     empresa_actual = get_empresa_actual(request)
     q = (request.GET.get('q') or '').strip()
     tipo_filtro = (request.GET.get('tipo') or '').strip()
+    estado_filtro = (request.GET.get('estado') or '').strip()
     fecha_inicio_raw = (request.GET.get('fecha_inicio') or '').strip()
     fecha_fin_raw = (request.GET.get('fecha_fin') or '').strip()
 
     ausencias_qs = (
         AusenciaEmpleado.objects.filter(empresa=empresa_actual)
-        .select_related('empleado', 'empleado__contratista', 'registrado_por')
+        .select_related(
+            'empleado', 'empleado__contratista', 'empleado__supervisor_empleado',
+            'registrado_por', 'aprobado_jefe_por', 'aprobado_admin_por', 'rechazado_por',
+        )
         .order_by('-fecha_inicio', '-id')
     )
 
@@ -3533,6 +3672,8 @@ def ausencias_asistencias(request):
         )
     if tipo_filtro:
         ausencias_qs = ausencias_qs.filter(tipo=tipo_filtro)
+    if estado_filtro:
+        ausencias_qs = ausencias_qs.filter(estado=estado_filtro)
     if fecha_inicio_raw:
         try:
             f_ini = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
@@ -3548,6 +3689,13 @@ def ausencias_asistencias(request):
 
     paginator = Paginator(ausencias_qs, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
+    cfg_aus = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa_actual).first()
+    vig_aus_cache = {}
+    for aus_item in page_obj:
+        aus_item.dias_efectivos = _contar_dias_ausencia_efectivos(
+            empresa_actual, aus_item.empleado, aus_item.fecha_inicio, aus_item.fecha_fin,
+            config_jornada=cfg_aus, vigencias_cache=vig_aus_cache,
+        )
 
     empleados_select = Empleado.objects.filter(
         empresa=empresa_actual,
@@ -3559,9 +3707,11 @@ def ausencias_asistencias(request):
         'page_obj': page_obj,
         'empleados_select': empleados_select,
         'tipos_ausencia': AusenciaEmpleado.TIPO_CHOICES,
+        'estados_ausencia': AusenciaEmpleado.ESTADO_CHOICES,
         'filtros': {
             'q': q,
             'tipo': tipo_filtro,
+            'estado': estado_filtro,
             'fecha_inicio': fecha_inicio_raw,
             'fecha_fin': fecha_fin_raw,
         },
@@ -3601,6 +3751,12 @@ def guardar_ausencia_ajax(request):
 
     if fecha_fin < fecha_inicio:
         return JsonResponse({'success': False, 'error': 'La fecha de fin no puede ser anterior a la fecha de inicio.'}, status=400)
+
+    if _contar_dias_ausencia_efectivos(empresa_actual, empleado, fecha_inicio, fecha_fin) <= 0:
+        return JsonResponse({
+            'success': False,
+            'error': 'El periodo seleccionado corresponde únicamente a días de descanso según el turno del colaborador.',
+        }, status=400)
 
     if ausencia_id:
         ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
@@ -3644,12 +3800,16 @@ def exportar_ausencias_excel(request):
     empresa_actual = get_empresa_actual(request)
     q = (request.GET.get('q') or '').strip()
     tipo_filtro = (request.GET.get('tipo') or '').strip()
+    estado_filtro = (request.GET.get('estado') or '').strip()
     fecha_inicio_raw = (request.GET.get('fecha_inicio') or '').strip()
     fecha_fin_raw = (request.GET.get('fecha_fin') or '').strip()
 
     ausencias_qs = (
         AusenciaEmpleado.objects.filter(empresa=empresa_actual)
-        .select_related('empleado', 'empleado__contratista', 'registrado_por')
+        .select_related(
+            'empleado', 'empleado__contratista', 'empleado__supervisor_empleado',
+            'registrado_por', 'aprobado_jefe_por', 'aprobado_admin_por', 'rechazado_por',
+        )
         .order_by('-fecha_inicio', '-id')
     )
 
@@ -3663,6 +3823,8 @@ def exportar_ausencias_excel(request):
         )
     if tipo_filtro:
         ausencias_qs = ausencias_qs.filter(tipo=tipo_filtro)
+    if estado_filtro:
+        ausencias_qs = ausencias_qs.filter(estado=estado_filtro)
     if fecha_inicio_raw:
         try:
             f_ini = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
@@ -3743,10 +3905,16 @@ def exportar_ausencias_excel(request):
 
     left_cols = {2, 5, 6, 7, 12}
     wrap_cols = {2, 12}
-    ausencias_list = list(ausencias_qs)
+    ausencias_list = list(ausencias_qs.select_related('empleado__tipo_turno'))
+    cfg_exp = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa_actual).first()
+    vig_exp_cache = {}
     if ausencias_list:
         for r_idx, aus in enumerate(ausencias_list, start=header_row + 1):
             emp = aus.empleado
+            dias_ef = _contar_dias_ausencia_efectivos(
+                empresa_actual, emp, aus.fecha_inicio, aus.fecha_fin,
+                config_jornada=cfg_exp, vigencias_cache=vig_exp_cache,
+            )
             nombre_emp = f"{emp.nombre} {emp.apellido_paterno} {emp.apellido_materno or ''}".strip()
             reg_por = (
                 (aus.registrado_por.get_full_name() or aus.registrado_por.username)
@@ -3764,7 +3932,7 @@ def exportar_ausencias_excel(request):
                 aus.get_tipo_display(),
                 aus.fecha_inicio.strftime('%d/%m/%Y') if aus.fecha_inicio else '--',
                 aus.fecha_fin.strftime('%d/%m/%Y') if aus.fecha_fin else '--',
-                aus.total_dias,
+                dias_ef,
                 aus.descripcion or '--',
                 reg_por,
                 timezone.localtime(aus.fecha_creacion).strftime('%d/%m/%Y %H:%M') if aus.fecha_creacion else '--',
@@ -3935,6 +4103,7 @@ def _construir_contexto_acuse_stps(empresa_actual, empleado, fecha_inicio, fecha
         aus_qs = AusenciaEmpleado.objects.filter(
             empresa=empresa_actual,
             empleado=empleado,
+            estado='aprobada',
             fecha_inicio__lte=fecha_fin,
             fecha_fin__gte=f_ini,
         ).order_by('fecha_inicio', 'id')
@@ -4007,14 +4176,14 @@ def _construir_contexto_acuse_stps(empresa_actual, empleado, fecha_inicio, fecha
             if fecha_alta and cursor < fecha_alta:
                 estatus_txt = 'Previo a ingreso'
                 tipo_fila = 'descanso'
-            elif aus_label:
-                dias_ausencia += 1
-                estatus_txt = aus_label
-                tipo_fila = 'ausencia'
             elif es_descanso_prog:
                 dias_descanso += 1
                 estatus_txt = 'Descanso'
                 tipo_fila = 'descanso'
+            elif aus_label:
+                dias_ausencia += 1
+                estatus_txt = aus_label
+                tipo_fila = 'ausencia'
             elif cursor <= hoy:
                 dias_falta += 1
                 estatus_txt = 'Falta'
@@ -4914,10 +5083,11 @@ def checador_registrar_ajax(request):
     hoy_local = timezone.localdate()
     aus_hoy = AusenciaEmpleado.objects.filter(
         empleado=mejor_emp,
+        estado='aprobada',
         fecha_inicio__lte=hoy_local,
         fecha_fin__gte=hoy_local,
     ).first()
-    if aus_hoy:
+    if aus_hoy and not _es_dia_descanso_empleado(empresa_actual, mejor_emp, hoy_local):
         return JsonResponse({
             'success': False,
             'error': f'{nombre_emp}: tienes registrada una ausencia ({aus_hoy.get_tipo_display()}) para hoy.'
@@ -5075,4 +5245,255 @@ def checador_registrar_rostro_ajax(request):
         'total_rostros': total_rostros,
         'message': f'Rostro y consentimiento biométrico registrados correctamente para {nombre_emp}.',
     })
+
+
+@login_required(login_url='/login/')
+@_require_any_hr_permission([('ausencias', 'aprobar'), ('ausencias', 'rechazar')], json_response=True)
+@require_POST
+def resolver_ausencia_admin_ajax(request, ausencia_id):
+    """2ª aprobación (o rechazo) administrativa de una solicitud de ausencia."""
+    empresa_actual = get_empresa_actual(request)
+    accion = (request.POST.get('accion') or '').strip().lower()
+    if accion not in ('aprobar', 'rechazar'):
+        return JsonResponse({'success': False, 'error': 'Acción inválida.'}, status=400)
+
+    if not user_has_hr_permission(request, 'ausencias', accion):
+        return JsonResponse({'success': False, 'error': 'No tienes permiso para realizar esta acción.'}, status=403)
+
+    ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
+    if ausencia.estado in ('aprobada', 'rechazada'):
+        return JsonResponse({'success': False, 'error': 'Esta solicitud ya fue resuelta.'}, status=400)
+
+    if accion == 'aprobar':
+        if ausencia.estado == 'pendiente_jefe':
+            return JsonResponse({
+                'success': False,
+                'error': 'Falta la 1ª aprobación del jefe inmediato antes de la aprobación administrativa.',
+            }, status=400)
+        ausencia.estado = 'aprobada'
+        ausencia.aprobado_admin_por = request.user
+        ausencia.fecha_aprobacion_admin = timezone.now()
+        ausencia.save(update_fields=['estado', 'aprobado_admin_por', 'fecha_aprobacion_admin', 'fecha_actualizacion'])
+        if ausencia.empleado and ausencia.empleado.usuario_id:
+            try:
+                from notificaciones.utils import crear_notificacion
+                rango_f = (
+                    f"{ausencia.fecha_inicio:%d/%m/%Y}"
+                    if ausencia.fecha_inicio == ausencia.fecha_fin
+                    else f"{ausencia.fecha_inicio:%d/%m/%Y} al {ausencia.fecha_fin:%d/%m/%Y}"
+                )
+                crear_notificacion(
+                    empresa_actual,
+                    request.user,
+                    f"aprobó tu solicitud de {ausencia.get_tipo_display()} ({rango_f}) por Administración.",
+                    link='/recursos-humanos/asistencias/portal/ausencias/',
+                    propietario=ausencia.empleado.usuario,
+                )
+            except Exception:
+                pass
+        return JsonResponse({'success': True, 'message': 'Ausencia aprobada y circuito cerrado.'})
+
+    motivo = (request.POST.get('motivo') or '').strip()
+    ausencia.estado = 'rechazada'
+    ausencia.rechazado_por = request.user
+    ausencia.fecha_rechazo = timezone.now()
+    ausencia.motivo_rechazo = motivo
+    ausencia.save(update_fields=['estado', 'rechazado_por', 'fecha_rechazo', 'motivo_rechazo', 'fecha_actualizacion'])
+    if ausencia.empleado and ausencia.empleado.usuario_id:
+        try:
+            from notificaciones.utils import crear_notificacion
+            rango_f = (
+                f"{ausencia.fecha_inicio:%d/%m/%Y}"
+                if ausencia.fecha_inicio == ausencia.fecha_fin
+                else f"{ausencia.fecha_inicio:%d/%m/%Y} al {ausencia.fecha_fin:%d/%m/%Y}"
+            )
+            extra_m = f" Motivo: {motivo}" if motivo else ""
+            crear_notificacion(
+                empresa_actual,
+                request.user,
+                f"rechazó tu solicitud de {ausencia.get_tipo_display()} ({rango_f}) por Administración.{extra_m}",
+                link='/recursos-humanos/asistencias/portal/ausencias/',
+                propietario=ausencia.empleado.usuario,
+            )
+        except Exception:
+            pass
+    return JsonResponse({'success': True, 'message': 'Solicitud de ausencia rechazada.'})
+
+
+@login_required(login_url='/login/')
+def portal_ausencias_empleado(request):
+    """Módulo Ausencias en el portal del colaborador: historial propio de ausencias."""
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return redirect('dashboard_inicio')
+
+    empresa = empleado.empresa
+    mis_ausencias = list(AusenciaEmpleado.objects.filter(
+        empresa=empresa,
+        empleado=empleado,
+    ).select_related('aprobado_jefe_por', 'aprobado_admin_por', 'rechazado_por').order_by('-fecha_inicio', '-id'))
+    cfg_pa = ConfiguracionJornadaLaboral.objects.filter(empresa=empresa).first()
+    vig_pa_cache = {}
+    for aus_item in mis_ausencias:
+        aus_item.dias_efectivos = _contar_dias_ausencia_efectivos(
+            empresa, empleado, aus_item.fecha_inicio, aus_item.fecha_fin,
+            config_jornada=cfg_pa, vigencias_cache=vig_pa_cache,
+        )
+
+    return render(request, 'recursos_humanos/portal_ausencias.html', {
+        'empresa': empresa,
+        'empleado': empleado,
+        'hoy': timezone.localdate(),
+        'mis_ausencias': mis_ausencias,
+        'tipos_ausencia': AusenciaEmpleado.TIPO_CHOICES,
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+def portal_solicitar_ausencia_ajax(request):
+    """Permite al colaborador solicitar vacaciones, incapacidades o permiso desde su portal."""
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return JsonResponse({'success': False, 'error': 'Acceso exclusivo para colaboradores.'}, status=403)
+
+    empresa = empleado.empresa
+    tipo = (request.POST.get('tipo') or '').strip()
+    fecha_inicio_raw = (request.POST.get('fecha_inicio') or '').strip()
+    fecha_fin_raw = (request.POST.get('fecha_fin') or '').strip()
+    descripcion = (request.POST.get('descripcion') or '').strip()
+
+    tipos_validos = {k for k, _ in AusenciaEmpleado.TIPO_CHOICES}
+    if tipo not in tipos_validos:
+        return JsonResponse({'success': False, 'error': 'Tipo de ausencia inválido.'}, status=400)
+
+    try:
+        fecha_inicio = datetime.strptime(fecha_inicio_raw, '%Y-%m-%d').date()
+        fecha_fin = datetime.strptime(fecha_fin_raw, '%Y-%m-%d').date()
+    except ValueError:
+        return JsonResponse({'success': False, 'error': 'Fechas inválidas para el periodo solicitado.'}, status=400)
+
+    if fecha_fin < fecha_inicio:
+        return JsonResponse({'success': False, 'error': 'La fecha de fin no puede ser anterior a la fecha de inicio.'}, status=400)
+
+    if _contar_dias_ausencia_efectivos(empresa, empleado, fecha_inicio, fecha_fin) <= 0:
+        return JsonResponse({
+            'success': False,
+            'error': 'El periodo seleccionado corresponde únicamente a días de descanso según tu turno.',
+        }, status=400)
+
+    estado_inicial = 'pendiente_jefe' if empleado.supervisor_empleado_id else 'pendiente_admin'
+    ausencia = AusenciaEmpleado.objects.create(
+        empresa=empresa,
+        empleado=empleado,
+        tipo=tipo,
+        estado=estado_inicial,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        descripcion=descripcion,
+        solicitado_por_empleado=True,
+        registrado_por=request.user,
+    )
+    msg_pend = 'en espera de aprobación de tu jefe inmediato.' if estado_inicial == 'pendiente_jefe' else 'en espera de aprobación administrativa.'
+    return JsonResponse({
+        'success': True,
+        'id': ausencia.id,
+        'estado': estado_inicial,
+        'message': f'Solicitud de {ausencia.get_tipo_display()} enviada ({msg_pend})',
+    })
+
+
+@login_required(login_url='/login/')
+@require_POST
+def portal_resolver_ausencia_jefe_ajax(request, ausencia_id):
+    """1ª aprobación (o rechazo) de una solicitud de ausencia por el jefe inmediato (supervisor_empleado)."""
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return JsonResponse({'success': False, 'error': 'Acceso exclusivo para colaboradores.'}, status=403)
+
+    empresa = empleado.empresa
+    accion = (request.POST.get('accion') or '').strip().lower()
+    if accion not in ('aprobar', 'rechazar'):
+        return JsonResponse({'success': False, 'error': 'Acción inválida.'}, status=400)
+
+    ausencia = get_object_or_404(
+        AusenciaEmpleado,
+        id=ausencia_id,
+        empresa=empresa,
+        empleado__supervisor_empleado=empleado,
+    )
+    if ausencia.estado != 'pendiente_jefe':
+        return JsonResponse({'success': False, 'error': 'Esta solicitud ya no está pendiente de aprobación del jefe.'}, status=400)
+
+    if accion == 'aprobar':
+        ausencia.estado = 'pendiente_admin'
+        ausencia.aprobado_jefe_por = request.user
+        ausencia.fecha_aprobacion_jefe = timezone.now()
+        ausencia.save(update_fields=['estado', 'aprobado_jefe_por', 'fecha_aprobacion_jefe', 'fecha_actualizacion'])
+        if ausencia.empleado and ausencia.empleado.usuario_id:
+            try:
+                from notificaciones.utils import crear_notificacion
+                rango_f = (
+                    f"{ausencia.fecha_inicio:%d/%m/%Y}"
+                    if ausencia.fecha_inicio == ausencia.fecha_fin
+                    else f"{ausencia.fecha_inicio:%d/%m/%Y} al {ausencia.fecha_fin:%d/%m/%Y}"
+                )
+                crear_notificacion(
+                    empresa,
+                    request.user,
+                    f"aprobó tu solicitud de {ausencia.get_tipo_display()} ({rango_f}) como jefe inmediato y pasó a Administración.",
+                    link='/recursos-humanos/asistencias/portal/ausencias/',
+                    propietario=ausencia.empleado.usuario,
+                )
+            except Exception:
+                pass
+        return JsonResponse({
+            'success': True,
+            'message': '1ª aprobación registrada. La solicitud pasó a aprobación administrativa.',
+        })
+
+    motivo = (request.POST.get('motivo') or '').strip()
+    ausencia.estado = 'rechazada'
+    ausencia.rechazado_por = request.user
+    ausencia.fecha_rechazo = timezone.now()
+    ausencia.motivo_rechazo = motivo
+    ausencia.save(update_fields=['estado', 'rechazado_por', 'fecha_rechazo', 'motivo_rechazo', 'fecha_actualizacion'])
+    if ausencia.empleado and ausencia.empleado.usuario_id:
+        try:
+            from notificaciones.utils import crear_notificacion
+            rango_f = (
+                f"{ausencia.fecha_inicio:%d/%m/%Y}"
+                if ausencia.fecha_inicio == ausencia.fecha_fin
+                else f"{ausencia.fecha_inicio:%d/%m/%Y} al {ausencia.fecha_fin:%d/%m/%Y}"
+            )
+            extra_m = f" Motivo: {motivo}" if motivo else ""
+            crear_notificacion(
+                empresa,
+                request.user,
+                f"rechazó tu solicitud de {ausencia.get_tipo_display()} ({rango_f}) como jefe inmediato.{extra_m}",
+                link='/recursos-humanos/asistencias/portal/ausencias/',
+                propietario=ausencia.empleado.usuario,
+            )
+        except Exception:
+            pass
+    return JsonResponse({'success': True, 'message': 'Solicitud de ausencia rechazada.'})
+
+
+@login_required(login_url='/login/')
+@require_POST
+def portal_marcar_notificacion_ausencia_leida_ajax(request, ausencia_id):
+    """Marca como vista por el colaborador la notificación de cambio de estado de su ausencia."""
+    empleado = getattr(request.user, 'empleado', None)
+    if not empleado:
+        return JsonResponse({'success': False, 'error': 'Acceso exclusivo para colaboradores.'}, status=403)
+
+    ausencia = get_object_or_404(
+        AusenciaEmpleado,
+        id=ausencia_id,
+        empresa=empleado.empresa,
+        empleado=empleado,
+    )
+    ausencia.notificacion_empleado_vista = True
+    ausencia.save(update_fields=['notificacion_empleado_vista', 'fecha_actualizacion'])
+    return JsonResponse({'success': True})
 

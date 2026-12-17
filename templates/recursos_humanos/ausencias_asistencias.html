@@ -54,12 +54,14 @@
     .ausencia-pill {
         display: inline-flex;
         align-items: center;
-        gap: 0.35rem;
-        font-size: 0.75rem;
+        font-size: 0.7rem;
         font-weight: 600;
-        padding: 0.32em 0.8em;
+        padding: 0.25em 0.6em;
         border-radius: 50px;
         line-height: 1;
+        white-space: nowrap;
+        text-transform: capitalize;
+        letter-spacing: 0.3px;
     }
     .ausencia-vacaciones {
         background-color: #e6f7f8;
@@ -76,6 +78,15 @@
         color: #e67700;
         border: 1px solid #ffe066;
     }
+    .status-pill {
+        display: inline-flex; align-items: center; font-size: 0.7rem; line-height: 1; padding: 0.25em 0.6em;
+        font-weight: 600; text-align: center; white-space: nowrap; vertical-align: middle; border-radius: 50px;
+        text-transform: capitalize; letter-spacing: 0.3px; transition: all 0.2s ease-in-out;
+    }
+    .status-pendiente { background-color: #fff4e6; color: #d9480f; border: 1px solid #ffe8cc; }
+    .status-confirmado { background-color: #e7f5ff; color: #1971c2; border: 1px solid #d0ebff; }
+    .status-completo { background-color: #ebfbee; color: #2f9e44; border: 1px solid #b2f2bb; }
+    .status-cancelado { background-color: #fff5f5; color: #e03131; border: 1px solid #ffc9c9; }
 </style>
 
 <div class="container-fluid py-2 px-3 px-lg-4">
@@ -106,19 +117,28 @@
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body p-2">
             <form method="get" class="row gx-2 gy-2 align-items-end">
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-3">
                     <label class="form-label-custom mb-1">Búsqueda</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                         <input type="text" name="q" class="form-control border-start-0" placeholder="Empleado, No. Empleado, Nota..." value="{{ filtros.q|default:'' }}">
                     </div>
                 </div>
-                <div class="col-6 col-md-3">
-                    <label class="form-label-custom mb-1">Tipo de Ausencia</label>
+                <div class="col-6 col-md-2">
+                    <label class="form-label-custom mb-1">Tipo</label>
                     <select name="tipo" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">Todos los tipos...</option>
+                        <option value="">Todos...</option>
                         {% for k, label in tipos_ausencia %}
                         <option value="{{ k }}" {% if filtros.tipo == k %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label-custom mb-1">Estado</label>
+                    <select name="estado" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Todos...</option>
+                        {% for k, label in estados_ausencia %}
+                        <option value="{{ k }}" {% if filtros.estado == k %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -144,10 +164,11 @@
                 <table class="table table-pro mb-0 align-middle">
                     <thead>
                         <tr>
-                            <th class="text-center" style="width: 100px;">Acciones</th>
+                            <th class="text-center" style="width: 135px;">Acciones</th>
                             <th class="text-center">Nombre del Empleado</th>
                             <th class="text-center">Fecha de la Ausencia</th>
                             <th class="text-center">Tipo de Ausencia</th>
+                            <th class="text-center">Estado</th>
                             <th class="text-center">Descripción / Nota</th>
                         </tr>
                     </thead>
@@ -156,6 +177,27 @@
                         <tr>
                             <td class="text-center text-nowrap">
                                 <div class="d-flex justify-content-center align-items-center gap-1">
+                                    {% if granular_hr_perms.ausencias.aprobar and aus.estado == 'pendiente_admin' %}
+                                    <span class="icon-action"
+                                          title="2ª Aprobación (Cerrar circuito)"
+                                          onclick="resolverAusenciaAdmin('{{ aus.id }}', 'aprobar')">
+                                        <i class="bi bi-check-circle"></i>
+                                    </span>
+                                    {% elif granular_hr_perms.ausencias.aprobar and aus.estado == 'pendiente_jefe' %}
+                                    <span class="icon-action text-muted opacity-50"
+                                          title="En espera de 1ª aprobación del jefe inmediato">
+                                        <i class="bi bi-hourglass-split"></i>
+                                    </span>
+                                    {% endif %}
+                                    {% if granular_hr_perms.ausencias.rechazar %}
+                                        {% if aus.estado == 'pendiente_jefe' or aus.estado == 'pendiente_admin' %}
+                                        <span class="icon-action icon-action-danger"
+                                              title="Rechazar solicitud"
+                                              onclick="resolverAusenciaAdmin('{{ aus.id }}', 'rechazar')">
+                                            <i class="bi bi-x-circle"></i>
+                                        </span>
+                                        {% endif %}
+                                    {% endif %}
                                     {% if granular_hr_perms.ausencias.editar %}
                                     <span class="icon-action"
                                           title="Editar ausencia"
@@ -186,19 +228,21 @@
                                 {% else %}
                                     <span class="fw-semibold text-dark">{{ aus.fecha_inicio|date:"d/m/Y" }} — {{ aus.fecha_fin|date:"d/m/Y" }}</span>
                                 {% endif %}
-                                <div class="text-muted" style="font-size: 0.72rem;">{{ aus.total_dias }} día{{ aus.total_dias|pluralize }}</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ aus.dias_efectivos|default:aus.total_dias }} día{{ aus.dias_efectivos|default:aus.total_dias|pluralize }}</div>
                             </td>
                             <td class="text-center">
-                                <span class="ausencia-pill ausencia-{{ aus.tipo }}">
-                                    {% if aus.tipo == 'vacaciones' %}
-                                        <i class="bi bi-sun-fill"></i>
-                                    {% elif aus.tipo == 'incapacidades' %}
-                                        <i class="bi bi-bandaid-fill"></i>
-                                    {% else %}
-                                        <i class="bi bi-calendar2-check-fill"></i>
-                                    {% endif %}
-                                    {{ aus.get_tipo_display }}
-                                </span>
+                                <span class="ausencia-pill ausencia-{{ aus.tipo }}">{{ aus.get_tipo_display }}</span>
+                            </td>
+                            <td class="text-center">
+                                {% if aus.estado == 'aprobada' %}
+                                    <span class="status-pill status-completo">Aprobada</span>
+                                {% elif aus.estado == 'pendiente_jefe' %}
+                                    <span class="status-pill status-pendiente">Pendiente Jefe</span>
+                                {% elif aus.estado == 'pendiente_admin' %}
+                                    <span class="status-pill status-confirmado">Pendiente Admin</span>
+                                {% else %}
+                                    <span class="status-pill status-cancelado">Rechazada</span>
+                                {% endif %}
                             </td>
                             <td class="text-center">
                                 <span class="text-muted small">{{ aus.descripcion|default:"--" }}</span>
@@ -206,7 +250,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="text-center py-5 text-muted">
+                            <td colspan="6" class="text-center py-5 text-muted">
                                 <i class="bi bi-calendar-x fs-2 d-block mb-2 opacity-50"></i>
                                 No hay ausencias registradas con los filtros actuales.
                             </td>
@@ -356,6 +400,38 @@ function eliminarAusencia(id) {
         }
     })
     .catch(() => alert('Error de conexión al eliminar la ausencia.'));
+}
+
+function resolverAusenciaAdmin(id, accion) {
+    let motivo = '';
+    if (accion === 'aprobar') {
+        if (!confirm('¿Confirmas aprobar esta solicitud de ausencia?')) return;
+    } else {
+        motivo = prompt('Motivo del rechazo (opcional):') || '';
+        if (!confirm('¿Confirmas rechazar esta solicitud de ausencia?')) return;
+    }
+    const csrf = document.querySelector('#formAusenciaEmpleado input[name="csrfmiddlewaretoken"]').value;
+    const body = new FormData();
+    body.append('accion', accion);
+    if (motivo) body.append('motivo', motivo);
+
+    fetch(`/recursos-humanos/asistencias/ausencias/${id}/resolver/`, {
+        method: 'POST',
+        body: body,
+        headers: {
+            'X-CSRFToken': csrf,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'No se pudo procesar la solicitud.');
+        }
+    })
+    .catch(() => alert('Error de conexión al procesar la solicitud.'));
 }
 </script>
 {% endblock %}

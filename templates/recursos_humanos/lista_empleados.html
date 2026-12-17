@@ -926,8 +926,13 @@
                                             <input type="text" name="departamento" class="form-control form-control-sm" required>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label-custom">Supervisor</label>
-                                            <input type="text" name="supervisor" class="form-control form-control-sm">
+                                            <label class="form-label-custom">Supervisor (Jefe Inmediato)</label>
+                                            <select name="supervisor_empleado_id" id="empleadoSupervisorSelect" class="form-select form-select-sm">
+                                                <option value="">Sin supervisor asignado...</option>
+                                                {% for sup in empleados_supervisores %}
+                                                <option value="{{ sup.id }}">{{ sup.nombre }} {{ sup.apellido_paterno }} {{ sup.apellido_materno|default:"" }}{% if sup.num_empleado %} ({{ sup.num_empleado }}){% endif %}</option>
+                                                {% endfor %}
+                                            </select>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label-custom">Clave de Ubicación</label>

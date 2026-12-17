@@ -86,7 +86,7 @@ class TenantStatusMiddleware:
 
         # 1.5 RESTRINGIR USUARIOS DE PORTAL DE EMPLEADO A SU PORTAL DE ASISTENCIAS
         if request.user.is_authenticated and hasattr(request.user, 'empleado') and not request.user.is_superuser and not request.user.is_staff:
-            emp_allowed = ['/recursos-humanos/asistencias/portal/', '/login-redirect/', '/logout/', '/login/', '/static/', '/media/']
+            emp_allowed = ['/recursos-humanos/asistencias/portal/', '/notificaciones/api/recientes/', '/login-redirect/', '/logout/', '/login/', '/static/', '/media/']
             if not any(request.path.startswith(p) for p in emp_allowed):
                 if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
                     return JsonResponse({'success': False, 'error': 'Acceso restringido al portal de asistencias.'}, status=403)

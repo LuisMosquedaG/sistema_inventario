@@ -1,0 +1,311 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mis Ausencias - Portal del Colaborador{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<style>
+    .flatpickr-day.selected,
+    .flatpickr-day.startRange,
+    .flatpickr-day.endRange,
+    .flatpickr-day.selected:hover,
+    .flatpickr-day.startRange:hover,
+    .flatpickr-day.endRange:hover {
+        background: #00b8b9 !important;
+        border-color: #00b8b9 !important;
+        color: #ffffff !important;
+    }
+    .flatpickr-day.inRange,
+    .flatpickr-day.prevMonthDay.inRange,
+    .flatpickr-day.nextMonthDay.inRange,
+    .flatpickr-day.today.inRange {
+        background: rgba(0, 184, 185, 0.18) !important;
+        border-color: rgba(0, 184, 185, 0.18) !important;
+        color: #0f172a !important;
+        box-shadow: -5px 0 0 rgba(0, 184, 185, 0.18), 5px 0 0 rgba(0, 184, 185, 0.18) !important;
+    }
+    .flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),
+    .flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)) {
+        box-shadow: -10px 0 0 rgba(0, 184, 185, 0.18) !important;
+    }
+    .flatpickr-calendar {
+        z-index: 1065 !important;
+        border-radius: 14px !important;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+    .flatpickr-confirm-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 8px 12px;
+        border-top: 1px solid #f1f5f9;
+        background: #ffffff;
+        border-radius: 0 0 14px 14px;
+    }
+    .flatpickr-confirm-btn {
+        background-color: #00b8b9;
+        border: none;
+        color: #ffffff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 5px 16px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .flatpickr-confirm-btn:hover {
+        background-color: #009a9b;
+    }
+    .portal-ausencias-wrapper {
+        max-width: 560px;
+        margin: 0 auto;
+        padding-bottom: 2.5rem;
+    }
+    .brand-accent-card {
+        border-left: 5px solid var(--brand-color, #00b8b9) !important;
+    }
+    .btn-checada-inline {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 11px;
+        border: 1.5px solid #00b8b9;
+        background-color: transparent;
+        color: #1e293b;
+        font-size: 0.84rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        transition: all 0.18s ease;
+        cursor: pointer;
+    }
+    .btn-checada-inline:hover {
+        background-color: rgba(0, 184, 185, 0.05);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 184, 185, 0.12);
+    }
+    .ausencia-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+    }
+    .ausencia-vacaciones { background: #e7f5ff; color: #1971c2; border: 1px solid #a5d8ff; }
+    .ausencia-incapacidades { background: #fff5f5; color: #e03131; border: 1px solid #ffc9c9; }
+    .ausencia-permiso { background: #fff9db; color: #b45309; border: 1px solid #fde68a; }
+    .status-pill {
+        display: inline-flex; align-items: center; font-size: 0.7rem; line-height: 1; padding: 0.25em 0.6em;
+        font-weight: 600; text-align: center; white-space: nowrap; vertical-align: middle; border-radius: 50px;
+        text-transform: capitalize; letter-spacing: 0.3px; transition: all 0.2s ease-in-out;
+    }
+    .status-pendiente { background-color: #fff4e6; color: #d9480f; border: 1px solid #ffe8cc; }
+    .status-confirmado { background-color: #e7f5ff; color: #1971c2; border: 1px solid #d0ebff; }
+    .status-completo { background-color: #ebfbee; color: #2f9e44; border: 1px solid #b2f2bb; }
+    .status-cancelado { background-color: #fff5f5; color: #e03131; border: 1px solid #ffc9c9; }
+</style>
+
+<div class="container-fluid py-3 py-md-4 px-3">
+    <div class="portal-ausencias-wrapper">
+        <!-- ENCABEZADO -->
+        <div class="card border-0 shadow-sm rounded-4 mb-3 brand-accent-card bg-white">
+            <div class="card-body py-3 px-3 px-md-4 d-flex justify-content-between align-items-center gap-2 flex-nowrap">
+                <h5 class="fw-bold text-dark mb-0 text-truncate" style="font-size: 1.05rem;">Mis Ausencias</h5>
+                <button type="button" class="btn-checada-inline flex-shrink-0" onclick="abrirModalSolicitarAusenciaPortal()">
+                    <i class="bi bi-plus-lg" style="color: #00b8b9;"></i>
+                    <span>Ausencias</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- HISTORIAL DE AUSENCIAS (TARJETAS) -->
+        <div class="mb-2 px-1 d-flex align-items-center justify-content-between">
+            <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2" style="font-size: 0.88rem;">
+                <i class="bi bi-calendar-check" style="color: #00b8b9;"></i>
+                <span>Historial de Ausencias</span>
+            </h6>
+            {% if mis_ausencias %}
+            <span class="badge rounded-pill" style="background-color: #00b8b9; color: #ffffff; font-size: 0.68rem;">{{ mis_ausencias|length }}</span>
+            {% endif %}
+        </div>
+
+        {% if mis_ausencias %}
+        <div class="d-flex flex-column gap-2">
+            {% for aus in mis_ausencias %}
+            <div class="card border-0 shadow-sm rounded-4 bg-white">
+                <div class="card-body py-2 px-3 py-md-3 d-flex justify-content-between align-items-center gap-2">
+                    <div class="overflow-hidden flex-grow-1">
+                        <div>
+                            <span class="status-pill ausencia-{{ aus.tipo }}">{{ aus.get_tipo_display }}</span>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.76rem;">
+                            {% if aus.fecha_inicio == aus.fecha_fin %}
+                                {{ aus.fecha_inicio|date:"d/m/Y" }}
+                            {% else %}
+                                {{ aus.fecha_inicio|date:"d/m/Y" }} - {{ aus.fecha_fin|date:"d/m/Y" }}
+                            {% endif %}
+                            &middot; {{ aus.dias_efectivos|default:aus.total_dias }} día{{ aus.dias_efectivos|default:aus.total_dias|pluralize }}
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        {% if aus.estado == 'aprobada' %}
+                            <span class="status-pill status-completo">Aprobada</span>
+                        {% elif aus.estado == 'pendiente_jefe' %}
+                            <span class="status-pill status-pendiente">Pendiente Jefe</span>
+                        {% elif aus.estado == 'pendiente_admin' %}
+                            <span class="status-pill status-confirmado">Pendiente Admin</span>
+                        {% else %}
+                            <span class="status-pill status-cancelado">Rechazada</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-body text-center py-4 text-muted small">
+                <i class="bi bi-calendar-x fs-3 d-block mb-2 opacity-50"></i>
+                Aún no tienes solicitudes ni ausencias registradas.
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- MODAL SOLICITAR AUSENCIA -->
+<div class="modal fade" id="modalSolicitarAusenciaPortal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-dark mb-0">
+                    <i class="bi bi-calendar-plus me-2" style="color: #00b8b9;"></i>Solicitar Ausencia
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="formSolicitarAusenciaPortal" onsubmit="enviarSolicitudAusenciaPortal(event)">
+                {% csrf_token %}
+                <div class="modal-body bg-light p-3 p-md-4">
+                    <div id="alertaSolAusenciaError" class="alert alert-danger small py-2 d-none mb-3"></div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary mb-1">Tipo de Ausencia *</label>
+                        <select name="tipo" class="form-select form-select-sm" required>
+                            {% for k, label in tipos_ausencia %}
+                            <option value="{{ k }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary mb-1">Periodo (Fecha Inicio - Fecha Fin) *</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-range" style="color: #00b8b9;"></i></span>
+                            <input type="text" id="rangoFechasAusencia" class="form-control border-start-0 bg-white" placeholder="Selecciona fecha inicio y fin..." readonly required style="cursor: pointer;">
+                        </div>
+                        <input type="hidden" name="fecha_inicio" id="solFechaInicio" value="{{ hoy|date:'Y-m-d' }}">
+                        <input type="hidden" name="fecha_fin" id="solFechaFin" value="{{ hoy|date:'Y-m-d' }}">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-bold text-secondary mb-1">Motivo / Descripción</label>
+                        <textarea name="descripcion" rows="3" class="form-control form-control-sm" placeholder="Describe brevemente el motivo de tu solicitud..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-white border-top py-2">
+                    <button type="button" class="btn btn-light text-secondary btn-sm border px-3" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btnEnviarSolAusencia" class="btn text-white btn-sm px-4 fw-semibold" style="background-color: #00b8b9; border-color: #00b8b9;">
+                        Enviar Solicitud
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script>
+let solAusenciaPicker = null;
+
+function initRangoFechasAusencia() {
+    const inputEl = document.getElementById('rangoFechasAusencia');
+    if (!inputEl || typeof flatpickr === 'undefined') return;
+    if (solAusenciaPicker) return;
+
+    const hoyStr = "{{ hoy|date:'Y-m-d' }}";
+    solAusenciaPicker = flatpickr(inputEl, {
+        mode: 'range',
+        locale: 'es',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        defaultDate: [hoyStr, hoyStr],
+        closeOnSelect: false,
+        disableMobile: true,
+        appendTo: document.getElementById('modalSolicitarAusenciaPortal'),
+        onReady: function(selectedDates, dateStr, instance) {
+            if (!instance.calendarContainer.querySelector('.flatpickr-confirm-footer')) {
+                const footer = document.createElement('div');
+                footer.className = 'flatpickr-confirm-footer';
+                const btnOk = document.createElement('button');
+                btnOk.type = 'button';
+                btnOk.className = 'flatpickr-confirm-btn';
+                btnOk.textContent = 'Aceptar';
+                btnOk.addEventListener('click', function() {
+                    instance.close();
+                });
+                footer.appendChild(btnOk);
+                instance.calendarContainer.appendChild(footer);
+            }
+        },
+        onChange: function(selectedDates) {
+            if (!selectedDates || selectedDates.length === 0) return;
+            const ini = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+            const fin = flatpickr.formatDate(selectedDates[selectedDates.length - 1], 'Y-m-d');
+            document.getElementById('solFechaInicio').value = ini;
+            document.getElementById('solFechaFin').value = fin;
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', initRangoFechasAusencia);
+
+function abrirModalSolicitarAusenciaPortal() {
+    initRangoFechasAusencia();
+    document.getElementById('alertaSolAusenciaError')?.classList.add('d-none');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSolicitarAusenciaPortal')).show();
+}
+
+async function enviarSolicitudAusenciaPortal(e) {
+    e.preventDefault();
+    const form = document.getElementById('formSolicitarAusenciaPortal');
+    const errBox = document.getElementById('alertaSolAusenciaError');
+    const btn = document.getElementById('btnEnviarSolAusencia');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+
+    try {
+        const resp = await fetch("{% url 'portal_solicitar_ausencia_ajax' %}", {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        if (data.success) {
+            location.reload();
+        } else {
+            btn.disabled = false;
+            errBox.textContent = data.error || 'No se pudo enviar la solicitud.';
+            errBox.classList.remove('d-none');
+        }
+    } catch (err) {
+        btn.disabled = false;
+        errBox.textContent = 'Error de conexión al enviar la solicitud.';
+        errBox.classList.remove('d-none');
+    }
+}
+</script>
+{% endblock %}

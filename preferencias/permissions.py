@@ -67,7 +67,7 @@ HR_PERMISSION_MATRIX = {
         'ver', 'editar', 'ver_historial', 'eliminar', 'exportador_asistencias', 'acuse_stps',
     ],
     'ausencias': [
-        'ver', 'crear', 'editar', 'eliminar', 'exportador',
+        'ver', 'crear', 'editar', 'eliminar', 'exportador', 'aprobar', 'rechazar',
     ],
     'dashboard_asistencias': [
         'ver', 'imprimir',

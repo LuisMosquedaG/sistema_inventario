@@ -62,11 +62,18 @@ def empresa_actual(request):
             emp_user = getattr(request.user, 'empleado', None)
             if emp_user:
                 try:
-                    from recursos_humanos.models import SolicitudCambioAsistencia
-                    comunicados_pendientes_count = SolicitudCambioAsistencia.objects.filter(
-                        empleado=emp_user,
-                        estado='pendiente'
-                    ).count()
+                    from recursos_humanos.models import SolicitudCambioAsistencia, AusenciaEmpleado
+                    comunicados_pendientes_count = (
+                        SolicitudCambioAsistencia.objects.filter(
+                            empleado=emp_user,
+                            estado='pendiente'
+                        ).count()
+                        + AusenciaEmpleado.objects.filter(
+                            empresa=empresa,
+                            empleado__supervisor_empleado=emp_user,
+                            estado='pendiente_jefe'
+                        ).count()
+                    )
                 except Exception:
                     comunicados_pendientes_count = 0
 

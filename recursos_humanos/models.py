@@ -140,6 +140,14 @@ class Empleado(models.Model):
     puesto = models.CharField(max_length=100, default="", verbose_name="Puesto")
     departamento = models.CharField(max_length=100, default="", verbose_name="Departamento/Área")
     supervisor = models.CharField(max_length=150, blank=True, null=True, verbose_name="Supervisor Inmediato")
+    supervisor_empleado = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='subordinados',
+        verbose_name="Supervisor / Jefe Inmediato"
+    )
     clave_ubicacion = models.CharField(max_length=100, blank=True, null=True, verbose_name="Clave de Ubicación")
     notas = models.TextField(blank=True, null=True, verbose_name="Notas")
     riesgo_trabajo = models.CharField(max_length=5, choices=RIESGO_TRABAJO_CHOICES, default='I', verbose_name="Riesgo de Trabajo")
@@ -1647,6 +1655,12 @@ class AusenciaEmpleado(models.Model):
         ('incapacidades', 'Incapacidades'),
         ('permiso', 'Permiso'),
     ]
+    ESTADO_CHOICES = [
+        ('pendiente_jefe', 'Pendiente Jefe'),
+        ('pendiente_admin', 'Pendiente Administrativo'),
+        ('aprobada', 'Aprobada'),
+        ('rechazada', 'Rechazada'),
+    ]
 
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, verbose_name="Empresa")
     empleado = models.ForeignKey(
@@ -1656,9 +1670,17 @@ class AusenciaEmpleado(models.Model):
         verbose_name="Empleado"
     )
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, db_index=True, verbose_name="Tipo de Ausencia")
+    estado = models.CharField(
+        max_length=20,
+        choices=ESTADO_CHOICES,
+        default='aprobada',
+        db_index=True,
+        verbose_name="Estado"
+    )
     fecha_inicio = models.DateField(db_index=True, verbose_name="Fecha de Inicio")
     fecha_fin = models.DateField(db_index=True, verbose_name="Fecha de Fin")
     descripcion = models.TextField(blank=True, default='', verbose_name="Descripción / Nota")
+    solicitado_por_empleado = models.BooleanField(default=False, verbose_name="Solicitado desde Portal")
     registrado_por = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -1667,6 +1689,35 @@ class AusenciaEmpleado(models.Model):
         related_name='ausencias_registradas',
         verbose_name="Registrado por"
     )
+    aprobado_jefe_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ausencias_aprobadas_jefe',
+        verbose_name="1ª Aprobación (Jefe)"
+    )
+    fecha_aprobacion_jefe = models.DateTimeField(null=True, blank=True)
+    aprobado_admin_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ausencias_aprobadas_admin',
+        verbose_name="2ª Aprobación (Admin)"
+    )
+    fecha_aprobacion_admin = models.DateTimeField(null=True, blank=True)
+    rechazado_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ausencias_rechazadas',
+        verbose_name="Rechazado por"
+    )
+    fecha_rechazo = models.DateTimeField(null=True, blank=True)
+    motivo_rechazo = models.TextField(blank=True, default='', verbose_name="Motivo de Rechazo")
+    notificacion_empleado_vista = models.BooleanField(default=False, verbose_name="Notificación de estado vista")
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 

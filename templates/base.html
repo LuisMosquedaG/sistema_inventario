@@ -329,13 +329,14 @@
 
         /* ESTILO GLASS PARA TOASTS */
         .toast {
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.3) !important;
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.35) !important;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.12);
         }
         .toast-normal {
-            background-color: rgba(255, 255, 255, 0.7) !important;
+            background-color: rgba(214, 245, 246, 0.42) !important;
+            border-color: rgba(0, 184, 185, 0.28) !important;
         }
         .toast-ventas {
             background-color: rgba(255, 243, 205, 0.7) !important;
@@ -535,7 +536,7 @@
 
 
     <!-- Contenedor para Toasts de Notificaciones -->
-    <div class="toast-container position-fixed top-0 end-0 p-3" id="toastContainer" style="z-index: 2000;"></div>
+    <div class="toast-container position-fixed end-0 p-3" id="toastContainer" style="z-index: 2000; top: 64px;"></div>
 
     <!-- TOP BAR MÓVIL -->
     <div class="mobile-top-bar">
@@ -622,6 +623,9 @@
             <div class="mt-3 d-flex flex-column gap-1">
                 <a href="/recursos-humanos/asistencias/portal/" class="sidebar-link {% if request.path == '/recursos-humanos/asistencias/portal/' %}sidebar-active{% endif %}">
                     <i class="bi bi-clock-history sidebar-icon"></i> Mi Asistencia
+                </a>
+                <a href="/recursos-humanos/asistencias/portal/ausencias/" class="sidebar-link {% if '/asistencias/portal/ausencias/' in request.path %}sidebar-active{% endif %}">
+                    <i class="bi bi-calendar-check sidebar-icon"></i> Ausencias
                 </a>
                 <a href="/recursos-humanos/asistencias/portal/expediente/" class="sidebar-link {% if '/asistencias/portal/expediente/' in request.path %}sidebar-active{% endif %}">
                     <i class="bi bi-folder-check sidebar-icon"></i> Expediente Digital
@@ -1042,8 +1046,8 @@
             }
 
             {% if user.is_authenticated and user.username != 'madmin@crossoversuite' %}
-                // Diferir la primera consulta para no competir con la carga inicial del módulo
-                setTimeout(fetchNotificaciones, 1500);
+                // Consultar inmediatamente tras cargar el DOM para mostrar toasts pendientes sin demora
+                setTimeout(fetchNotificaciones, 300);
                 // Polling cada 10 segundos para balancear realismo y carga
                 setInterval(fetchNotificaciones, 10000);
             {% endif %}
