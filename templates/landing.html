@@ -4,836 +4,670 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CrossoverSuite | Plataforma de Gestión Operativa Integral</title>
-    <link rel="icon" type="image/Logo.png" href="{% static 'img/Logo.png' %}">
-    <!-- Bootstrap 5 CSS -->
+    <title>CrossoverSuite | Plataforma de Gestión Operativa y Cumplimiento Laboral</title>
+    <link rel="icon" type="image/png" href="{% static 'img/Logo.png' %}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
-    {% load static %}
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         :root {
+            --sl-bg: #ffffff;
+            --sl-surface: #f8f9fa;
+            --sl-card: #ffffff;
+            --sl-card-hover: #ffffff;
+            --sl-border: #e2e8f0;
+            --sl-border-strong: rgba(0, 184, 185, 0.65);
+            --sl-text: #1a252f;
+            --sl-muted: #64748b;
+            --sl-subtle: #475569;
             --brand-primary: #00b8b9;
-            --brand-dark: #008a8b;
-            --text-main: #0f172a;
-            --text-muted: #64748b;
-            --bg-light: #f8fafc;
-            --panel-dark: #1a252f;
+            --brand-dark: #00999a;
+            --brand-glow: rgba(0, 184, 185, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
-            font-family: 'Inter', sans-serif;
-            color: var(--text-main);
-            background-color: #ffffff;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--sl-bg);
+            color: var(--sl-text);
             scroll-behavior: smooth;
             overflow-x: hidden;
+            margin: 0;
         }
 
-        /* Navbar Corporativa */
-        .navbar {
-            padding: 0.75rem 0;
-            background: rgba(255, 255, 255, 0.6); /* Más transparente */
-            backdrop-filter: blur(15px); /* Efecto difuminado */
-            -webkit-backdrop-filter: blur(15px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        /* NAVBAR ESTILO STARLINK (TONO BLANCO SISTEMA) */
+        .sl-navbar {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--sl-border);
+            padding: 0.85rem 0;
+            transition: background 0.25s ease;
         }
-        .nav-link-custom {
-            color: var(--text-muted) !important;
-            font-size: 0.9rem;
-            font-weight: 600;
+        .sl-nav-link {
+            color: var(--sl-subtle) !important;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            text-decoration: none;
             transition: color 0.2s ease;
-            position: relative;
-            padding: 0.25rem 0;
-        }
-        .nav-link-custom:hover {
-            color: var(--brand-primary) !important;
-        }
-        .nav-link-custom::after {
-            content: '';
-            position: absolute;
-            width: 0;
-            height: 2px;
-            bottom: -2px;
-            left: 0;
-            background-color: var(--brand-primary);
-            transition: width 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        .nav-link-custom:hover::after {
-            width: 100%;
-        }
-        .btn-nav-login {
-            background: var(--brand-primary);
-            color: white;
-            font-weight: 600;
-            border-radius: 8px;
-            padding: 0.6rem 1.5rem;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .btn-nav-login:hover {
-            background: var(--brand-dark);
-            color: white;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0, 184, 185, 0.2);
-        }
-
-        /* Hero Section - Rediseño Árboles de Proceso */
-        .hero {
-            position: relative;
-            overflow: hidden;
-            background-color: #f8fafc; /* Restored to light gray background */
-            min-height: 90vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 80px 0;
-        }
-        #particles-container {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-            opacity: 0;
-            transition: opacity 1.5s ease-in-out;
-            pointer-events: none;
-        }
-        .hero-content {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            max-width: 1200px;
-            width: 100%;
-        }
-        #hero-logo-container {
-            opacity: 0;
-            transform: scale(0.8);
-            transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        #hero-cta {
-            opacity: 0;
-            transform: translateY(20px);
-            transition: opacity 0.8s ease, transform 0.8s ease;
-        }
-        .blinking-cursor {
-            color: var(--brand-primary);
-            font-weight: 300;
-            animation: blink-cursor 0.8s step-end infinite;
-        }
-        @keyframes blink-cursor {
-            from, to { opacity: 1; }
-            50% { opacity: 0; }
-        }
-        .hero-title {
-            min-height: 160px; /* Evita que el contenido salte durante la escritura */
-            font-size: clamp(2.2rem, 3.3vw, 3.6rem);
-            font-weight: 400;
-            color: var(--text-main); /* Restored to dark text color */
-            letter-spacing: -0.02em;
-            margin-bottom: 2rem;
-            line-height: 1.3;
-            white-space: pre-line;
-        }
-        @media (max-width: 768px) {
-            .hero-title {
-                font-size: clamp(1.4rem, 5vw, 2.2rem);
-                min-height: 200px;
-            }
-        }
-
-        /* Estilos de los Árboles */
-        .process-tree {
-            position: relative;
-            padding: 20px;
-            background: white;
-            border-radius: 24px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-            border: 1px solid #f1f5f9;
-            height: 100%;
-        }
-        .tree-header {
-            font-weight: 800;
-            text-transform: uppercase;
-            font-size: 0.8rem;
-            letter-spacing: 1px;
-            margin-bottom: 25px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .tree-node {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            padding: 12px;
-            margin-bottom: 15px;
-            background: #f8fafc;
-            border-radius: 12px;
-            border: 1px solid transparent;
-            transition: all 0.3s;
-            position: relative;
-            z-index: 2;
-        }
-        .tree-node:hover {
-            border-color: var(--brand-primary);
-            background: white;
-            transform: translateX(5px);
-            box-shadow: 0 5px 15px rgba(0, 184, 185, 0.1);
-        }
-        .node-icon {
-            width: 32px; height: 32px;
-            border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1rem;
-            color: white;
-        }
-        .node-text { font-weight: 600; font-size: 0.85rem; color: var(--text-main); }
-        
-        .tree-line {
-            position: absolute;
-            left: 36px;
-            top: 60px;
-            bottom: 40px;
-            width: 2px;
-            background: #e2e8f0;
-            z-index: 1;
-        }
-
-        /* Ecosystem Visualizer (Hero Image) */
-        .ecosystem-flow {
-            background: white;
-            border-radius: 24px;
-            padding: 2rem;
-            box-shadow: 0 30px 60px -12px rgba(0,0,0,0.1);
-            border: 1px solid #f1f5f9;
-            position: relative;
-        }
-        .flow-step {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            padding: 0.75rem;
-            border-radius: 12px;
-            margin-bottom: 0.75rem;
-            transition: all 0.3s;
-            border: 1px solid transparent;
-        }
-        .flow-step:hover {
-            background: var(--bg-light);
-            border-color: #e2e8f0;
-            transform: translateX(5px);
-        }
-        .flow-icon {
-            width: 40px; height: 40px;
-            border-radius: 10px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.2rem;
-            flex-shrink: 0;
-        }
-        .step-info .step-name { font-weight: 700; font-size: 0.85rem; display: block; }
-        .step-info .step-desc { font-size: 0.75rem; color: var(--text-muted); }
-
-        .line-connector {
-            width: 2px; height: 20px;
-            background: #e2e8f0;
-            margin-left: 28px;
-        }
-
-        /* Sucursal & Branches */
-        .sucursal-border {
-            border: 2px dashed rgba(0, 184, 185, 0.3);
-            border-radius: 32px;
-            padding: 2.5rem;
-            position: relative;
-            background: rgba(255,255,255,0.5);
-        }
-        .sucursal-label {
-            position: absolute;
-            top: -12px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: var(--brand-primary);
-            color: white;
-            padding: 4px 16px;
-            border-radius: 20px;
-            font-size: 0.65rem;
-            font-weight: 800;
-            letter-spacing: 1px;
             white-space: nowrap;
         }
-
-        .branch-tag {
-            background: white;
-            border: 1px solid #e2e8f0;
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 0.65rem;
-            font-weight: 700;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        .sl-nav-link:hover {
+            color: var(--brand-primary) !important;
+        }
+        .btn-sl-primary {
+            background: var(--sl-text);
+            color: #ffffff;
+            border: 1px solid var(--sl-text);
+            border-radius: 4px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
             text-transform: uppercase;
-            margin-left: auto;
+            padding: 0.72rem 1.65rem;
+            transition: all 0.2s ease;
         }
-        .tag-income { color: #16a34a; border-left: 3px solid #16a34a; }
-        .tag-expense { color: #dc2626; border-left: 3px solid #dc2626; }
-
-        /* Colors by Area (Commercial) */
-        .bg-crm { background: rgba(13, 110, 253, 0.1); color: #0d6efd; }
-        .bg-quote { background: rgba(102, 16, 242, 0.1); color: #6610f2; }
-        .bg-order { background: rgba(25, 135, 84, 0.1); color: #198754; }
-        .bg-mrp { background: rgba(253, 126, 20, 0.1); color: #fd7e14; }
-        .bg-inv { background: rgba(0, 184, 185, 0.1); color: var(--brand-primary); }
-        .bg-out { background: rgba(220, 53, 69, 0.1); color: #dc3545; }
-
-        /* Colors by Area (Patronal) - Fondo tenue, icono fuerte */
-        .bg-pat-1 { background: rgba(79, 70, 229, 0.1); color: #4f46e5; } /* Indigo */
-        .bg-pat-2 { background: rgba(139, 92, 246, 0.1); color: #8b5cf6; } /* Violeta */
-        .bg-pat-3 { background: rgba(16, 185, 129, 0.1); color: #10b981; } /* Esmeralda */
-        .bg-pat-4 { background: rgba(244, 63, 94, 0.1); color: #f43f5e; } /* Rosa/Rojo */
-        .bg-pat-5 { background: rgba(71, 85, 105, 0.1); color: #475569; } /* Pizarra */
-
-        .tree-node:nth-child(even) { transform: translateX(8px); }
-        .tree-node:nth-child(odd) { transform: translateX(-4px); }
-        .tree-node:hover { transform: scale(1.02) translateX(12px) !important; }
-
-        /* Estilo de Fases */
-        .phase-number { font-weight: 800; color: var(--brand-primary); opacity: 0.15; font-size: 4rem; line-height: 1; margin-bottom: -1rem; }
-        .phase-title { font-weight: 700; font-size: 1.75rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; }
-        .phase-title i { color: var(--brand-primary); }
-        .list-feature { list-style: none; padding: 0; }
-        .list-feature li { margin-bottom: 1rem; display: flex; gap: 0.75rem; font-size: 1rem; }
-        .list-feature li i { color: var(--brand-primary); margin-top: 3px; }
-
-        /* Corazón del Sistema */
-        .heart-section {
-            background-color: var(--panel-dark);
-            color: white;
-            padding: 100px 0;
-            border-radius: 40px;
-            margin: 60px 0;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-        }
-        .heart-badge { background: #ef4444; color: white; padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
-
-        /* Herramientas Styles */
-        .tool-card {
-            background: #ffffff;
-            border: 1px solid #f1f5f9;
-            border-radius: 16px;
-            padding: 1.5rem;
-            height: 100%;
-            transition: all 0.3s ease;
-        }
-        .tool-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 12px 24px rgba(0,0,0,0.05);
+        .btn-sl-primary:hover {
+            background: var(--brand-primary);
             border-color: var(--brand-primary);
+            color: #ffffff;
+            box-shadow: 0 8px 24px var(--brand-glow);
         }
-        .tool-icon {
-            width: 48px; height: 48px;
-            background: var(--bg-light);
-            color: var(--brand-primary);
-            border-radius: 12px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.5rem;
-            margin-bottom: 1.25rem;
-        }
-        .tool-title { font-weight: 700; font-size: 1rem; margin-bottom: 0.5rem; color: var(--text-main); }
-        .tool-desc { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
-
-        /* HR Section Styles */
-        .hr-section {
-            background: #f1f5f9; /* Fondo gris claro profesional */
-            border: 2px solid rgba(0, 184, 185, 0.4); /* Contorno azulito inicial */
-            border-radius: 40px;
-            padding: 80px 0;
-            position: relative;
-            overflow: hidden;
-            animation: breathe 4s infinite ease-in-out; /* Efecto respiración */
-        }
-
-        @keyframes breathe {
-            0% {
-                box-shadow: 0 0 0 0 rgba(0, 184, 185, 0.1);
-                border-color: rgba(0, 184, 185, 0.3);
-            }
-            50% {
-                box-shadow: 0 0 30px 10px rgba(0, 184, 185, 0.15);
-                border-color: rgba(0, 184, 185, 0.8);
-            }
-            100% {
-                box-shadow: 0 0 0 0 rgba(0, 184, 185, 0.1);
-                border-color: rgba(0, 184, 185, 0.3);
-            }
-        }
-        .construction-badge {
-            background: #f59e0b;
-            color: white;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.7rem;
+        .btn-sl-outline {
+            background: #ffffff;
+            color: var(--sl-text);
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.76rem;
             font-weight: 700;
+            letter-spacing: 1.2px;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            padding: 0.72rem 1.65rem;
+            transition: all 0.2s ease;
+        }
+        .btn-sl-outline:hover {
+            border-color: var(--brand-primary);
+            color: var(--brand-dark);
+            background: rgba(0, 184, 185, 0.06);
+        }
+        .btn-sl-nav {
+            padding: 0.5rem 1.15rem;
+            font-size: 0.72rem;
+        }
+
+        /* HERO ESTILO STARLINK */
+        .sl-hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 120px 0 80px;
+            background: radial-gradient(ellipse at 50% 20%, rgba(0, 184, 185, 0.1) 0%, rgba(248, 249, 250, 0.92) 48%, #ffffff 100%);
+            overflow: hidden;
+        }
+        #starlink-orbit-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .sl-hero-content {
+            position: relative;
+            z-index: 2;
+        }
+        .sl-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--brand-dark);
+            border: 1px solid rgba(0, 184, 185, 0.38);
+            background: rgba(0, 184, 185, 0.08);
+            padding: 0.4rem 1rem;
+            border-radius: 999px;
+            margin-bottom: 1.5rem;
+        }
+        .sl-hero-title {
+            font-size: clamp(2.4rem, 5.2vw, 4.5rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.06;
+            text-transform: uppercase;
+            color: var(--sl-text);
+            margin-bottom: 1.4rem;
+        }
+        .sl-hero-sub {
+            font-size: clamp(1rem, 1.5vw, 1.2rem);
+            color: var(--sl-subtle);
+            font-weight: 400;
+            max-width: 720px;
+            margin: 0 auto 2.4rem;
+            line-height: 1.6;
+        }
+        .sl-metrics-strip {
+            margin-top: 4rem;
+            border-top: 1px solid var(--sl-border);
+            padding-top: 2rem;
+        }
+        .sl-metric-val {
+            font-size: clamp(1.4rem, 2.4vw, 2rem);
+            font-weight: 800;
+            color: var(--sl-text);
+            letter-spacing: -0.02em;
+        }
+        .sl-metric-val span {
+            color: var(--brand-primary);
+        }
+        .sl-metric-lbl {
+            font-size: 0.72rem;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--sl-muted);
+            margin-top: 0.25rem;
+        }
+
+        /* SECCIONES */
+        .sl-section {
+            padding: 96px 0;
+            border-top: 1px solid var(--sl-border);
+            background-color: var(--sl-bg);
+        }
+        .sl-section-alt {
+            background-color: var(--sl-surface);
+        }
+        .sl-section-kicker {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--brand-dark);
+            margin-bottom: 0.6rem;
+        }
+        .sl-section-title {
+            font-size: clamp(1.85rem, 3.4vw, 2.85rem);
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            text-transform: uppercase;
+            line-height: 1.12;
+            color: var(--sl-text);
+            margin-bottom: 1rem;
+        }
+        .sl-section-lead {
+            color: var(--sl-muted);
+            font-size: 1.02rem;
+            max-width: 680px;
+            line-height: 1.6;
+        }
+
+        /* TARJETAS MODULARES ESTILO STARLINK */
+        .sl-card {
+            background: var(--sl-card);
+            border: 1px solid var(--sl-border);
+            border-radius: 8px;
+            padding: 2rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 16px rgba(26, 37, 47, 0.03);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .sl-card:hover {
+            transform: translateY(-4px);
+            background: var(--sl-card-hover);
+            border-color: var(--sl-border-strong);
+            box-shadow: 0 18px 38px rgba(26, 37, 47, 0.08), 0 0 0 1px rgba(0, 184, 185, 0.12);
+        }
+        .sl-card-badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: var(--brand-dark);
+            margin-bottom: 1rem;
+        }
+        .sl-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 184, 185, 0.1);
+            border: 1px solid rgba(0, 184, 185, 0.28);
+            color: var(--brand-dark);
+            font-size: 1.25rem;
+            margin-bottom: 1.15rem;
+        }
+        .sl-card-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 0.75rem;
+            color: var(--sl-text);
+        }
+        .sl-card-desc {
+            color: var(--sl-muted);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.25rem;
+        }
+        .sl-feature-list {
+            list-style: none;
+            padding: 0;
+            margin: auto 0 0;
+            border-top: 1px solid var(--sl-border);
+            padding-top: 1rem;
+        }
+        .sl-feature-list li {
+            font-size: 0.82rem;
+            color: var(--sl-subtle);
+            padding: 0.32rem 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .sl-feature-list li i {
+            color: var(--brand-primary);
+            margin-top: 2px;
+            flex-shrink: 0;
         }
 
-        .tools-section {
-            background-color: #f8fafc;
-            border-top: 1px solid #e2e8f0;
-            border-bottom: 1px solid #e2e8f0;
+        /* SPLIT SHOWCASE ESTILO STARLINK */
+        .sl-showcase-panel {
+            background: #ffffff;
+            border: 1px solid var(--sl-border);
+            border-radius: 10px;
+            padding: 2.25rem;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 14px 36px rgba(26, 37, 47, 0.06);
+        }
+        .sl-showcase-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--brand-primary), transparent);
+        }
+        .sl-spec-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.86rem;
+        }
+        .sl-spec-row:last-child {
+            border-bottom: none;
+        }
+        .sl-spec-key {
+            color: var(--sl-muted);
+        }
+        .sl-spec-val {
+            color: var(--sl-text);
+            font-weight: 600;
+            text-align: right;
         }
 
-        footer { padding: 1.25rem 0; background: var(--panel-dark); color: white; border-top: none; }
-        footer .text-muted { color: rgba(255,255,255,0.6) !important; }
-        footer a { color: var(--brand-primary); }
-        </style>
-    <!-- Three.js Library -->
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+        /* MODAL CONTACTO BLANCO */
+        .sl-modal-content {
+            background: #ffffff;
+            color: var(--sl-text);
+            border: 1px solid var(--sl-border);
+            border-radius: 10px;
+        }
+        .sl-input {
+            background: #f8f9fa !important;
+            border: 1px solid #cbd5e1 !important;
+            color: var(--sl-text) !important;
+            border-radius: 4px !important;
+            font-size: 0.92rem;
+        }
+        .sl-input:focus {
+            background: #ffffff !important;
+            border-color: var(--brand-primary) !important;
+            box-shadow: 0 0 0 3px rgba(0, 184, 185, 0.16) !important;
+        }
+        .sl-input::placeholder {
+            color: #94a3b8;
+        }
+
+        /* FOOTER */
+        .sl-footer {
+            background: var(--sl-surface);
+            border-top: 1px solid var(--sl-border);
+            padding: 48px 0;
+        }
+    </style>
 </head>
 <body>
 
     <!-- NAVBAR -->
-    <nav class="navbar sticky-top">
+    <nav class="navbar navbar-expand-lg fixed-top sl-navbar">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center" href="#">
-                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" class="me-2" height="32">
-                <span class="fw-bold fs-4" style="letter-spacing: -1px;">Crossover<span style="color:var(--brand-primary)">Suite</span></span>
+            <a class="navbar-brand d-flex align-items-center text-decoration-none" href="#">
+                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" height="30" class="me-2">
+                <span class="fw-bold" style="letter-spacing: 0.5px; font-size: 1.05rem; color: var(--sl-text);">
+                    CROSSOVER<span style="color: var(--brand-primary);">SUITE</span>
+                </span>
             </a>
-            <div class="ms-auto d-flex align-items-center gap-4">
-                <div class="d-none d-md-flex align-items-center gap-4 me-2">
-                    <a href="#proceso" class="text-decoration-none nav-link-custom">Comercial</a>
-                    <a href="#punto-de-venta-landing" class="text-decoration-none nav-link-custom">Punto de venta</a>
-                    <a href="#hr-tech" class="text-decoration-none nav-link-custom">Obligaciones patronales</a>
+
+            <button class="navbar-toggler border-0" style="color: var(--sl-text);" type="button" data-bs-toggle="collapse" data-bs-target="#slNavbarMenu" aria-label="Menú">
+                <i class="bi bi-list fs-2"></i>
+            </button>
+
+            <div class="collapse navbar-collapse" id="slNavbarMenu">
+                <div class="mx-auto d-flex flex-column flex-lg-row align-items-lg-center gap-3 gap-lg-4 py-3 py-lg-0">
+                    <a href="#ecosistema" class="sl-nav-link">Ecosistema</a>
+                    <a href="#checador" class="sl-nav-link">Checador & Offline</a>
+                    <a href="#patronales" class="sl-nav-link">Obligaciones Patronales</a>
+                    <a href="#seguridad" class="sl-nav-link">Seguridad</a>
                 </div>
-                <a href="{% url 'login' %}" class="btn btn-nav-login">Inicia Sesión</a>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sl-outline btn-sl-nav" data-bs-toggle="modal" data-bs-target="#contactModal">
+                        Asesoría
+                    </button>
+                    <a href="{% url 'login' %}" class="btn btn-sl-primary btn-sl-nav">
+                        Iniciar Sesión
+                    </a>
+                </div>
             </div>
         </div>
     </nav>
 
     <!-- HERO -->
-    <section class="hero" id="hero-section">
-        <!-- Three.js Canvas Container -->
-        <div id="particles-container"></div>
-
-        <div class="container hero-content">
-            <!-- LOGO CONTAINER -->
-            <div id="hero-logo-container" class="mb-1">
-                <div class="d-flex align-items-center justify-content-center flex-column flex-sm-row">
-                    <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite Logo" height="90" class="mb-3 mb-sm-0 me-sm-3">
-                    <span class="fw-bold fs-1" style="letter-spacing: -2px; color: var(--text-main);">Crossover<span style="color:var(--brand-primary)">Suite</span></span>
-                </div>
+    <section class="sl-hero">
+        <canvas id="starlink-orbit-canvas" aria-hidden="true"></canvas>
+        <div class="container sl-hero-content text-center">
+            <div class="sl-kicker">
+                <i class="bi bi-broadcast"></i>
+                <span>Plataforma ERP, Checador Biométrico y Cumplimiento Laboral</span>
             </div>
 
-            <!-- TYPING TEXT CONTAINER -->
-            <h1 class="hero-title mb-5">
-                <span id="typing-text"></span><span id="typing-cursor">|</span>
+            <h1 class="sl-hero-title">
+                Control Total de tu Empresa.<br>
+                <span style="color: var(--brand-primary);">En Línea y Sin Conexión.</span>
             </h1>
-            
-            <!-- HERO BUTTONS (FADE IN LATER) -->
-            <div id="hero-cta">
-                <button type="button" class="btn btn-nav-login btn-lg px-5 py-3 fw-bold shadow-lg" data-bs-toggle="modal" data-bs-target="#contactModal">
-                    Solicitar Asesoría
+
+            <p class="sl-hero-sub">
+                Unifica ventas, punto de venta, e-commerce, almacenes de alto volumen, finanzas,
+                reloj checador facial con modo offline blindado y cumplimiento patronal LFT / REPSE / SUA en una sola suite.
+            </p>
+
+            <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
+                <button type="button" class="btn btn-sl-primary" data-bs-toggle="modal" data-bs-target="#contactModal">
+                    Solicitar Demostración
                 </button>
+                <a href="{% url 'login' %}" class="btn btn-sl-outline">
+                    Acceder al Sistema
+                </a>
             </div>
-        </div>
-    </section>
 
-    <!-- HERRAMIENTAS CORPORATIVAS (CAPACIDADES CORE) -->
-    <section class="tools-section py-5">
-        <div class="container py-5">
-            <div class="text-center mb-5">
-                <span class="fw-bold text-uppercase text-brand" style="font-size: 0.75rem; letter-spacing: 2px; color: var(--brand-primary);">Capacidades Core</span>
-                <h2 class="fw-bold mt-2">Herramientas de Control Total</h2>
-            </div>
-            
-            <div class="row g-5 align-items-start">
-                <!-- Lado Izquierdo: Visualizador del Ecosistema -->
-                <div class="col-lg-5">
-                    <div class="ecosystem-flow shadow-lg">
-                        <div class="fw-bold text-uppercase text-muted mb-4 text-center" style="font-size: 0.7rem; letter-spacing: 1px;">Ecosistema CrossoverSuite</div>
-                        
-                        <div class="sucursal-border">
-                            <div class="sucursal-label">OPERACIÓN POR SUCURSALES</div>
-
-                            <!-- Flujo Visual -->
-                            <div class="flow-step">
-                                <div class="flow-icon bg-crm"><i class="bi bi-person-badge"></i></div>
-                                <div class="step-info"><span class="step-name">CRM & Clientes</span><span class="step-desc">Prospección y Agenda</span></div>
-                            </div>
-                            <div class="line-connector"></div>
-                            <div class="flow-step">
-                                <div class="flow-icon bg-quote"><i class="bi bi-file-earmark-ruled"></i></div>
-                                <div class="step-info"><span class="step-name">Cotización</span><span class="step-desc">Oferta y Versiones</span></div>
-                            </div>
-                            <div class="line-connector"></div>
-                            <div class="flow-step" style="border-color: #e2e8f0; background: var(--bg-light);">
-                                <div class="flow-icon bg-order"><i class="bi bi-cpu-fill"></i></div>
-                                <div class="step-info"><span class="step-name">Pedido Inteligente</span><span class="step-desc">Diagnóstico de Stock</span></div>
-                            </div>
-                            <div class="line-connector"></div>
-                            <div class="flow-step">
-                                <div class="flow-icon bg-mrp"><i class="bi bi-gear-wide-connected"></i></div>
-                                <div class="step-info"><span class="step-name">Compras & Producción</span><span class="step-desc">Abastecimiento Automático</span></div>
-                            </div>
-                            <div class="line-connector"></div>
-                            <div class="flow-step">
-                                <div class="flow-icon bg-inv"><i class="bi bi-box-seam"></i></div>
-                                <div class="step-info"><span class="step-name">Gestión de Inventario</span><span class="step-desc">Entradas y Reservas</span></div>
-                            </div>
-                            <div class="line-connector"></div>
-                            <div class="flow-step">
-                                <div class="flow-icon bg-out"><i class="bi bi-truck"></i></div>
-                                <div class="step-info"><span class="step-name">Orden de Salida</span><span class="step-desc">Surtido y Logística</span></div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="row g-4 sl-metrics-strip text-center">
+                <div class="col-6 col-md-3">
+                    <div class="sl-metric-val">19<span>+</span></div>
+                    <div class="sl-metric-lbl">Módulos Integrados</div>
                 </div>
-
-                <!-- Lado Derecho: Cuadrícula de 6 Tarjetas -->
-                <div class="col-lg-7">
-                    <div class="row g-4">
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-diagram-3"></i></div>
-                                <h5 class="tool-title">Control por Sucursales</h5>
-                                <p class="tool-desc">Administración segmentada de inventarios, ventas y personal por sedes físicas independientes.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-file-earmark-pdf"></i></div>
-                                <h5 class="tool-title">Documentación PDF</h5>
-                                <p class="tool-desc">Generación automática de comprobantes profesionales para cotizaciones, pedidos y recepciones.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-qr-code-scan"></i></div>
-                                <h5 class="tool-title">Trazabilidad Comercial</h5>
-                                <p class="tool-desc">Seguimiento histórico preciso de cada artículo mediante control avanzado de lotes y números de serie.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-shield-lock"></i></div>
-                                <h5 class="tool-title">Roles y Permisos</h5>
-                                <p class="tool-desc">Seguridad granular por usuario, definiendo quién puede ver, crear o aprobar en cada módulo.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-currency-exchange"></i></div>
-                                <h5 class="tool-title">Tipo de Cambio</h5>
-                                <p class="tool-desc">Gestión multimoneda dinámica con tipos de cambio personalizados por operación comercial.</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="tool-card shadow-sm">
-                                <div class="tool-icon"><i class="bi bi-bank"></i></div>
-                                <h5 class="tool-title">Ingresos y Egresos</h5>
-                                <p class="tool-desc">Control riguroso de tesorería y flujos de efectivo vinculados a tus compras y ventas.</p>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-6 col-md-3">
+                    <div class="sl-metric-val">95K<span>+</span></div>
+                    <div class="sl-metric-lbl">Productos sin Latencia</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="sl-metric-val">128<span>-D</span></div>
+                    <div class="sl-metric-lbl">Biometría & Prueba de Vida</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="sl-metric-val">100<span>%</span></div>
+                    <div class="sl-metric-lbl">Respaldo ZIP & Cifrado</div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- FASES DETALLADAS (REUTILIZANDO TU LÓGICA) -->
-    <section id="proceso" class="py-5">
-        <div class="container py-5">
-            <!-- FASE 1 & 2 -->
-            <div class="row g-5 align-items-center mb-5">
-                <div class="col-lg-6">
-                    <div class="phase-number">01</div>
-                    <h3 class="phase-title"><i class="bi bi-people-fill"></i> Prospección y CRM</h3>
-                    <ul class="list-feature">
-                        <li><i class="bi bi-check2-circle"></i> <strong>Clientes:</strong> Datos fiscales y múltiples direcciones de envío.</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Agenda:</strong> Gestión de contactos clave por área.</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Actividades:</strong> Seguimiento productivo para detonar oportunidades.</li>
-                    </ul>
-                </div>
-                <div class="col-lg-6">
-                    <div class="phase-number">02</div>
-                    <h3 class="phase-title"><i class="bi bi-file-earmark-text"></i> Oferta y Cotización</h3>
-                    <ul class="list-feature">
-                        <li><i class="bi bi-check2-circle"></i> <strong>Versiones:</strong> Recotiza sin perder el historial (Recotización).</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Precios:</strong> Listas generales o precios personalizados.</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Aprobación:</strong> Conversión inmediata a pedido tras validación.</li>
-                    </ul>
-                </div>
+    <!-- ECOSISTEMA MODULAR -->
+    <section id="ecosistema" class="sl-section sl-section-alt">
+        <div class="container">
+            <div class="mb-5">
+                <div class="sl-section-kicker">Arquitectura Modular</div>
+                <h2 class="sl-section-title">Todos tus procesos en una sola órbita</h2>
+                <p class="sl-section-lead">
+                    Cada módulo opera conectado en tiempo real con permisos granulares por rol, sucursal y empresa.
+                </p>
             </div>
 
-            <!-- FASE 3: EL CORAZÓN -->
-            <div class="heart-section px-4 px-md-5">
-                <div class="row align-items-center">
-                    <div class="col-lg-7 text-center text-lg-start">
-                        <span class="heart-badge mb-3 d-inline-block">El Corazón del Sistema</span>
-                        <h2 class="fw-bold mb-4">Fase 03: Pedidos e Inteligencia de Stock</h2>
-                        <p class="fs-5 opacity-75 mb-4">El motor de decisión. Al validar un pedido, CrossoverSuite analiza tus almacenes en tiempo real:</p>
-                        <ul class="list-feature text-start">
-                            <li class="text-white"><i class="bi bi-lightning-fill text-warning"></i> <strong>Reservas Automáticas:</strong> Asegura mercancía para tus ventas confirmadas.</li>
-                            <li class="text-white"><i class="bi bi-exclamation-triangle-fill text-danger"></i> <strong>Faltantes en Rojo:</strong> Identifica al instante qué productos requieren compra.</li>
-                            <li class="text-white"><i class="bi bi-diagram-3-fill text-info"></i> <strong>Explosión de Kits:</strong> Valida componentes de productos ensamblados.</li>
+            <div class="row g-4">
+                <!-- 1. COMERCIAL Y ECOMMERCE -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-cart-check"></i> Comercial</div>
+                        <div class="sl-card-icon"><i class="bi bi-shop-window"></i></div>
+                        <h3 class="sl-card-title">Ventas, POS y E-commerce</h3>
+                        <p class="sl-card-desc">
+                            Ciclo comercial completo desde la cotización hasta el corte de caja y pedidos en línea.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Punto de Venta (POS), Sesiones y Cortes Z</span></li>
+                            <li><i class="bi bi-check2"></i><span>Catálogo E-commerce por categorías y subcategorías</span></li>
+                            <li><i class="bi bi-check2"></i><span>Cotizaciones, Pedidos, Salidas y Créditos</span></li>
+                            <li><i class="bi bi-check2"></i><span>Notificaciones automáticas por Bot de Telegram</span></li>
                         </ul>
                     </div>
-                    <div class="col-lg-5 text-center d-none d-lg-block">
-                        <i class="bi bi-cpu display-1 opacity-25"></i>
-                    </div>
                 </div>
-            </div>
 
-            <!-- FASE 4 & 5 -->
-            <div class="row g-5 py-5">
-                <div class="col-lg-6">
-                    <div class="phase-number">04</div>
-                    <h3 class="phase-title"><i class="bi bi-boxes"></i> Abastecimiento (MRP)</h3>
-                    <div class="mb-4">
-                        <h6 class="fw-bold"><i class="bi bi-cart-check me-2"></i> Ruta A: Compras</h6>
-                        <p class="text-muted small">Requisiciones y órdenes de compra con aviso automático de llegada de mercancía.</p>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold"><i class="bi bi-gear-wide-connected me-2"></i> Ruta B: Producción</h6>
-                        <p class="text-muted small">Órdenes de producción, reserva de materia prima y control de calidad integral.</p>
+                <!-- 2. COMPRAS, ALMACENES Y PRODUCCIÓN -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-boxes"></i> Operaciones</div>
+                        <div class="sl-card-icon"><i class="bi bi-hdd-stack"></i></div>
+                        <h3 class="sl-card-title">Almacenes, Compras y Producción</h3>
+                        <p class="sl-card-desc">
+                            Diseñado para operar catálogos masivos con trazabilidad exacta de existencias y costos.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Solicitudes, Órdenes de Compra, Recepciones y Devoluciones</span></li>
+                            <li><i class="bi bi-check2"></i><span>Kardex, Tomas de Inventario y Salidas por Uso</span></li>
+                            <li><i class="bi bi-check2"></i><span>Recetas, Modificadores y Órdenes de Producción</span></li>
+                            <li><i class="bi bi-check2"></i><span>Tests de Calidad y Listas de Precios/Costos</span></li>
+                        </ul>
                     </div>
                 </div>
-                <div class="col-lg-6">
-                    <div class="phase-number">05</div>
-                    <h3 class="phase-title"><i class="bi bi-truck-flatbed"></i> Ejecución y Logística</h3>
-                    <ul class="list-feature">
-                        <li><i class="bi bi-check2-circle"></i> <strong>Orden de Salida (OS):</strong> El paso final de la operación.</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Surtido Maestro:</strong> Registro de guías y lotes/series específicos.</li>
-                        <li><i class="bi bi-check2-circle"></i> <strong>Baja Permanente:</strong> Actualización atómica del stock físico al confirmar envío.</li>
-                    </ul>
+
+                <!-- 3. FINANZAS, COSTEOS Y CENTROS DE COSTOS -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-graph-up-arrow"></i> Finanzas</div>
+                        <div class="sl-card-icon"><i class="bi bi-bank"></i></div>
+                        <h3 class="sl-card-title">Tesorería, Costeos y Contabilidad</h3>
+                        <p class="sl-card-desc">
+                            Control financiero exacto por sucursal, moneda y centro de costos con cierres contables.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Cajas, Bancos, Ingresos, Egresos y Pagos</span></li>
+                            <li><i class="bi bi-check2"></i><span>Costeos de Manufactura, Comercio y Servicios</span></li>
+                            <li><i class="bi bi-check2"></i><span>Centros de Costos y Ciclos de Distribución</span></li>
+                            <li><i class="bi bi-check2"></i><span>Periodos Contables y Tablero de Control</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 4. RELOJ CHECADOR BIOMÉTRICO & KIOSCO -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-person-bounding-box"></i> Nuevo · Biometría</div>
+                        <div class="sl-card-icon"><i class="bi bi-camera-video"></i></div>
+                        <h3 class="sl-card-title">Checador Kiosco y Portal Móvil</h3>
+                        <p class="sl-card-desc">
+                            Checada facial anti-suplantación en dispositivo compartido de oficina o desde el celular del colaborador.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Reconocimiento facial 128-D + Prueba de Vida + GPS</span></li>
+                            <li><i class="bi bi-check2"></i><span>Kiosco de Oficina con reloj analógico/digital y enrolamiento seguro</span></li>
+                            <li><i class="bi bi-check2"></i><span>Modo Offline blindado con cola IndexedDB y modelos locales</span></li>
+                            <li><i class="bi bi-check2"></i><span>Notificaciones flotantes en tiempo real en el portal</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 5. CONTROL DE ASISTENCIAS, AUSENCIAS Y STPS -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-calendar2-check"></i> Nuevo · LFT / STPS</div>
+                        <div class="sl-card-icon"><i class="bi bi-file-earmark-check"></i></div>
+                        <h3 class="sl-card-title">Asistencias, Ausencias y Acuse STPS</h3>
+                        <p class="sl-card-desc">
+                            Analítica diaria, flujo de doble aprobación para ausencias y expedientes listos para inspección.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Dashboard con gráfica Rose, KPIs y desglose por área</span></li>
+                            <li><i class="bi bi-check2"></i><span>Ausencias con doble aprobación (Jefe inmediato + Admin)</span></li>
+                            <li><i class="bi bi-check2"></i><span>Vigencia histórica de turnos y descansos (48h → 40h)</span></li>
+                            <li><i class="bi bi-check2"></i><span>Acuse STPS (Art. 804 LFT) individual y masivo en ZIP</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 6. OBLIGACIONES PATRONALES, REPSE, SUA Y NÓMINAS -->
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="sl-card">
+                        <div class="sl-card-badge"><i class="bi bi-shield-check"></i> Obligaciones Patronales</div>
+                        <div class="sl-card-icon"><i class="bi bi-building-check"></i></div>
+                        <h3 class="sl-card-title">REPSE, SUA, Contratos y Nóminas</h3>
+                        <p class="sl-card-desc">
+                            Automatiza declaraciones informativas, expedientes digitales y conciliación con el SUA.
+                        </p>
+                        <ul class="sl-feature-list">
+                            <li><i class="bi bi-check2"></i><span>Layouts oficiales SISUB Contratos, SISUB Trabajadores e ICSOE</span></li>
+                            <li><i class="bi bi-check2"></i><span>Integrador SUA (Mensual/Bimestral), Reporte SDI y alta masiva</span></li>
+                            <li><i class="bi bi-check2"></i><span>Expediente Digital del empleado y Portales REPSE</span></li>
+                            <li><i class="bi bi-check2"></i><span>Contratos versionados y recordatorios SMTP</span></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- SECCIÓN: PUNTO DE VENTA (POS) & CORTES DE CAJA (ESTILO TICKET FISICO & TIMELINE) -->
-    <section class="py-5 overflow-hidden" id="punto-de-venta-landing" style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); position: relative;">
-        <!-- Elementos decorativos de fondo -->
-        <div style="position: absolute; width: 300px; height: 300px; background: rgba(0, 184, 185, 0.05); filter: blur(80px); top: 10%; left: -50px; border-radius: 50%; pointer-events: none;"></div>
-        <div style="position: absolute; width: 400px; height: 400px; background: rgba(99, 102, 241, 0.05); filter: blur(100px); bottom: 10%; right: -50px; border-radius: 50%; pointer-events: none;"></div>
-
-        <div class="container py-5">
+    <!-- SHOWCASE: CHECADOR OFFLINE -->
+    <section id="checador" class="sl-section">
+        <div class="container">
             <div class="row g-5 align-items-center">
-                
-                <!-- Columna Izquierda: Mockup del Ticket Térmico 3D -->
-                <div class="col-lg-5 d-flex justify-content-center order-2 order-lg-1">
-                    <div class="simulated-ticket-wrapper" style="perspective: 1000px; width: 100%; max-width: 340px;">
-                        <div class="simulated-ticket" style="background: #ffffff; color: #1e293b; padding: 25px 20px; font-family: 'Courier New', Courier, monospace; font-size: 0.75rem; line-height: 1.4; border-radius: 2px; box-shadow: 0 30px 60px -15px rgba(15, 23, 42, 0.2), 0 15px 30px -10px rgba(0, 0, 0, 0.1); transform: rotateY(15deg) rotateX(5deg) rotateZ(-2deg); transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); border-top: 5px dashed #cbd5e1; border-bottom: 5px dashed #cbd5e1; position: relative;">
-                            <!-- Sombra de la base del ticket -->
-                            <div style="position: absolute; top: -5px; left: 0; right: 0; height: 5px; background: radial-gradient(circle, transparent 30%, #cbd5e1 31%); background-size: 8px 10px;"></div>
-                            
-                            <div class="text-center fw-bold" style="letter-spacing: 1px; margin-bottom: 5px;">*** CROSSOVERSUITE ***</div>
-                            <div class="text-center" style="margin-bottom: 12px; font-size: 0.7rem;">SISTEMA DE INVENTARIO Y POS</div>
-                            
-                            <div>FECHA: 2026-07-02 20:15</div>
-                            <div>SESION: #0042 (CERRADA)</div>
-                            <div>CAJERO: CAJA 1</div>
-                            <div>SUCURSAL: MATRIZ SUR</div>
-                            <div style="border-top: 1px dashed #64748b; margin: 8px 0;"></div>
-                            
-                            <div class="fw-bold text-center" style="margin-bottom: 6px;">DESGLOSE POR FORMA DE PAGO</div>
-                            <div class="d-flex justify-content-between"><span>Ventas Efectivo:</span><span>$11,890.00</span></div>
-                            <div class="d-flex justify-content-between"><span>Ventas Tarjeta:</span><span>$5,800.00</span></div>
-                            <div class="d-flex justify-content-between"><span>Ventas Transf:</span><span>$0.00</span></div>
-                            <div class="d-flex justify-content-between fw-bold" style="border-top: 1px dotted #94a3b8; padding-top: 2px;"><span>TOTAL VENTAS:</span><span>$17,690.00</span></div>
-                            <div style="border-top: 1px dashed #64748b; margin: 8px 0;"></div>
-                            
-                            <div class="fw-bold text-center" style="margin-bottom: 6px;">DESGLOSE IMPUESTOS DE VENTAS</div>
-                            <div class="fw-bold">EFECTIVO:</div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>Subtotal:</span><span>$10,250.00</span></div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>IVA:</span><span>$1,640.00</span></div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>Total:</span><span>$11,890.00</span></div>
-                            
-                            <div class="fw-bold" style="margin-top: 4px;">TARJETA:</div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>Subtotal:</span><span>$5,000.00</span></div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>IVA:</span><span>$800.00</span></div>
-                            <div class="d-flex justify-content-between" style="padding-left: 8px;"><span>Total:</span><span>$5,800.00</span></div>
-                            
-                            <div class="fw-bold" style="border-top: 1px dashed #cbd5e1; margin-top: 6px; padding-top: 4px;">CONSOLIDADO:</div>
-                            <div class="d-flex justify-content-between fw-bold" style="padding-left: 8px;"><span>Subtotal:</span><span>$15,250.00</span></div>
-                            <div class="d-flex justify-content-between fw-bold" style="padding-left: 8px;"><span>IVA:</span><span>$2,440.00</span></div>
-                            <div class="d-flex justify-content-between fw-bold" style="padding-left: 8px;"><span>TOTAL GRAL:</span><span>$17,690.00</span></div>
-                            
-                            <div style="border-top: 1px dashed #64748b; margin: 8px 0;"></div>
-                            <div class="text-center fw-bold" style="font-size: 0.8rem; letter-spacing: 2px;">* CAJA CUADRADA *</div>
+                <div class="col-lg-6">
+                    <div class="sl-section-kicker">Operación Ininterrumpida</div>
+                    <h2 class="sl-section-title">Checador Biométrico que nunca se detiene</h2>
+                    <p class="sl-section-lead mb-4">
+                        Tanto en el <strong>Checador Kiosco de Oficina</strong> como en el <strong>Portal del Colaborador</strong>,
+                        si se pierde la conexión a internet el sistema continúa validando rostros localmente,
+                        resguarda la hora real y sincroniza automáticamente al recuperar red.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
+                            <i class="bi bi-wifi-off" style="color: var(--brand-dark);"></i> <span>Cola IndexedDB persistente</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
+                            <i class="bi bi-fingerprint" style="color: var(--brand-dark);"></i> <span>UUID anti-duplicados</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
+                            <i class="bi bi-lock" style="color: var(--brand-dark);"></i> <span>Candado automático en ausencias</span>
                         </div>
                     </div>
                 </div>
-                
-                <!-- Columna Derecha: Propuesta de Valor Comercial (Derecha) -->
-                <div class="col-lg-7 order-1 order-lg-2">
-                    <div class="ps-lg-5">
-                        <span class="badge rounded-pill mb-3 px-3 py-2 text-uppercase fw-bold" style="background: rgba(0, 184, 185, 0.1); color: var(--brand-primary); letter-spacing: 1px; font-size: 0.75rem;">MÓDULO PUNTO DE VENTA (POS)</span>
-                        <h2 class="display-5 fw-bold mt-2 mb-4">Control Absoluto de <span style="color: var(--brand-primary);">Tus Ventas y Cajas</span></h2>
-                        <p class="text-muted fs-5 mb-5">Digitaliza los turnos de venta, concilia cobros físicos contra el sistema de inmediato y optimiza la distribución de ingresos contables sin esfuerzo administrativo.</p>
-                        
-                        <!-- Timeline Premium de Funciones -->
-                        <div class="pos-feature-timeline">
-                            <div class="d-flex gap-4 mb-4 pb-4 border-bottom border-light-subtle">
-                                <div class="timeline-dot-wrapper" style="position: relative;">
-                                    <div class="timeline-icon shadow-sm" style="width: 50px; height: 50px; background: var(--brand-primary); color: white; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 1.25rem;"><i class="bi bi-safe-fill"></i></div>
-                                </div>
-                                <div>
-                                    <h5 class="fw-bold mb-2">Auditoría en Arqueo de Caja</h5>
-                                    <p class="text-muted small mb-0">Cada turno inicia declarando el fondo inicial en efectivo. Al cerrar, el sistema calcula diferencias (sobrantes y faltantes) cruzando las ventas declaradas contra los cobros reales.</p>
-                                </div>
-                            </div>
-
-                            <div class="d-flex gap-4 mb-4 pb-4 border-bottom border-light-subtle">
-                                <div class="timeline-dot-wrapper" style="position: relative;">
-                                    <div class="timeline-icon shadow-sm" style="width: 50px; height: 50px; background: #6366f1; color: white; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 1.25rem;"><i class="bi bi-file-earmark-check-fill"></i></div>
-                                </div>
-                                <div>
-                                    <h5 class="fw-bold mb-2">Impuestos por Forma de Pago</h5>
-                                    <p class="text-muted small mb-0">El ticket de corte calcula de forma independiente y proporcional cuánto corresponde a Subtotal e IVA para cobros en Efectivo, Tarjeta y Transferencia.</p>
-                                </div>
-                            </div>
-
-                            <div class="d-flex gap-4">
-                                <div class="timeline-dot-wrapper" style="position: relative;">
-                                    <div class="timeline-icon shadow-sm" style="width: 50px; height: 50px; background: #10b981; color: white; display: flex; align-items: center; justify-content: center; border-radius: 16px; font-size: 1.25rem;"><i class="bi bi-cpu-fill"></i></div>
-                                </div>
-                                <div>
-                                    <h5 class="fw-bold mb-2">Sincronización de Stock Atómica</h5>
-                                    <p class="text-muted small mb-0">Sin esperas ni procesos por lotes: al confirmar la venta en el POS, el motor de inventario descuenta los artículos del stock del almacén de la sucursal al instante.</p>
-                                </div>
-                            </div>
+                <div class="col-lg-6">
+                    <div class="sl-showcase-panel">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-uppercase fw-bold small" style="letter-spacing: 1.4px; color: var(--brand-dark);">
+                                Especificaciones de Checador
+                            </span>
+                            <span class="badge rounded-pill" style="background: rgba(0, 184, 185, 0.12); color: var(--brand-dark); border: 1px solid rgba(0, 184, 185, 0.35);">
+                                Online / Offline
+                            </span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Motor Biométrico</span>
+                            <span class="sl-spec-val">Vector Facial 128-D + Liveness Local</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Almacenamiento sin Red</span>
+                            <span class="sl-spec-val">Service Worker PWA + IndexedDB</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Seguridad de Reloj</span>
+                            <span class="sl-spec-val">Reloj Monotónico + Auditoría de Sync</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Flujo de Ausencias</span>
+                            <span class="sl-spec-val">1ª Aprobación Jefe → 2ª Admin + Toast</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Privacidad Legal</span>
+                            <span class="sl-spec-val">Aviso Biométrico Art. 9 LFPDPPP</span>
                         </div>
                     </div>
                 </div>
-
             </div>
         </div>
-        
-        <!-- Añadir efecto hover al ticket en CSS inline -->
-        <style>
-            .simulated-ticket-wrapper:hover .simulated-ticket {
-                transform: rotateY(5deg) rotateX(2deg) rotateZ(-1deg) translateY(-10px) !important;
-            }
-        </style>
     </section>
 
-    <!-- SECCIÓN: OBLIGACIONES PATRONALES (DISEÑO PREMIUM DASHBOARD) -->
-    <section class="py-5 overflow-hidden" id="hr-tech" style="background: linear-gradient(180deg, var(--bg-light) 0%, #ffffff 100%);">
-        <div class="container py-5">
+    <!-- SHOWCASE: OBLIGACIONES PATRONALES Y SEGURIDAD -->
+    <section id="patronales" class="sl-section sl-section-alt">
+        <div class="container">
             <div class="row g-5 align-items-center">
-                <!-- Columna Texto: Propuesta de Valor -->
-                <div class="col-lg-5">
-                    <div class="pe-lg-5">
-                        <span class="fw-bold text-uppercase" style="color: var(--brand-primary); letter-spacing: 2px; font-size: 0.75rem;">Compliance & HR-Tech</span>
-                        <h2 class="display-5 fw-bold mt-2 mb-4">Control Inteligente de <span style="color: var(--brand-primary);">Personal y Contratistas</span></h2>
-                        <p class="text-muted fs-5 mb-5">Digitaliza el cumplimiento laboral con una plataforma que unifica tu operación diaria con las exigencias del IMSS y SAT en un solo ecosistema seguro.</p>
-                        
-                        <div class="d-flex align-items-start gap-4 mb-4">
-                            <div class="tool-icon shadow-sm flex-shrink-0" style="background: white; border: 1px solid #e2e8f0;"><i class="bi bi-shield-lock-fill"></i></div>
-                            <div>
-                                <h5 class="fw-bold mb-1">Blindaje REPSE & Compliance</h5>
-                                <p class="text-muted small">Validación automática de vigencias y expedientes digitales para garantizar el cumplimiento de servicios especializados sin errores manuales.</p>
-                            </div>
-                        </div>
-                        
-                        <div class="d-flex align-items-start gap-4 mb-0">
-                            <div class="tool-icon shadow-sm flex-shrink-0" style="background: white; border: 1px solid #e2e8f0;"><i class="bi bi-lightning-charge-fill"></i></div>
-                            <div>
-                                <h5 class="fw-bold mb-1">Automatización de Alto Impacto</h5>
-                                <p class="text-muted small">Procesa en segundos lo que antes tomaba horas. Nuestra integración nativa con SUA y SAT elimina la carga administrativa.</p>
-                            </div>
-                        </div>
-                    </div>
+                <div class="col-lg-6 order-lg-2">
+                    <div id="seguridad" class="sl-section-kicker">Blindaje Legal y de Datos</div>
+                    <h2 class="sl-section-title">Cumplimiento Patronal y Cifrado Empresarial</h2>
+                    <p class="sl-section-lead mb-4">
+                        Protege los datos sensibles de tus colaboradores con cifrado <strong>Fernet (AES-128-CBC + HMAC)</strong> en base de datos,
+                        permisos granulares por acción en cada módulo y respaldos completos en ZIP/CSV de todo tu sistema.
+                    </p>
+                    <button type="button" class="btn btn-sl-primary" data-bs-toggle="modal" data-bs-target="#contactModal">
+                        Hablar con un Asesor
+                    </button>
                 </div>
-                
-                <!-- Columna Visual: Grid de Capacidades -->
-                <div class="col-lg-7">
-                    <div class="row g-4">
-                        <div class="col-md-6">
-                            <!-- Card 1: SUA Inteligente -->
-                            <div class="p-4 bg-white border-0 shadow-lg rounded-5 h-100 d-flex flex-column" style="border-left: 6px solid var(--brand-primary) !important;">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <div class="fw-bold text-dark fs-5">Portal SUA</div>
-                                    <div class="badge bg-danger-subtle text-danger rounded-pill px-3">PDF OCR</div>
-                                </div>
-                                <p class="text-muted small mb-4">Importación masiva de cédulas mensuales y bimestrales con extracción de datos automática.</p>
-                                <ul class="list-unstyled small mb-0 mt-auto">
-                                    <li class="mb-2 d-flex align-items-center"><i class="bi bi-check-lg text-primary me-2"></i> Sincronización de SDIs</li>
-                                    <li class="mb-2 d-flex align-items-center"><i class="bi bi-check-lg text-primary me-2"></i> Auditoría de cuotas patronales</li>
-                                    <li class="d-flex align-items-center"><i class="bi bi-check-lg text-primary me-2"></i> Alta de trabajadores vía NSS</li>
-                                </ul>
-                            </div>
+                <div class="col-lg-6 order-lg-1">
+                    <div class="sl-showcase-panel">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-uppercase fw-bold small" style="letter-spacing: 1.4px; color: var(--brand-dark);">
+                                Arquitectura de Seguridad & Respaldo
+                            </span>
+                            <span class="badge rounded-pill" style="background: #f1f5f9; color: var(--sl-text); border: 1px solid #cbd5e1;">
+                                Multi-Empresa
+                            </span>
                         </div>
-                        <div class="col-md-6">
-                            <!-- Card 2: Reportabilidad -->
-                            <div class="p-4 bg-dark text-white shadow-lg rounded-5 h-100 d-flex flex-column">
-                                <div class="d-flex align-items-center gap-3 mb-3">
-                                    <i class="bi bi-file-earmark-spreadsheet-fill text-success fs-3"></i>
-                                    <h5 class="fw-bold mb-0">Exportación Oficial</h5>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2 mb-3">
-                                    <span class="badge bg-secondary-subtle text-dark border-0">LAYOUT ICSOE</span>
-                                    <span class="badge bg-secondary-subtle text-dark border-0">LAYOUT SISUB</span>
-                                    <span class="badge bg-secondary-subtle text-dark border-0">AUDITORÍA EXCEL</span>
-                                </div>
-                                <div class="mt-auto pt-3 border-top border-secondary">
-                                    <p class="small opacity-75 mb-0">Genera declaraciones informativas en un clic con datos validados.</p>
-                                </div>
-                            </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Datos de Empleados en BD</span>
+                            <span class="sl-spec-val">Cifrado Fernet (Contacto, Bancos, Biometría)</span>
                         </div>
-                        
-                        <div class="col-md-6">
-                            <!-- Card 3: Integración SAT -->
-                            <div class="p-4 bg-white border-0 shadow-lg rounded-5 h-100 d-flex flex-column">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <div class="fw-bold text-dark fs-5">Ecosistema SAT</div>
-                                    <i class="bi bi-cloud-check-fill text-primary fs-3"></i>
-                                </div>
-                                <p class="text-muted small mb-4">Descarga directa desde el Web Service para auditoría de nóminas timbradas.</p>
-                                <div class="p-3 rounded-4 mb-3" style="background: #f8fafc; border: 1px dashed #e2e8f0;">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="bi bi-lock-fill text-primary"></i>
-                                        <span class="fw-bold" style="font-size: 0.7rem;">FIEL CIFRADA (Bancaria)</span>
-                                    </div>
-                                </div>
-                                <ul class="list-unstyled small mb-0 mt-auto">
-                                    <li class="mb-2 d-flex align-items-center"><i class="bi bi-check-lg text-primary me-2"></i> Descarga masiva de XMLs</li>
-                                    <li class="d-flex align-items-center"><i class="bi bi-check-lg text-primary me-2"></i> Conciliación de timbrado</li>
-                                </ul>
-                            </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Control de Acceso</span>
+                            <span class="sl-spec-val">Roles y Permisos Granulares por Acción</span>
                         </div>
-                        
-                        <div class="col-md-6">
-                            <!-- Card 4: Gestión Legal -->
-                            <div class="p-4 bg-white border-0 shadow-lg rounded-5 h-100 d-flex flex-column">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <div class="fw-bold text-dark fs-5">Contratos & Obra</div>
-                                    <i class="bi bi-pencil-square fs-3" style="color: #f97316;"></i>
-                                </div>
-                                <p class="text-muted small mb-3">Control de beneficiarios y centros de trabajo vinculados a proyectos.</p>
-                                <div class="mt-auto">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted fw-bold" style="font-size: 0.65rem;">TRAZABILIDAD</span>
-                                        <span class="fw-bold" style="font-size: 0.65rem; color: #f97316;">85%</span>
-                                    </div>
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar" style="width: 85%; background-color: #f97316;"></div>
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Respaldo Integral</span>
+                            <span class="sl-spec-val">ZIP CSV de los 19 Módulos + Resumen</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Inspección Laboral</span>
+                            <span class="sl-spec-val">Acuse STPS PDF Individual y ZIP Contratista</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Informativas REPSE</span>
+                            <span class="sl-spec-val">SISUB · ICSOE · SUA Mensual y Bimestral</span>
                         </div>
                     </div>
                 </div>
@@ -841,47 +675,55 @@
         </div>
     </section>
 
+    <!-- CTA FINAL -->
+    <section class="sl-section text-center">
+        <div class="container py-3">
+            <div class="sl-section-kicker">Siguiente Nivel Operativo</div>
+            <h2 class="sl-section-title mb-3">Centraliza y escala tu operación empresarial</h2>
+            <p class="sl-section-lead mx-auto mb-4">
+                Centraliza tus sucursales, inventarios, nóminas, checadores biométricos y cumplimiento patronal hoy mismo.
+            </p>
+            <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
+                <button type="button" class="btn btn-sl-primary" data-bs-toggle="modal" data-bs-target="#contactModal">
+                    Solicitar Asesoría
+                </button>
+                <a href="{% url 'login' %}" class="btn btn-sl-outline">
+                    Iniciar Sesión
+                </a>
             </div>
-        </div>
-    </section>
-
-    <!-- FINAL CTA -->
-    <section class="py-5 text-center" style="background: linear-gradient(180deg, #ffffff 0%, var(--bg-light) 100%); border-top: 1px solid #e2e8f0;">
-        <div class="container py-5">
-            <h2 class="fw-extrabold mb-3">Potencia tu operación corporativa</h2>
-            <p class="text-muted mb-5 fs-5 mx-auto" style="max-width: 700px;">¿Problemas con tu proceso actual? Es momento de automatizar. <strong style="color: var(--brand-primary);">CrossoverSuite</strong> no te obliga a cambiar, se adapta a tu forma de trabajar para llevarte al siguiente nivel.</p>
-            <button type="button" class="btn btn-nav-login btn-lg px-5 py-3 fw-bold shadow-lg" data-bs-toggle="modal" data-bs-target="#contactModal">
-                Solicitar Asesoría
-            </button>
         </div>
     </section>
 
     <!-- MODAL DE CONTACTO -->
     <div class="modal fade" id="contactModal" tabindex="-1" aria-labelledby="contactModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4">
-                <div class="modal-header border-0 bg-light p-4 rounded-top-4">
-                    <h5 class="modal-title fw-bold" id="contactModalLabel"><i class="bi bi-envelope-fill text-brand me-2"></i> Enviar Mensaje a Ventas</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content sl-modal-content shadow-lg">
+                <div class="modal-header border-bottom p-4" style="border-color: var(--sl-border) !important;">
+                    <h5 class="modal-title fw-bold" style="color: var(--sl-text);" id="contactModalLabel">
+                        <i class="bi bi-envelope-fill me-2" style="color: var(--brand-primary);"></i>Enviar Mensaje a Ventas
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <p class="text-muted small mb-4">Completa el formulario y un asesor se pondrá en contacto contigo a la brevedad. Tu solicitud será enviada al equipo de <strong>CrossoverSuite</strong></p>
+                    <p class="small mb-4" style="color: var(--sl-muted);">
+                        Completa el formulario y un asesor de <strong style="color: var(--sl-text);">CrossoverSuite</strong> se pondrá en contacto contigo a la brevedad.
+                    </p>
                     <form id="formContactoVentas">
                         {% csrf_token %}
                         <div class="mb-3">
-                            <label for="contactName" class="form-label fw-semibold small">Nombre Completo</label>
-                            <input type="text" class="form-control bg-light border-0" id="contactName" name="Nombre" placeholder="Tu nombre..." required>
+                            <label for="contactName" class="form-label fw-semibold small" style="color: var(--sl-text);">Nombre Completo</label>
+                            <input type="text" class="form-control sl-input" id="contactName" name="Nombre" placeholder="Tu nombre..." required>
                         </div>
                         <div class="mb-3">
-                            <label for="contactEmail" class="form-label fw-semibold small">Correo Electrónico</label>
-                            <input type="email" class="form-control bg-light border-0" id="contactEmail" name="Email" placeholder="nombre@empresa.com" required>
+                            <label for="contactEmail" class="form-label fw-semibold small" style="color: var(--sl-text);">Correo Electrónico</label>
+                            <input type="email" class="form-control sl-input" id="contactEmail" name="Email" placeholder="nombre@empresa.com" required>
                         </div>
                         <div class="mb-3">
-                            <label for="contactMessage" class="form-label fw-semibold small">¿En qué podemos ayudarte?</label>
-                            <textarea class="form-control bg-light border-0" id="contactMessage" name="Mensaje" rows="4" placeholder="Cuéntanos sobre tu proceso..." required></textarea>
+                            <label for="contactMessage" class="form-label fw-semibold small" style="color: var(--sl-text);">¿En qué podemos ayudarte?</label>
+                            <textarea class="form-control sl-input" id="contactMessage" name="Mensaje" rows="4" placeholder="Cuéntanos sobre tu operación..." required></textarea>
                         </div>
                         <div class="d-grid gap-2 pt-2">
-                            <button type="submit" class="btn btn-nav-login py-3" id="btnEnviarContacto">Enviar Solicitud</button>
+                            <button type="submit" class="btn btn-sl-primary py-3" id="btnEnviarContacto">Enviar Solicitud</button>
                         </div>
                     </form>
                 </div>
@@ -889,45 +731,42 @@
         </div>
     </div>
 
-
     <!-- FOOTER -->
-    <footer>
+    <footer class="sl-footer">
         <div class="container">
-            <div class="row align-items-center text-center text-md-start">
-                <div class="col-md-6 mb-3 mb-md-0">
+            <div class="row align-items-center text-center text-md-start g-3">
+                <div class="col-md-6">
                     <div class="d-flex align-items-center justify-content-center justify-content-md-start mb-2">
-                        <img src="/media/logos/Logo.png" class="me-2" height="24">
-                        <span class="fw-bold fs-5 text-white" style="letter-spacing: -1px;">Crossover<span style="color:var(--brand-primary)">Suite</span></span>
+                        <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" class="me-2" height="24">
+                        <span class="fw-bold fs-6" style="letter-spacing: 0.5px; color: var(--sl-text);">
+                            CROSSOVER<span style="color: var(--brand-primary);">SUITE</span>
+                        </span>
                     </div>
-                    <p class="text-muted small mb-0">Gestión Operativa Integral - <a href="mailto:soporte@crossovermx.com" class="text-decoration-none">soporte@crossovermx.com</a></p>
+                    <p class="small mb-0" style="color: var(--sl-muted);">
+                        Gestión Operativa Integral &middot;
+                        <a href="mailto:soporte@crossovermx.com" class="text-decoration-none" style="color: var(--brand-primary);">soporte@crossovermx.com</a>
+                    </p>
                 </div>
                 <div class="col-md-6 text-md-end">
-                    <p class="text-muted small mb-0">© 2026 CrossoverSuite. Todos los derechos reservados.</p>
+                    <p class="small mb-0" style="color: var(--sl-muted);">© 2026 CrossoverSuite. Todos los derechos reservados.</p>
                 </div>
             </div>
         </div>
     </footer>
 
-    <!-- Bootstrap 5 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
     <script>
         document.getElementById('formContactoVentas').addEventListener('submit', function(e) {
             e.preventDefault();
             const btn = document.getElementById('btnEnviarContacto');
             const originalText = btn.innerHTML;
-            
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';
 
-            const formData = new FormData(this);
-            
             fetch('/notificaciones/enviar-mensaje-ventas/', {
                 method: 'POST',
-                body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
+                body: new FormData(this),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })
             .then(r => r.json())
             .then(data => {
@@ -939,8 +778,7 @@
                     alert("Error: " + data.error);
                 }
             })
-            .catch(err => {
-                console.error(err);
+            .catch(() => {
                 alert("Ocurrió un error al enviar el mensaje.");
             })
             .finally(() => {
@@ -949,331 +787,71 @@
             });
         });
 
-        // ==========================================
-        // HERO TYPING & THREE.JS PARTICLES ANIMATION
-        // ==========================================
+        // Fondo orbital sutil estilo Starlink
         (function() {
-            const typingText = "Deja de forzar tu negocio en un sistema.\nElige uno que lo entienda.";
-            const typingTarget = document.getElementById('typing-text');
-            const cursorTarget = document.getElementById('typing-cursor');
-            const particlesContainer = document.getElementById('particles-container');
-            const logoContainer = document.getElementById('hero-logo-container');
-            const ctaContainer = document.getElementById('hero-cta');
+            const canvas = document.getElementById('starlink-orbit-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let width = 0, height = 0, stars = [];
 
-            let charIndex = 0;
-
-            function typeWriter() {
-                if (charIndex < typingText.length) {
-                    if (typingTarget) {
-                        typingTarget.textContent += typingText.charAt(charIndex);
-                    }
-                    charIndex++;
-                    // Velocidad natural de escritura entre 50ms y 80ms
-                    const delay = Math.floor(Math.random() * (80 - 50 + 1)) + 50;
-                    setTimeout(typeWriter, delay);
-                } else {
-                    // Escritura terminada
-                    if (cursorTarget) {
-                        cursorTarget.style.display = 'none';
-                    }
-                    
-                    // 1. Inicializar y mostrar las partículas
-                    initParticles();
-                    if (particlesContainer) {
-                        particlesContainer.style.opacity = '1';
-                    }
-                    
-                    // 2. Mostrar logo con animación fade-in y scale-up (0.8 a 1.0)
-                    if (logoContainer) {
-                        logoContainer.style.opacity = '1';
-                        logoContainer.style.transform = 'scale(1)';
-                    }
-                    
-                    // 3. Mostrar botón de CTA
-                    if (ctaContainer) {
-                        ctaContainer.style.opacity = '1';
-                        ctaContainer.style.transform = 'translateY(0)';
-                    }
-                }
+            function resize() {
+                width = canvas.width = canvas.offsetWidth;
+                height = canvas.height = canvas.offsetHeight;
+                const count = Math.min(90, Math.floor((width * height) / 14000));
+                stars = Array.from({ length: count }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 0.25,
+                    vy: (Math.random() - 0.5) * 0.25,
+                    r: Math.random() * 1.5 + 0.5
+                }));
             }
 
-            // Variables de Three.js para la ola de pastillas en cuadrícula ordenada (Estilo reactivo premium)
-            let scene, camera, renderer, instancedMesh;
-            let boundaryX = 46;
-            let boundaryY = 34;
-            const cols = 48;
-            const rows = 36;
-            const numParticles = cols * rows;
-            const particlesArray = [];
-            
-            const palette = ['#0d6efd', '#6610f2', '#198754', '#fd7e14', '#00b8b9', '#dc3545'];
-            const mouse = new THREE.Vector2(-9999, -9999);
-            const targetMouse = new THREE.Vector3(0, 0, 0); // Apunta al centro por defecto
-            const raycaster = new THREE.Raycaster();
-            const clock = new THREE.Clock();
-
-            // Textura blanca de pastilla de alta definición (256x256)
-            function createPillTexture() {
-                const canvas = document.createElement('canvas');
-                canvas.width = 256;
-                canvas.height = 256;
-                const ctx = canvas.getContext('2d');
-                
-                const w = 110;
-                const h = 160;
-                const r = 55; // Radio para una cápsula más corta y gordita
-                const x = 128 - w / 2;
-                const y = 128 - h / 2;
-                
-                // Resplandor difuminado suave de alta resolución
-                ctx.shadowColor = 'rgba(255, 255, 255, 1.0)';
-                ctx.shadowBlur = 24;
-                
-                ctx.fillStyle = 'rgba(255, 255, 255, 1.0)';
-                ctx.beginPath();
-                ctx.arc(128, y + r, r, Math.PI, 0);
-                ctx.lineTo(128 + r, y + h - r);
-                ctx.arc(128, y + h - r, r, 0, Math.PI);
-                ctx.closePath();
-                ctx.fill();
-                
-                const texture = new THREE.CanvasTexture(canvas);
-                // Configuración de filtrado de alta calidad
-                texture.generateMipmaps = true;
-                texture.minFilter = THREE.LinearMipmapLinearFilter;
-                texture.magFilter = THREE.LinearFilter;
-                texture.anisotropy = 8; // Reduce el aliasing en ángulos oblicuos
-                
-                return texture;
-            }
-
-            function initParticles() {
-                const container = document.getElementById('particles-container');
-                if (!container || !window.THREE) return;
-                
-                const width = container.clientWidth;
-                const height = container.clientHeight;
-                
-                scene = new THREE.Scene();
-                
-                camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
-                camera.position.set(0, 0, 45);
-                camera.lookAt(0, 0, 0);
-                
-                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-                renderer.setSize(width, height);
-                renderer.setPixelRatio(window.devicePixelRatio); // Renderiza a resolución nativa completa sin comprimir
-                container.appendChild(renderer.domElement);
-                
-                // Geometría para pastillas (Relación base más ancha)
-                const geometry = new THREE.PlaneGeometry(0.7, 1.0);
-                const texture = createPillTexture();
-                const material = new THREE.MeshBasicMaterial({
-                    map: texture,
-                    transparent: true,
-                    depthWrite: false
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+                // Arcos orbitales sutiles sobre fondo blanco
+                ctx.strokeStyle = 'rgba(0, 184, 185, 0.14)';
+                ctx.lineWidth = 1;
+                [0.42, 0.62, 0.85].forEach((mult) => {
+                    ctx.beginPath();
+                    ctx.arc(width * 0.5, height * 1.15, Math.max(width, height) * mult, Math.PI, Math.PI * 2);
+                    ctx.stroke();
                 });
-                
-                instancedMesh = new THREE.InstancedMesh(geometry, material, numParticles);
-                scene.add(instancedMesh);
-                
-                const aspect = width / height;
-                boundaryX = 46 * aspect;
-                boundaryY = 34;
-                
-                // Distribución en cuadrícula ordenada y simétrica
-                const spacingX = (boundaryX * 2) / (cols - 1);
-                const spacingY = (boundaryY * 2) / (rows - 1);
 
-                for (let r = 0; r < rows; r++) {
-                    // Intercalamos las filas impares desplazándolas media columna a la derecha
-                    const shiftX = (r % 2 === 1) ? (spacingX * 0.5) : 0;
-                    for (let c = 0; c < cols; c++) {
-                        const x = -boundaryX + c * spacingX + shiftX;
-                        const y = -boundaryY + r * spacingY;
-                        const z = 0;
-                        
-                        const p = {
-                            basePos: new THREE.Vector3(x, y, z),
-                            pos: new THREE.Vector3(x, y, z),
-                            phase: (r * 0.2 + c * 0.3) % (Math.PI * 2),
-                            speed: 1.5 + ((r * 3 + c * 5) % 7) * 0.1
-                        };
-                        
-                        particlesArray.push(p);
-                        instancedMesh.setColorAt(particlesArray.length - 1, new THREE.Color(palette[0]));
-                    }
-                }
-                
-                const heroSection = document.getElementById('hero-section');
-                if (heroSection) {
-                    heroSection.addEventListener('pointermove', onPointerMove);
-                    heroSection.addEventListener('pointerleave', onPointerLeave);
-                }
-                
-                window.addEventListener('resize', onWindowResize);
-                
-                animate();
-            }
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    s.x += s.vx;
+                    s.y += s.vy;
+                    if (s.x < 0) s.x = width;
+                    if (s.x > width) s.x = 0;
+                    if (s.y < 0) s.y = height;
+                    if (s.y > height) s.y = 0;
 
-            function onPointerMove(event) {
-                if (!renderer) return;
-                const rect = renderer.domElement.getBoundingClientRect();
-                mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-                mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-            }
+                    ctx.fillStyle = 'rgba(26, 37, 47, 0.25)';
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
 
-            function onPointerLeave() {
-                mouse.x = -9999;
-                mouse.y = -9999;
-            }
-
-            function onWindowResize() {
-                const container = document.getElementById('particles-container');
-                if (!container || !camera || !renderer) return;
-                
-                const width = container.clientWidth;
-                const height = container.clientHeight;
-                
-                camera.aspect = width / height;
-                camera.updateProjectionMatrix();
-                
-                renderer.setSize(width, height);
-            }
-
-            function animate() {
-                requestAnimationFrame(animate);
-                
-                if (!instancedMesh || !clock) return;
-                
-                const time = clock.getElapsedTime();
-                const dummy = new THREE.Object3D();
-                const dir = new THREE.Vector3();
-                const q = new THREE.Quaternion();
-                
-                // Intersectar rayo del mouse con plano z = 0
-                const intersectionPoint = new THREE.Vector3(0, 0, 0);
-                if (mouse.x > -1000 && raycaster) {
-                    raycaster.setFromCamera(mouse, camera);
-                    const ray = raycaster.ray;
-                    if (Math.abs(ray.direction.z) > 0.0001) {
-                        const t = -ray.origin.z / ray.direction.z;
-                        if (t >= 0) {
-                            intersectionPoint.copy(ray.origin).addScaledVector(ray.direction, t);
+                    for (let j = i + 1; j < stars.length; j++) {
+                        const s2 = stars[j];
+                        const dx = s.x - s2.x;
+                        const dy = s.y - s2.y;
+                        const d = Math.sqrt(dx * dx + dy * dy);
+                        if (d < 130) {
+                            ctx.strokeStyle = `rgba(0, 184, 185, ${0.22 * (1 - d / 130)})`;
+                            ctx.beginPath();
+                            ctx.moveTo(s.x, s.y);
+                            ctx.lineTo(s2.x, s2.y);
+                            ctx.stroke();
                         }
                     }
-                } else {
-                    // Si el puntero no está en la zona, simulamos una trayectoria continua elegante (Lissajous)
-                    // que viaja de manera fluida y suave por toda la pantalla
-                    const bx = (typeof boundaryX === 'number' && !isNaN(boundaryX) && boundaryX > 0) ? boundaryX : 78;
-                    const by = (typeof boundaryY === 'number' && !isNaN(boundaryY) && boundaryY > 0) ? boundaryY : 34;
-                    const radiusX = bx * 0.55;
-                    const radiusY = by * 0.55;
-                    intersectionPoint.x = Math.sin(time * 0.6) * radiusX;
-                    intersectionPoint.y = Math.cos(time * 0.45) * radiusY;
                 }
-                
-                // Interpolación suave (lerp) del targetMouse hacia el punto de intersección
-                // Un factor de 0.06 produce una transición extremadamente fluida, líquida y premium
-                targetMouse.lerp(intersectionPoint, 0.06);
-                
-                // Registro periódico para depuración en la consola del navegador
-                if (Math.random() < 0.003) {
-                    console.log("[Particles System] targetMouse position:", targetMouse.x.toFixed(2), targetMouse.y.toFixed(2), "mouse.x:", mouse.x);
-                }
-                
-                const bgColor = new THREE.Color('#f8fafc');
-                
-                // 1. Calcular color base uniforme que cambia con el tiempo (Estilo respiración)
-                const colorPeriod = 10.0; // 10 segundos por ciclo completo (más rápido)
-                const progress = (time / colorPeriod) % 1.0;
-                const colorVal = progress * palette.length;
-                const idx1 = Math.floor(colorVal);
-                const idx2 = (idx1 + 1) % palette.length;
-                const factor = colorVal - idx1;
-                
-                const color1 = new THREE.Color(palette[idx1]);
-                const color2 = new THREE.Color(palette[idx2]);
-                const activeBaseColor = color1.clone().lerp(color2, factor);
-                
-                for (let i = 0; i < numParticles; i++) {
-                    const p = particlesArray[i];
-                    
-                    p.pos.copy(p.basePos);
-                    
-                    // Vector hacia el puntero/centro
-                    dir.copy(targetMouse).sub(p.pos);
-                    const dist = dir.length();
-                    dir.normalize();
-                    
-                    // Rotar pastilla para que apunte hacia el target
-                    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-                    
-                    // Configuración de la onda de altura (Z positivo hacia la cámara)
-                    let zOffset = 0;
-                    const maxRadius = 38;
-                    const minRadius = 4;
-                    
-                    if (dist < maxRadius) {
-                        zOffset = (1.0 - (dist / maxRadius)) * 6.5;
-                    }
-                    
-                    // Leve ondulación ambiental continua
-                    const ambientWave = Math.sin(time * 1.8 + p.basePos.x * 0.12 + p.basePos.y * 0.12) * 1.2;
-                    p.pos.z = zOffset + ambientWave;
-                    
-                    // Lógica del tamaño tipo "ola circular" (envelope de campana de seno)
-                    let scale = 0;
-                    if (dist >= minRadius && dist <= maxRadius) {
-                        const t = (dist - minRadius) / (maxRadius - minRadius);
-                        scale = Math.sin(t * Math.PI); // Campana perfecta (0 en min, 1 en medio, 0 en max)
-                    }
-                    
-                    // Efecto de respiración: los óvalos visibles oscilan sutilmente
-                    const breathing = 1.0 + 0.16 * Math.sin(time * p.speed + p.phase);
-                    const finalScale = scale * breathing;
-                    
-                    dummy.position.copy(p.pos);
-                    dummy.quaternion.copy(q);
-                    
-                    // Forma tipo pastilla corta y gordita (reducida un 30% en tamaño absoluto)
-                    dummy.scale.set(
-                        finalScale * 1.25 * 0.7, // Ancho (más gordita)
-                        finalScale * 1.0 * 0.7,  // Largo (más corta)
-                        1.0
-                    );
-                    dummy.updateMatrix();
-                    instancedMesh.setMatrixAt(i, dummy.matrix);
-                    
-                    // Lerp del color hacia el fondo (#f8fafc) para transición de desvanecimiento
-                    const finalColor = activeBaseColor.clone().lerp(bgColor, 1.0 - scale);
-                    
-                    // Modulación de intensidad/brillo en sincronía con la respiración local de tamaño
-                    if (scale > 0) {
-                        const intensity = 0.84 + 0.16 * Math.sin(time * p.speed + p.phase);
-                        finalColor.multiplyScalar(intensity);
-                    }
-                    instancedMesh.setColorAt(i, finalColor);
-                }
-                
-                instancedMesh.instanceMatrix.needsUpdate = true;
-                if (instancedMesh.instanceColor) {
-                    instancedMesh.instanceColor.needsUpdate = true;
-                }
-                
-                renderer.render(scene, camera);
+                requestAnimationFrame(draw);
             }
 
-            // Iniciar efecto al cargar la página
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', () => {
-                    if (cursorTarget) cursorTarget.classList.add('blinking-cursor');
-                    setTimeout(typeWriter, 600);
-                });
-            } else {
-                if (cursorTarget) cursorTarget.classList.add('blinking-cursor');
-                setTimeout(typeWriter, 600);
-            }
+            window.addEventListener('resize', resize);
+            resize();
+            draw();
         })();
     </script>
 </body>
