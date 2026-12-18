@@ -39,27 +39,32 @@
             margin: 0;
         }
 
-        /* NAVBAR ESTILO STARLINK (TONO BLANCO SISTEMA) */
-        .sl-navbar {
-            background: rgba(255, 255, 255, 0.88);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border-bottom: 1px solid var(--sl-border);
-            padding: 0.85rem 0;
-            transition: background 0.25s ease;
+        /* NAVBAR FLOTANTE ESMERILADA BLANCA */
+        .sl-navbar-wrap {
+            position: fixed;
+            top: 16px;
+            left: 0;
+            right: 0;
+            z-index: 1040;
+            padding: 0 16px;
+            pointer-events: none;
         }
-        .sl-nav-link {
-            color: var(--sl-subtle) !important;
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 1.4px;
-            text-transform: uppercase;
-            text-decoration: none;
-            transition: color 0.2s ease;
-            white-space: nowrap;
-        }
-        .sl-nav-link:hover {
-            color: var(--brand-primary) !important;
+        .sl-navbar-pill {
+            pointer-events: auto;
+            max-width: 1120px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(18px) saturate(160%);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 12px 32px rgba(26, 37, 47, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            border-radius: 999px;
+            padding: 0.6rem 1.35rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            transition: background 0.25s ease, box-shadow 0.25s ease;
         }
         .btn-sl-primary {
             background: var(--sl-text);
@@ -97,8 +102,20 @@
             background: rgba(0, 184, 185, 0.06);
         }
         .btn-sl-nav {
-            padding: 0.5rem 1.15rem;
+            padding: 0.5rem 1.2rem;
             font-size: 0.72rem;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        @media (max-width: 575.98px) {
+            .sl-navbar-pill {
+                padding: 0.55rem 0.95rem;
+            }
+            .btn-sl-nav {
+                padding: 0.42rem 0.85rem;
+                font-size: 0.66rem;
+                letter-spacing: 0.8px;
+            }
         }
 
         /* HERO ESTILO STARLINK */
@@ -109,7 +126,7 @@
             align-items: center;
             justify-content: center;
             padding: 120px 0 80px;
-            background: radial-gradient(ellipse at 50% 20%, rgba(0, 184, 185, 0.1) 0%, rgba(248, 249, 250, 0.92) 48%, #ffffff 100%);
+            background: #ffffff;
             overflow: hidden;
         }
         #starlink-orbit-canvas {
@@ -178,9 +195,9 @@
             margin-top: 0.25rem;
         }
 
-        /* SECCIONES */
+        /* SECCIONES MINIMALISTAS ESTILO STARLINK */
         .sl-section {
-            padding: 96px 0;
+            padding: 112px 0;
             border-top: 1px solid var(--sl-border);
             background-color: var(--sl-bg);
         }
@@ -188,137 +205,96 @@
             background-color: var(--sl-surface);
         }
         .sl-section-kicker {
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
-            letter-spacing: 2px;
+            letter-spacing: 2.4px;
             text-transform: uppercase;
             color: var(--brand-dark);
-            margin-bottom: 0.6rem;
+            margin-bottom: 0.75rem;
         }
         .sl-section-title {
-            font-size: clamp(1.85rem, 3.4vw, 2.85rem);
+            font-size: clamp(1.9rem, 3.6vw, 3rem);
             font-weight: 800;
-            letter-spacing: -0.025em;
+            letter-spacing: -0.03em;
             text-transform: uppercase;
-            line-height: 1.12;
+            line-height: 1.08;
             color: var(--sl-text);
-            margin-bottom: 1rem;
+            margin-bottom: 1.15rem;
         }
         .sl-section-lead {
             color: var(--sl-muted);
             font-size: 1.02rem;
-            max-width: 680px;
-            line-height: 1.6;
+            max-width: 620px;
+            line-height: 1.65;
+            font-weight: 400;
         }
 
-        /* TARJETAS MODULARES ESTILO STARLINK */
-        .sl-card {
-            background: var(--sl-card);
-            border: 1px solid var(--sl-border);
-            border-radius: 8px;
-            padding: 2rem;
+        /* GRILLA ARQUITECTÓNICA MINIMALISTA */
+        .sl-min-grid {
+            border-top: 1px solid var(--sl-border);
+            border-left: 1px solid var(--sl-border);
+        }
+        .sl-min-cell {
+            padding: 2.5rem 2rem;
+            border-right: 1px solid var(--sl-border);
+            border-bottom: 1px solid var(--sl-border);
+            background: transparent;
             height: 100%;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 4px 16px rgba(26, 37, 47, 0.03);
-            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            transition: background 0.25s ease;
         }
-        .sl-card:hover {
-            transform: translateY(-4px);
-            background: var(--sl-card-hover);
-            border-color: var(--sl-border-strong);
-            box-shadow: 0 18px 38px rgba(26, 37, 47, 0.08), 0 0 0 1px rgba(0, 184, 185, 0.12);
+        .sl-min-cell:hover {
+            background: #ffffff;
         }
-        .sl-card-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.66rem;
+        .sl-min-num {
+            font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 1.4px;
-            text-transform: uppercase;
+            letter-spacing: 2px;
             color: var(--brand-dark);
-            margin-bottom: 1rem;
+            margin-bottom: 1.25rem;
+            display: block;
         }
-        .sl-card-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 6px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(0, 184, 185, 0.1);
-            border: 1px solid rgba(0, 184, 185, 0.28);
-            color: var(--brand-dark);
-            font-size: 1.25rem;
-            margin-bottom: 1.15rem;
-        }
-        .sl-card-title {
-            font-size: 1.2rem;
+        .sl-min-title {
+            font-size: 1.12rem;
             font-weight: 700;
             letter-spacing: -0.01em;
-            margin-bottom: 0.75rem;
+            text-transform: uppercase;
             color: var(--sl-text);
+            margin-bottom: 0.75rem;
         }
-        .sl-card-desc {
+        .sl-min-desc {
             color: var(--sl-muted);
             font-size: 0.9rem;
-            line-height: 1.6;
-            margin-bottom: 1.25rem;
+            line-height: 1.65;
+            margin-bottom: 1.1rem;
         }
-        .sl-feature-list {
-            list-style: none;
-            padding: 0;
-            margin: auto 0 0;
-            border-top: 1px solid var(--sl-border);
-            padding-top: 1rem;
-        }
-        .sl-feature-list li {
-            font-size: 0.82rem;
+        .sl-min-meta {
+            font-size: 0.76rem;
+            font-weight: 600;
+            letter-spacing: 0.6px;
             color: var(--sl-subtle);
-            padding: 0.32rem 0;
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-        }
-        .sl-feature-list li i {
-            color: var(--brand-primary);
-            margin-top: 2px;
-            flex-shrink: 0;
+            text-transform: uppercase;
         }
 
-        /* SPLIT SHOWCASE ESTILO STARLINK */
-        .sl-showcase-panel {
-            background: #ffffff;
-            border: 1px solid var(--sl-border);
-            border-radius: 10px;
-            padding: 2.25rem;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 14px 36px rgba(26, 37, 47, 0.06);
-        }
-        .sl-showcase-panel::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, transparent, var(--brand-primary), transparent);
+        /* ESPECIFICACIONES MINIMALISTAS */
+        .sl-spec-list {
+            border-top: 1px solid var(--sl-border);
         }
         .sl-spec-row {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            padding: 0.75rem 0;
-            border-bottom: 1px solid #f1f5f9;
-            font-size: 0.86rem;
-        }
-        .sl-spec-row:last-child {
-            border-bottom: none;
+            align-items: baseline;
+            gap: 1.5rem;
+            padding: 1.15rem 0;
+            border-bottom: 1px solid var(--sl-border);
+            font-size: 0.9rem;
         }
         .sl-spec-key {
             color: var(--sl-muted);
+            font-size: 0.76rem;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            flex-shrink: 0;
         }
         .sl-spec-val {
             color: var(--sl-text);
@@ -359,38 +335,26 @@
 </head>
 <body>
 
-    <!-- NAVBAR -->
-    <nav class="navbar navbar-expand-lg fixed-top sl-navbar">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center text-decoration-none" href="#">
-                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" height="30" class="me-2">
-                <span class="fw-bold" style="letter-spacing: 0.5px; font-size: 1.05rem; color: var(--sl-text);">
+    <!-- NAVBAR FLOTANTE ESMERILADA -->
+    <header class="sl-navbar-wrap">
+        <nav class="sl-navbar-pill">
+            <a class="d-flex align-items-center text-decoration-none" href="#">
+                <img src="{% static 'img/Logo.png' %}" alt="CrossoverSuite" height="28" class="me-2">
+                <span class="fw-bold" style="letter-spacing: 0.5px; font-size: 1rem; color: var(--sl-text);">
                     CROSSOVER<span style="color: var(--brand-primary);">SUITE</span>
                 </span>
             </a>
 
-            <button class="navbar-toggler border-0" style="color: var(--sl-text);" type="button" data-bs-toggle="collapse" data-bs-target="#slNavbarMenu" aria-label="Menú">
-                <i class="bi bi-list fs-2"></i>
-            </button>
-
-            <div class="collapse navbar-collapse" id="slNavbarMenu">
-                <div class="mx-auto d-flex flex-column flex-lg-row align-items-lg-center gap-3 gap-lg-4 py-3 py-lg-0">
-                    <a href="#ecosistema" class="sl-nav-link">Ecosistema</a>
-                    <a href="#checador" class="sl-nav-link">Checador & Offline</a>
-                    <a href="#patronales" class="sl-nav-link">Obligaciones Patronales</a>
-                    <a href="#seguridad" class="sl-nav-link">Seguridad</a>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-sl-outline btn-sl-nav" data-bs-toggle="modal" data-bs-target="#contactModal">
-                        Asesoría
-                    </button>
-                    <a href="{% url 'login' %}" class="btn btn-sl-primary btn-sl-nav">
-                        Iniciar Sesión
-                    </a>
-                </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sl-outline btn-sl-nav" data-bs-toggle="modal" data-bs-target="#contactModal">
+                    Asesoría
+                </button>
+                <a href="{% url 'login' %}" class="btn btn-sl-primary btn-sl-nav">
+                    Iniciar Sesión
+                </a>
             </div>
-        </div>
-    </nav>
+        </nav>
+    </header>
 
     <!-- HERO -->
     <section class="sl-hero">
@@ -398,7 +362,7 @@
         <div class="container sl-hero-content text-center">
             <div class="sl-kicker">
                 <i class="bi bi-broadcast"></i>
-                <span>Plataforma ERP, Checador Biométrico y Cumplimiento Laboral</span>
+                <span>Plataforma Empresarial, Control de Asistencia y Cumplimiento Laboral</span>
             </div>
 
             <h1 class="sl-hero-title">
@@ -407,8 +371,8 @@
             </h1>
 
             <p class="sl-hero-sub">
-                Unifica ventas, punto de venta, e-commerce, almacenes de alto volumen, finanzas,
-                reloj checador facial con modo offline blindado y cumplimiento patronal LFT / REPSE / SUA en una sola suite.
+                Unifica ventas, punto de venta, tienda en línea, inventarios de alto volumen, finanzas,
+                reloj checador facial continuo y cumplimiento patronal LFT / REPSE / SUA en un solo lugar.
             </p>
 
             <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
@@ -427,196 +391,219 @@
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="sl-metric-val">95K<span>+</span></div>
-                    <div class="sl-metric-lbl">Productos sin Latencia</div>
+                    <div class="sl-metric-lbl">Productos en Catálogo</div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="sl-metric-val">128<span>-D</span></div>
-                    <div class="sl-metric-lbl">Biometría & Prueba de Vida</div>
+                    <div class="sl-metric-val">24<span>/7</span></div>
+                    <div class="sl-metric-lbl">Operación Continua</div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="sl-metric-val">100<span>%</span></div>
-                    <div class="sl-metric-lbl">Respaldo ZIP & Cifrado</div>
+                    <div class="sl-metric-lbl">Respaldo y Privacidad</div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- ECOSISTEMA MODULAR -->
+    <!-- ECOSISTEMA MODULAR (ESTILO MINIMALISTA) -->
     <section id="ecosistema" class="sl-section sl-section-alt">
         <div class="container">
-            <div class="mb-5">
-                <div class="sl-section-kicker">Arquitectura Modular</div>
-                <h2 class="sl-section-title">Todos tus procesos en una sola órbita</h2>
-                <p class="sl-section-lead">
-                    Cada módulo opera conectado en tiempo real con permisos granulares por rol, sucursal y empresa.
-                </p>
+            <div class="row align-items-end mb-5 g-4">
+                <div class="col-lg-7">
+                    <div class="sl-section-kicker">Ecosistema</div>
+                    <h2 class="sl-section-title mb-0">Todos tus módulos en una plataforma</h2>
+                </div>
+                <div class="col-lg-5">
+                    <p class="sl-section-lead mb-0">
+                        Operación conectada en tiempo real con niveles de acceso por puesto, sucursal y empresa.
+                    </p>
+                </div>
             </div>
 
-            <div class="row g-4">
-                <!-- 1. COMERCIAL Y ECOMMERCE -->
+            <div class="row g-0 sl-min-grid">
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-cart-check"></i> Comercial</div>
-                        <div class="sl-card-icon"><i class="bi bi-shop-window"></i></div>
-                        <h3 class="sl-card-title">Ventas, POS y E-commerce</h3>
-                        <p class="sl-card-desc">
-                            Ciclo comercial completo desde la cotización hasta el corte de caja y pedidos en línea.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">01 / COMERCIAL</span>
+                        <h3 class="sl-min-title">Ventas, POS y E-commerce</h3>
+                        <p class="sl-min-desc">
+                            Cotizaciones, pedidos, punto de venta con cortes Z, catálogo e-commerce y alertas automáticas por Telegram.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Punto de Venta (POS), Sesiones y Cortes Z</span></li>
-                            <li><i class="bi bi-check2"></i><span>Catálogo E-commerce por categorías y subcategorías</span></li>
-                            <li><i class="bi bi-check2"></i><span>Cotizaciones, Pedidos, Salidas y Créditos</span></li>
-                            <li><i class="bi bi-check2"></i><span>Notificaciones automáticas por Bot de Telegram</span></li>
-                        </ul>
+                        <div class="sl-min-meta">POS &middot; Créditos &middot; Pedidos</div>
                     </div>
                 </div>
 
-                <!-- 2. COMPRAS, ALMACENES Y PRODUCCIÓN -->
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-boxes"></i> Operaciones</div>
-                        <div class="sl-card-icon"><i class="bi bi-hdd-stack"></i></div>
-                        <h3 class="sl-card-title">Almacenes, Compras y Producción</h3>
-                        <p class="sl-card-desc">
-                            Diseñado para operar catálogos masivos con trazabilidad exacta de existencias y costos.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">02 / OPERACIONES</span>
+                        <h3 class="sl-min-title">Almacenes, Compras y Producción</h3>
+                        <p class="sl-min-desc">
+                            Gestión ágil de grandes catálogos con trazabilidad de existencias, recepciones, recetas, producción y calidad.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Solicitudes, Órdenes de Compra, Recepciones y Devoluciones</span></li>
-                            <li><i class="bi bi-check2"></i><span>Kardex, Tomas de Inventario y Salidas por Uso</span></li>
-                            <li><i class="bi bi-check2"></i><span>Recetas, Modificadores y Órdenes de Producción</span></li>
-                            <li><i class="bi bi-check2"></i><span>Tests de Calidad y Listas de Precios/Costos</span></li>
-                        </ul>
+                        <div class="sl-min-meta">Inventarios &middot; Compras &middot; Calidad</div>
                     </div>
                 </div>
 
-                <!-- 3. FINANZAS, COSTEOS Y CENTROS DE COSTOS -->
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-graph-up-arrow"></i> Finanzas</div>
-                        <div class="sl-card-icon"><i class="bi bi-bank"></i></div>
-                        <h3 class="sl-card-title">Tesorería, Costeos y Contabilidad</h3>
-                        <p class="sl-card-desc">
-                            Control financiero exacto por sucursal, moneda y centro de costos con cierres contables.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">03 / FINANZAS</span>
+                        <h3 class="sl-min-title">Tesorería, Costeos y Contabilidad</h3>
+                        <p class="sl-min-desc">
+                            Cajas, bancos, ingresos, egresos, costeos de manufactura/servicios, centros de costos y periodos contables.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Cajas, Bancos, Ingresos, Egresos y Pagos</span></li>
-                            <li><i class="bi bi-check2"></i><span>Costeos de Manufactura, Comercio y Servicios</span></li>
-                            <li><i class="bi bi-check2"></i><span>Centros de Costos y Ciclos de Distribución</span></li>
-                            <li><i class="bi bi-check2"></i><span>Periodos Contables y Tablero de Control</span></li>
-                        </ul>
+                        <div class="sl-min-meta">Bancos &middot; Costeos &middot; Cierres</div>
                     </div>
                 </div>
 
-                <!-- 4. RELOJ CHECADOR BIOMÉTRICO & KIOSCO -->
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-person-bounding-box"></i> Nuevo · Biometría</div>
-                        <div class="sl-card-icon"><i class="bi bi-camera-video"></i></div>
-                        <h3 class="sl-card-title">Checador Kiosco y Portal Móvil</h3>
-                        <p class="sl-card-desc">
-                            Checada facial anti-suplantación en dispositivo compartido de oficina o desde el celular del colaborador.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">04 / CONTROL DE PERSONAL</span>
+                        <h3 class="sl-min-title">Checador Kiosco y Portal Móvil</h3>
+                        <p class="sl-min-desc">
+                            Registro de asistencia por reconocimiento facial y ubicación en oficina o celular, con operación continua sin internet.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Reconocimiento facial 128-D + Prueba de Vida + GPS</span></li>
-                            <li><i class="bi bi-check2"></i><span>Kiosco de Oficina con reloj analógico/digital y enrolamiento seguro</span></li>
-                            <li><i class="bi bi-check2"></i><span>Modo Offline blindado con cola IndexedDB y modelos locales</span></li>
-                            <li><i class="bi bi-check2"></i><span>Notificaciones flotantes en tiempo real en el portal</span></li>
-                        </ul>
+                        <div class="sl-min-meta">Kiosco &middot; Portal Móvil &middot; Sin Conexión</div>
                     </div>
                 </div>
 
-                <!-- 5. CONTROL DE ASISTENCIAS, AUSENCIAS Y STPS -->
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-calendar2-check"></i> Nuevo · LFT / STPS</div>
-                        <div class="sl-card-icon"><i class="bi bi-file-earmark-check"></i></div>
-                        <h3 class="sl-card-title">Asistencias, Ausencias y Acuse STPS</h3>
-                        <p class="sl-card-desc">
-                            Analítica diaria, flujo de doble aprobación para ausencias y expedientes listos para inspección.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">05 / ASISTENCIAS</span>
+                        <h3 class="sl-min-title">Asistencias, Ausencias y STPS</h3>
+                        <p class="sl-min-desc">
+                            Tablero ejecutivo, solicitudes de ausencia con doble autorización (Jefe + Admin), turnos y Acuse STPS oficial.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Dashboard con gráfica Rose, KPIs y desglose por área</span></li>
-                            <li><i class="bi bi-check2"></i><span>Ausencias con doble aprobación (Jefe inmediato + Admin)</span></li>
-                            <li><i class="bi bi-check2"></i><span>Vigencia histórica de turnos y descansos (48h → 40h)</span></li>
-                            <li><i class="bi bi-check2"></i><span>Acuse STPS (Art. 804 LFT) individual y masivo en ZIP</span></li>
-                        </ul>
+                        <div class="sl-min-meta">Art. 804 LFT &middot; Doble Autorización</div>
                     </div>
                 </div>
 
-                <!-- 6. OBLIGACIONES PATRONALES, REPSE, SUA Y NÓMINAS -->
                 <div class="col-12 col-md-6 col-lg-4">
-                    <div class="sl-card">
-                        <div class="sl-card-badge"><i class="bi bi-shield-check"></i> Obligaciones Patronales</div>
-                        <div class="sl-card-icon"><i class="bi bi-building-check"></i></div>
-                        <h3 class="sl-card-title">REPSE, SUA, Contratos y Nóminas</h3>
-                        <p class="sl-card-desc">
-                            Automatiza declaraciones informativas, expedientes digitales y conciliación con el SUA.
+                    <div class="sl-min-cell">
+                        <span class="sl-min-num">06 / PATRONAL</span>
+                        <h3 class="sl-min-title">REPSE, SUA, Contratos y Nóminas</h3>
+                        <p class="sl-min-desc">
+                            Reportes oficiales SISUB e ICSOE, conciliación SUA mensual y bimestral, expediente digital y contratos.
                         </p>
-                        <ul class="sl-feature-list">
-                            <li><i class="bi bi-check2"></i><span>Layouts oficiales SISUB Contratos, SISUB Trabajadores e ICSOE</span></li>
-                            <li><i class="bi bi-check2"></i><span>Integrador SUA (Mensual/Bimestral), Reporte SDI y alta masiva</span></li>
-                            <li><i class="bi bi-check2"></i><span>Expediente Digital del empleado y Portales REPSE</span></li>
-                            <li><i class="bi bi-check2"></i><span>Contratos versionados y recordatorios SMTP</span></li>
-                        </ul>
+                        <div class="sl-min-meta">SISUB &middot; ICSOE &middot; SUA &middot; Nóminas</div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- SHOWCASE: CHECADOR OFFLINE -->
-    <section id="checador" class="sl-section">
+    <!-- SHOWCASE MINIMALISTA: FLUJO COMERCIAL Y OPERATIVO -->
+    <section id="flujo" class="sl-section">
         <div class="container">
-            <div class="row g-5 align-items-center">
-                <div class="col-lg-6">
-                    <div class="sl-section-kicker">Operación Ininterrumpida</div>
-                    <h2 class="sl-section-title">Checador Biométrico que nunca se detiene</h2>
-                    <p class="sl-section-lead mb-4">
-                        Tanto en el <strong>Checador Kiosco de Oficina</strong> como en el <strong>Portal del Colaborador</strong>,
-                        si se pierde la conexión a internet el sistema continúa validando rostros localmente,
-                        resguarda la hora real y sincroniza automáticamente al recuperar red.
+            <div class="row g-5 align-items-start">
+                <div class="col-lg-5">
+                    <div class="sl-section-kicker">Ciclo Comercial Integral</div>
+                    <h2 class="sl-section-title">De la cotización a la entrega final</h2>
+                    <p class="sl-section-lead">
+                        Cada etapa del negocio opera conectada sin recapturas, asegurando control de costos, disponibilidad de inventario y cumplimiento puntual con el cliente.
                     </p>
-                    <div class="d-flex flex-wrap gap-3">
-                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
-                            <i class="bi bi-wifi-off" style="color: var(--brand-dark);"></i> <span>Cola IndexedDB persistente</span>
+                </div>
+                <div class="col-lg-7">
+                    <div class="sl-spec-list">
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">01 &middot; Cotización</span>
+                            <span class="sl-spec-val">Propuestas comerciales ágiles con precios y márgenes autorizados</span>
                         </div>
-                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
-                            <i class="bi bi-fingerprint" style="color: var(--brand-dark);"></i> <span>UUID anti-duplicados</span>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">02 &middot; Pedido</span>
+                            <span class="sl-spec-val">Confirmación del cliente y reserva automática de compromiso</span>
                         </div>
-                        <div class="d-flex align-items-center gap-2 small" style="color: var(--sl-text);">
-                            <i class="bi bi-lock" style="color: var(--brand-dark);"></i> <span>Candado automático en ausencias</span>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">03 &middot; Compra</span>
+                            <span class="sl-spec-val">Solicitudes, órdenes a proveedores y recepción validada</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">04 &middot; Producción</span>
+                            <span class="sl-spec-val">Órdenes de fabricación, consumo de insumos y control de calidad</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">05 &middot; Almacenes e Inventarios</span>
+                            <span class="sl-spec-val">Existencias en tiempo real, ubicaciones y trazabilidad por sucursal</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">06 &middot; Entrega</span>
+                            <span class="sl-spec-val">Salidas de mercancía, seguimiento de despacho y cierre comercial</span>
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-6">
-                    <div class="sl-showcase-panel">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="text-uppercase fw-bold small" style="letter-spacing: 1.4px; color: var(--brand-dark);">
-                                Especificaciones de Checador
-                            </span>
-                            <span class="badge rounded-pill" style="background: rgba(0, 184, 185, 0.12); color: var(--brand-dark); border: 1px solid rgba(0, 184, 185, 0.35);">
-                                Online / Offline
-                            </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- SHOWCASE MINIMALISTA: E-COMMERCE, POS Y CORTES X/Z -->
+    <section id="ecommerce" class="sl-section sl-section-alt">
+        <div class="container">
+            <div class="row g-5 align-items-start">
+                <div class="col-lg-5">
+                    <div class="sl-section-kicker">Comercio Omnicanal y Caja</div>
+                    <h2 class="sl-section-title">Punto de Venta, E-commerce y Cortes de Caja</h2>
+                    <p class="sl-section-lead">
+                        Centraliza tus ventas en mostrador y tienda en línea con control exacto de inventarios, gestión de pedidos y arqueos de caja auditables.
+                    </p>
+                </div>
+                <div class="col-lg-7">
+                    <div class="sl-spec-list">
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Punto de Venta (POS)</span>
+                            <span class="sl-spec-val">Cobro ágil en mostrador, múltiples formas de pago y emisión de tickets</span>
                         </div>
                         <div class="sl-spec-row">
-                            <span class="sl-spec-key">Motor Biométrico</span>
-                            <span class="sl-spec-val">Vector Facial 128-D + Liveness Local</span>
+                            <span class="sl-spec-key">Cortes de Caja X y Z</span>
+                            <span class="sl-spec-val">Arqueos parciales de turno (Corte X) y cierre diario definitivo (Corte Z)</span>
                         </div>
                         <div class="sl-spec-row">
-                            <span class="sl-spec-key">Almacenamiento sin Red</span>
-                            <span class="sl-spec-val">Service Worker PWA + IndexedDB</span>
+                            <span class="sl-spec-key">Tienda E-commerce</span>
+                            <span class="sl-spec-val">Catálogo en línea por categorías con precios y existencias actualizadas</span>
                         </div>
                         <div class="sl-spec-row">
-                            <span class="sl-spec-key">Seguridad de Reloj</span>
-                            <span class="sl-spec-val">Reloj Monotónico + Auditoría de Sync</span>
+                            <span class="sl-spec-key">Pedidos Omnicanal</span>
+                            <span class="sl-spec-val">Recepción de pedidos web, validación de pago y seguimiento hasta entrega</span>
                         </div>
                         <div class="sl-spec-row">
-                            <span class="sl-spec-key">Flujo de Ausencias</span>
-                            <span class="sl-spec-val">1ª Aprobación Jefe → 2ª Admin + Toast</span>
+                            <span class="sl-spec-key">Control de Inventarios</span>
+                            <span class="sl-spec-val">Descuento automático de existencias sincronizado entre sucursales y tienda</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Tesorería y Cierre</span>
+                            <span class="sl-spec-val">Conciliación de ingresos, créditos a clientes y control de sesiones de caja</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SHOWCASE MINIMALISTA: CHECADOR OFFLINE -->
+    <section id="checador" class="sl-section">
+        <div class="container">
+            <div class="row g-5 align-items-start">
+                <div class="col-lg-5">
+                    <div class="sl-section-kicker">Operación Ininterrumpida</div>
+                    <h2 class="sl-section-title">Checador que nunca se detiene</h2>
+                    <p class="sl-section-lead">
+                        Tanto en el Checador Kiosco como en el Portal del Colaborador, si se pierde la red el sistema valida rostros localmente y sincroniza al reconectar.
+                    </p>
+                </div>
+                <div class="col-lg-7">
+                    <div class="sl-spec-list">
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Identificación Segura</span>
+                            <span class="sl-spec-val">Reconocimiento facial en vivo y validación de ubicación</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Continuidad sin Internet</span>
+                            <span class="sl-spec-val">Resguardo local y sincronización automática al reconectar</span>
+                        </div>
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Gestión de Ausencias</span>
+                            <span class="sl-spec-val">Autorización de Jefe inmediato y Administración</span>
                         </div>
                         <div class="sl-spec-row">
                             <span class="sl-spec-key">Privacidad Legal</span>
-                            <span class="sl-spec-val">Aviso Biométrico Art. 9 LFPDPPP</span>
+                            <span class="sl-spec-val">Consentimiento Biométrico conforme a LFPDPPP</span>
                         </div>
                     </div>
                 </div>
@@ -624,50 +611,41 @@
         </div>
     </section>
 
-    <!-- SHOWCASE: OBLIGACIONES PATRONALES Y SEGURIDAD -->
+    <!-- SHOWCASE MINIMALISTA: OBLIGACIONES PATRONALES Y SEGURIDAD -->
     <section id="patronales" class="sl-section sl-section-alt">
         <div class="container">
-            <div class="row g-5 align-items-center">
-                <div class="col-lg-6 order-lg-2">
+            <div class="row g-5 align-items-start">
+                <div class="col-lg-5">
                     <div id="seguridad" class="sl-section-kicker">Blindaje Legal y de Datos</div>
-                    <h2 class="sl-section-title">Cumplimiento Patronal y Cifrado Empresarial</h2>
+                    <h2 class="sl-section-title">Cumplimiento y protección empresarial</h2>
                     <p class="sl-section-lead mb-4">
-                        Protege los datos sensibles de tus colaboradores con cifrado <strong>Fernet (AES-128-CBC + HMAC)</strong> en base de datos,
-                        permisos granulares por acción en cada módulo y respaldos completos en ZIP/CSV de todo tu sistema.
+                        Resguarda la información sensible de tus colaboradores con protección cifrada, control de accesos por puesto y respaldo completo de tu empresa.
                     </p>
                     <button type="button" class="btn btn-sl-primary" data-bs-toggle="modal" data-bs-target="#contactModal">
                         Hablar con un Asesor
                     </button>
                 </div>
-                <div class="col-lg-6 order-lg-1">
-                    <div class="sl-showcase-panel">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="text-uppercase fw-bold small" style="letter-spacing: 1.4px; color: var(--brand-dark);">
-                                Arquitectura de Seguridad & Respaldo
-                            </span>
-                            <span class="badge rounded-pill" style="background: #f1f5f9; color: var(--sl-text); border: 1px solid #cbd5e1;">
-                                Multi-Empresa
-                            </span>
+                <div class="col-lg-7">
+                    <div class="sl-spec-list">
+                        <div class="sl-spec-row">
+                            <span class="sl-spec-key">Protección de Datos</span>
+                            <span class="sl-spec-val">Información personal y bancaria de empleados cifrada</span>
                         </div>
                         <div class="sl-spec-row">
-                            <span class="sl-spec-key">Datos de Empleados en BD</span>
-                            <span class="sl-spec-val">Cifrado Fernet (Contacto, Bancos, Biometría)</span>
-                        </div>
-                        <div class="sl-spec-row">
-                            <span class="sl-spec-key">Control de Acceso</span>
-                            <span class="sl-spec-val">Roles y Permisos Granulares por Acción</span>
+                            <span class="sl-spec-key">Control de Accesos</span>
+                            <span class="sl-spec-val">Permisos personalizados por módulo y puesto</span>
                         </div>
                         <div class="sl-spec-row">
                             <span class="sl-spec-key">Respaldo Integral</span>
-                            <span class="sl-spec-val">ZIP CSV de los 19 Módulos + Resumen</span>
+                            <span class="sl-spec-val">Descarga completa de toda la empresa en un archivo ZIP</span>
                         </div>
                         <div class="sl-spec-row">
                             <span class="sl-spec-key">Inspección Laboral</span>
-                            <span class="sl-spec-val">Acuse STPS PDF Individual y ZIP Contratista</span>
+                            <span class="sl-spec-val">Acuse STPS en PDF individual y por contratista</span>
                         </div>
                         <div class="sl-spec-row">
                             <span class="sl-spec-key">Informativas REPSE</span>
-                            <span class="sl-spec-val">SISUB · ICSOE · SUA Mensual y Bimestral</span>
+                            <span class="sl-spec-val">SISUB &middot; ICSOE &middot; SUA Mensual y Bimestral</span>
                         </div>
                     </div>
                 </div>
@@ -809,14 +787,6 @@
 
             function draw() {
                 ctx.clearRect(0, 0, width, height);
-                // Arcos orbitales sutiles sobre fondo blanco
-                ctx.strokeStyle = 'rgba(0, 184, 185, 0.14)';
-                ctx.lineWidth = 1;
-                [0.42, 0.62, 0.85].forEach((mult) => {
-                    ctx.beginPath();
-                    ctx.arc(width * 0.5, height * 1.15, Math.max(width, height) * mult, Math.PI, Math.PI * 2);
-                    ctx.stroke();
-                });
 
                 for (let i = 0; i < stars.length; i++) {
                     const s = stars[i];
