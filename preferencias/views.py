@@ -191,101 +191,194 @@ def dashboard_preferencias(request):
     return render(request, 'dashboard_preferencias.html', contexto)
 
 # --- VISTA: EXPORTAR DATOS ZIP/CSV ---
+def _resolver_ruta_empresa_modelo(model):
+    """Encuentra mediante BFS la ruta ORM más corta desde `model` hacia `Empresa`."""
+    from collections import deque
+
+    visitados = {model}
+    cola = deque([(model, [])])
+    while cola:
+        actual, ruta = cola.popleft()
+        if len(ruta) >= 3:
+            continue
+        for f in actual._meta.fields:
+            if not f.is_relation or not f.related_model:
+                continue
+            rel_model = f.related_model
+            if rel_model is Empresa:
+                return '__'.join(ruta + [f.name])
+            if rel_model is User or rel_model in visitados:
+                continue
+            visitados.add(rel_model)
+            cola.append((rel_model, ruta + [f.name]))
+    return None
+
+
 @login_required
 def exportar_datos_zip(request):
     empresa_actual = get_empresa_actual(request)
     if not empresa_actual or not request.user.is_staff:
         return HttpResponse("Acceso denegado", status=403)
 
-    # Definir modelos a exportar (incluyendo tablas de detalle)
-    modelos = [
-        (Producto, "Productos"),
-        (Cliente, "Clientes"),
-        (ContactoCliente, "ContactosClientes"),
-        (Proveedor, "Proveedores"),
-        (Almacen, "Almacenes"),
-        (Sucursal, "Sucursales"),
-        (Categoria, "Categorias"),
-        (Subcategoria, "Subcategorias"),
-        (Moneda, "Monedas"),
-        (Pedido, "Pedidos"),
-        (DetallePedido, "DetallesPedidos"),
-        (OrdenVenta, "OrdenesVenta"),
-        (DetalleOrdenVenta, "DetallesOrdenesVenta"),
-        (OrdenCompra, "OrdenesCompra"),
-        (DetalleCompra, "DetallesOrdenesCompra"),
-        (SolicitudCompra, "SolicitudesCompra"),
-        (DetalleSolicitudCompra, "DetallesSolicitudesCompra"),
-        (Cotizacion, "Cotizaciones"),
-        (DetalleCotizacion, "DetallesCotizaciones"),
-        (Recepcion, "Recepciones"),
-        (DetalleRecepcion, "DetallesRecepciones"),
-        (DetalleRecepcionExtra, "DetallesRecepcionesExtra"),
-        (OrdenProduccion, "OrdenesProduccion"),
-        (DetalleOrdenProduccion, "DetallesOrdenesProduccion"),
-        (Test, "TestsCalidad"),
-        (ItemTest, "ItemsTestsCalidad"),
-        (ResultadoTestOP, "ResultadosTestsOP"),
-        (Actividad, "Actividades"),
-        (Kardex, "Kardex"),
-        (Inventario, "InventarioActual")
-    ]
+    from django.apps import apps
+
+    apps_respaldo = {
+        'core', 'almacenes', 'categorias', 'clientes', 'proveedores',
+        'pedidos', 'ventas', 'compras', 'solicitudcompras', 'cotizaciones',
+        'recepciones', 'produccion', 'actividades', 'tesoreria',
+        'costeos', 'centros_costos', 'recursos_humanos', 'preferencias',
+        'notificaciones',
+    }
+    modelos_excluidos = {'FielContratista', 'UsuarioCorreoSMTP', 'UsuarioTelegram'}
+    campos_sensibles_excluidos = {'telegram_bot_token', 'password', 'descriptor_facial'}
+
+    modelos_ordenados = sorted(
+        (
+            m for m in apps.get_models()
+            if m._meta.app_label in apps_respaldo and m.__name__ not in modelos_excluidos
+        ),
+        key=lambda m: (m._meta.app_label, m.__name__)
+    )
 
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, 'w') as zip_file:
-        for model, name in modelos:
-            # Crear CSV en memoria
+    resumen_rows = []
+    with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_DEFLATED) as zip_file:
+        for model in modelos_ordenados:
+            ruta_empresa = _resolver_ruta_empresa_modelo(model)
+            if not ruta_empresa:
+                continue
+
+            fields = [
+                f for f in model._meta.fields
+                if f.name not in campos_sensibles_excluidos
+            ]
+            headers = [f.attname for f in fields]
+
             csv_buffer = io.StringIO()
             writer = csv.writer(csv_buffer)
-            
-            # Obtener campos del modelo
-            fields = [field.name for field in model._meta.fields]
-            writer.writerow(fields)
-            
-            # Filtrar por empresa
+            writer.writerow(headers)
+
+            count_rows = 0
             try:
-                if 'empresa' in fields:
-                    queryset = model.objects.filter(empresa=empresa_actual)
-                elif 'pedido' in fields:
-                    queryset = model.objects.filter(pedido__empresa=empresa_actual)
-                elif 'orden_venta' in fields:
-                    queryset = model.objects.filter(orden_venta__empresa=empresa_actual)
-                elif 'orden_compra' in fields:
-                    queryset = model.objects.filter(orden_compra__empresa=empresa_actual)
-                elif 'solicitud' in fields:
-                    queryset = model.objects.filter(solicitud__empresa=empresa_actual)
-                elif 'recepcion' in fields:
-                    queryset = model.objects.filter(recepcion__empresa=empresa_actual)
-                elif 'orden_produccion' in fields:
-                    queryset = model.objects.filter(orden_produccion__empresa=empresa_actual)
-                elif 'cliente' in fields:
-                    queryset = model.objects.filter(cliente__empresa=empresa_actual)
-                elif 'test' in fields:
-                    queryset = model.objects.filter(test__empresa=empresa_actual)
-                elif 'detalle_recepcion' in fields:
-                    queryset = model.objects.filter(detalle_recepcion__recepcion__empresa=empresa_actual)
-                elif 'cotizacion' in fields:
-                    queryset = model.objects.filter(cotizacion__empresa=empresa_actual)
-                else:
-                    continue
-            except:
-                continue
-            
-            for obj in queryset:
-                row = []
-                for field in fields:
-                    val = getattr(obj, field)
-                    if hasattr(val, 'id'):
-                        val = val.id
-                    row.append(str(val))
-                writer.writerow(row)
-            
-            zip_file.writestr(f"{name}.csv", csv_buffer.getvalue())
+                queryset = model.objects.filter(**{ruta_empresa: empresa_actual}).order_by('pk')
+                for obj in queryset.iterator(chunk_size=2000):
+                    row = []
+                    for f in fields:
+                        val = getattr(obj, f.attname)
+                        row.append('' if val is None else str(val))
+                    writer.writerow(row)
+                    count_rows += 1
+            except Exception as exc:
+                writer.writerow([f'ERROR AL EXPORTAR: {exc}'])
+
+            arcname = f"{model._meta.app_label}/{model.__name__}.csv"
+            zip_file.writestr(arcname, csv_buffer.getvalue().encode('utf-8-sig'))
+            resumen_rows.append([model._meta.app_label, model.__name__, arcname, count_rows])
+
+        resumen_buf = io.StringIO()
+        resumen_writer = csv.writer(resumen_buf)
+        resumen_writer.writerow(['Modulo', 'Tabla', 'ArchivoCSV', 'Registros'])
+        resumen_writer.writerows(resumen_rows)
+        zip_file.writestr('RESUMEN_RESPALDO.csv', resumen_buf.getvalue().encode('utf-8-sig'))
 
     response = HttpResponse(buffer.getvalue(), content_type='application/zip')
-    filename = f"Backup_{empresa_actual.subdominio}_{timezone.now().strftime('%Y%m%d')}.zip"
+    filename = f"Backup_{empresa_actual.subdominio}_{timezone.now().strftime('%Y%m%d_%H%M')}.zip"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+def _ejecutar_reinicio_transacciones(empresa_actual, request=None):
+    """Elimina todas las transacciones operativas de la empresa en orden de dependencia."""
+    from django.db.models import Q
+    from core.models import Transaccion as TransaccionCore
+    from clientes.models import Credito
+    from tesoreria.models import Ingreso, Egreso, PagoPedido, PagoCompra
+    from recepciones.models import (
+        Recepcion, DetalleRecepcion, DetalleRecepcionExtra,
+        DevolucionRecepcion, DetalleDevolucionRecepcion,
+    )
+    from ventas.models import OrdenVenta, DetalleOrdenVenta, CajaPOS, SesionCajaPOS, CorteZ
+    from compras.models import OrdenCompra, DetalleCompra, HistorialOrdenCompra
+    from pedidos.models import Pedido, DetallePedido, DocumentoPedido
+    from solicitudcompras.models import SolicitudCompra, DetalleSolicitudCompra, HistorialSolicitudCompra
+    from produccion.models import OrdenProduccion, DetalleOrdenProduccion, ResultadoTestOP
+    from cotizaciones.models import Cotizacion, DetalleCotizacion
+    from almacenes.models import (
+        Kardex, Inventario, TomaInventario, DetalleTomaInventario,
+        SalidaPorUso, DetalleSalidaPorUso,
+    )
+    from actividades.models import Actividad
+    from notificaciones.models import Notificacion
+    from recursos_humanos.models import (
+        AsistenciaEmpleado, SolicitudCambioAsistencia, AusenciaEmpleado,
+        Nomina, ImportacionSUA, SolicitudDescargaSAT,
+    )
+    from centros_costos.models import (
+        DetalleEjecucionCiclo, EjecucionCicloDistribucion, PeriodoContable,
+    )
+
+    # 1. Tesorería y Créditos
+    Ingreso.objects.filter(empresa=empresa_actual).delete()
+    Egreso.objects.filter(empresa=empresa_actual).delete()
+    PagoPedido.objects.filter(empresa=empresa_actual).delete()
+    PagoCompra.objects.filter(empresa=empresa_actual).delete()
+    Credito.objects.filter(empresa=empresa_actual).delete()
+
+    # 2. Detalles y Movimientos de Inventario / Operaciones
+    DetalleDevolucionRecepcion.objects.filter(devolucion__empresa=empresa_actual).delete()
+    DevolucionRecepcion.objects.filter(empresa=empresa_actual).delete()
+    DetalleRecepcionExtra.objects.filter(
+        Q(producto__empresa=empresa_actual) | Q(detalle_recepcion__recepcion__empresa=empresa_actual)
+    ).delete()
+    DetalleRecepcion.objects.filter(recepcion__empresa=empresa_actual).delete()
+    DetalleOrdenVenta.objects.filter(orden_venta__empresa=empresa_actual).delete()
+    HistorialOrdenCompra.objects.filter(orden_compra__empresa=empresa_actual).delete()
+    DetalleCompra.objects.filter(orden_compra__empresa=empresa_actual).delete()
+    DocumentoPedido.objects.filter(empresa=empresa_actual).delete()
+    DetallePedido.objects.filter(pedido__empresa=empresa_actual).delete()
+    HistorialSolicitudCompra.objects.filter(solicitud__empresa=empresa_actual).delete()
+    DetalleSolicitudCompra.objects.filter(solicitud__empresa=empresa_actual).delete()
+    DetalleOrdenProduccion.objects.filter(orden_produccion__empresa=empresa_actual).delete()
+    ResultadoTestOP.objects.filter(orden_produccion__empresa=empresa_actual).delete()
+    DetalleCotizacion.objects.filter(cotizacion__empresa=empresa_actual).delete()
+    Kardex.objects.filter(empresa=empresa_actual).delete()
+    DetalleTomaInventario.objects.filter(toma_inventario__empresa=empresa_actual).delete()
+    TomaInventario.objects.filter(empresa=empresa_actual).delete()
+    DetalleSalidaPorUso.objects.filter(salida__empresa=empresa_actual).delete()
+    SalidaPorUso.objects.filter(empresa=empresa_actual).delete()
+
+    # 3. Cabeceras y Cortes de Caja
+    Recepcion.objects.filter(empresa=empresa_actual).delete()
+    OrdenCompra.objects.filter(empresa=empresa_actual).delete()
+    SolicitudCompra.objects.filter(empresa=empresa_actual).delete()
+    OrdenVenta.objects.filter(empresa=empresa_actual).delete()
+    OrdenProduccion.objects.filter(empresa=empresa_actual).delete()
+    Pedido.objects.filter(empresa=empresa_actual).delete()
+    SesionCajaPOS.objects.filter(caja_pos__empresa=empresa_actual).delete()
+    CorteZ.objects.filter(empresa=empresa_actual).delete()
+    CajaPOS.objects.filter(empresa=empresa_actual).update(estado='cerrada')
+    if request is not None and 'sesion_caja_id' in request.session:
+        del request.session['sesion_caja_id']
+    Cotizacion.objects.filter(empresa=empresa_actual).delete()
+    TransaccionCore.objects.filter(empresa=empresa_actual).delete()
+    Actividad.objects.filter(empresa=empresa_actual).delete()
+
+    # 4. Transacciones de Recursos Humanos (Asistencias, Ausencias, Nóminas, SUA, SAT)
+    SolicitudCambioAsistencia.objects.filter(empresa=empresa_actual).delete()
+    AsistenciaEmpleado.objects.filter(empresa=empresa_actual).delete()
+    AusenciaEmpleado.objects.filter(empresa=empresa_actual).delete()
+    Nomina.objects.filter(empresa=empresa_actual).delete()
+    ImportacionSUA.objects.filter(empresa=empresa_actual).delete()
+    SolicitudDescargaSAT.objects.filter(empresa=empresa_actual).delete()
+
+    # 5. Transacciones de Centros de Costos y Notificaciones
+    DetalleEjecucionCiclo.objects.filter(ejecucion__empresa=empresa_actual).delete()
+    EjecucionCicloDistribucion.objects.filter(empresa=empresa_actual).delete()
+    PeriodoContable.objects.filter(empresa=empresa_actual).delete()
+    Notificacion.objects.filter(empresa=empresa_actual).delete()
+
+    # 6. Resetear stock en inventario
+    Inventario.objects.filter(empresa=empresa_actual).update(cantidad=0, reservado=0)
+
 
 # --- VISTA: REINICIAR TRANSACCIONES (AJAX) ---
 @login_required
@@ -297,55 +390,12 @@ def reiniciar_transacciones_ajax(request):
 
     if request.method == 'POST':
         try:
-            # Borrar transacciones en orden de dependencia (Hijos primero para evitar PROTECT)
-            
-            # 1. Tesorería y Créditos
-            Ingreso.objects.filter(empresa=empresa_actual).delete()
-            Egreso.objects.filter(empresa=empresa_actual).delete()
-            PagoPedido.objects.filter(empresa=empresa_actual).delete()
-            PagoCompra.objects.filter(empresa=empresa_actual).delete()
-            Credito.objects.filter(empresa=empresa_actual).delete()
-            
-            # 2. Detalles y Movimientos
-            DetalleRecepcionExtra.objects.filter(
-                Q(producto__empresa=empresa_actual) | Q(detalle_recepcion__recepcion__empresa=empresa_actual)
-            ).delete()
-            DetalleRecepcion.objects.filter(recepcion__empresa=empresa_actual).delete()
-            DetalleOrdenVenta.objects.filter(orden_venta__empresa=empresa_actual).delete()
-            DetalleCompra.objects.filter(orden_compra__empresa=empresa_actual).delete()
-            DetallePedido.objects.filter(pedido__empresa=empresa_actual).delete()
-            DetalleSolicitudCompra.objects.filter(solicitud__empresa=empresa_actual).delete()
-            DetalleOrdenProduccion.objects.filter(orden_produccion__empresa=empresa_actual).delete()
-            ResultadoTestOP.objects.filter(orden_produccion__empresa=empresa_actual).delete()
-            DetalleCotizacion.objects.filter(cotizacion__empresa=empresa_actual).delete()
-            Kardex.objects.filter(empresa=empresa_actual).delete()
-            from almacenes.models import TomaInventario, DetalleTomaInventario
-            DetalleTomaInventario.objects.filter(toma_inventario__empresa=empresa_actual).delete()
-            TomaInventario.objects.filter(empresa=empresa_actual).delete()
-            
-            # 3. Cabeceras y Cortes de Caja
-            Recepcion.objects.filter(empresa=empresa_actual).delete()
-            OrdenCompra.objects.filter(empresa=empresa_actual).delete()
-            SolicitudCompra.objects.filter(empresa=empresa_actual).delete()
-            OrdenVenta.objects.filter(empresa=empresa_actual).delete()
-            OrdenProduccion.objects.filter(empresa=empresa_actual).delete()
-            Pedido.objects.filter(empresa=empresa_actual).delete()
-            SesionCajaPOS.objects.filter(caja_pos__empresa=empresa_actual).delete()
-            CorteZ.objects.filter(empresa=empresa_actual).delete()
-            CajaPOS.objects.filter(empresa=empresa_actual).update(estado='cerrada')
-            if 'sesion_caja_id' in request.session:
-                del request.session['sesion_caja_id']
-            Cotizacion.objects.filter(empresa=empresa_actual).delete()
-            TransaccionCore.objects.filter(empresa=empresa_actual).delete()
-            Actividad.objects.filter(empresa=empresa_actual).delete()
-            
-            # Resetear stock en inventario
-            Inventario.objects.filter(empresa=empresa_actual).update(cantidad=0, reservado=0)
-            
+            _ejecutar_reinicio_transacciones(empresa_actual, request=request)
             return JsonResponse({'success': True, 'message': 'Transacciones reiniciadas correctamente.'})
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
     return JsonResponse({'success': False, 'error': 'Método no permitido'})
+
 
 # --- VISTA: REINICIAR CATÁLOGOS (AJAX) ---
 @login_required
@@ -357,28 +407,84 @@ def reiniciar_catalogos_ajax(request):
 
     if request.method == 'POST':
         try:
-            # Primero transacciones por integridad (aunque cascade debería manejarlo)
-            reiniciar_transacciones_ajax(request)
-            
-            # Borrar catálogos en orden de dependencia (PROTECT)
+            from core.models import (
+                Producto, DetalleReceta, ModificadorProducto,
+                CodigoBarrasAdicional, ConversionUnidad,
+            )
+            from clientes.models import Cliente
+            from proveedores.models import Proveedor, SucursalProveedor, MapeoProductoProveedor
+            from almacenes.models import Almacen, Inventario
+            from produccion.models import Test
+            from categorias.models import Categoria, Subcategoria, ListaPrecioCosto
+            from tesoreria.models import CajaBanco
+            from ventas.models import CajaPOS
+            from costeos.models import Costeo
+            from centros_costos.models import (
+                SegmentoCicloDistribucion, CicloDistribucion, CentroCosto, ClaseCosto,
+            )
+            from recursos_humanos.models import (
+                Contrato, Empleado, Contratista, Beneficiario, DocumentacionBeneficiario,
+                ProveedorRH, DocumentacionProveedor, ExpedienteDigitalEmpleado,
+                DocumentoRequeridoEmpleado, VigenciaJornadaLaboral, TipoTurno,
+                ConfiguracionJornadaLaboral, FielContratista, ContratistaCorreoSMTP,
+                ContratistaRegistroPatronal,
+            )
+
+            # 1. Primero transacciones por integridad (PROTECT)
+            _ejecutar_reinicio_transacciones(empresa_actual, request=request)
+
+            # 2. Costeos y Centros de Costos
+            Costeo.objects.filter(empresa=empresa_actual).delete()
+            SegmentoCicloDistribucion.objects.filter(ciclo__empresa=empresa_actual).delete()
+            CicloDistribucion.objects.filter(empresa=empresa_actual).delete()
+            CentroCosto.objects.filter(empresa=empresa_actual).delete()
+            ClaseCosto.objects.filter(empresa=empresa_actual).delete()
+
+            # 3. Productos, Inventario, Clientes y Proveedores
+            Inventario.objects.filter(empresa=empresa_actual).delete()
             DetalleReceta.objects.filter(producto_padre__empresa=empresa_actual).delete()
+            ModificadorProducto.objects.filter(empresa=empresa_actual).delete()
+            CodigoBarrasAdicional.objects.filter(producto__empresa=empresa_actual).delete()
+            ConversionUnidad.objects.filter(empresa=empresa_actual).delete()
+            MapeoProductoProveedor.objects.filter(empresa=empresa_actual).delete()
+            SucursalProveedor.objects.filter(proveedor__empresa=empresa_actual).delete()
 
             Producto.objects.filter(empresa=empresa_actual).delete()
             Cliente.objects.filter(empresa=empresa_actual).delete()
             Proveedor.objects.filter(empresa=empresa_actual).delete()
 
-            # --- Recursos Humanos ---
+            # 4. Recursos Humanos (Catálogos y usuarios exclusivos de empleados)
+            ExpedienteDigitalEmpleado.objects.filter(empresa=empresa_actual).delete()
+            DocumentoRequeridoEmpleado.objects.filter(empresa=empresa_actual).delete()
+            DocumentacionBeneficiario.objects.filter(empresa=empresa_actual).delete()
+            DocumentacionProveedor.objects.filter(empresa=empresa_actual).delete()
             Contrato.objects.filter(empresa=empresa_actual).delete()
+            emp_user_ids = list(
+                Empleado.objects.filter(empresa=empresa_actual, usuario__isnull=False)
+                .values_list('usuario_id', flat=True)
+            )
             Empleado.objects.filter(empresa=empresa_actual).delete()
-            Contratista.objects.filter(empresa=empresa_actual).delete()
+            if emp_user_ids:
+                User.objects.filter(id__in=emp_user_ids, is_staff=False, is_superuser=False).delete()
+            ProveedorRH.objects.filter(empresa=empresa_actual).delete()
             Beneficiario.objects.filter(empresa=empresa_actual).delete()
-            ImportacionSUA.objects.filter(empresa=empresa_actual).delete()
+            FielContratista.objects.filter(contratista__empresa=empresa_actual).delete()
+            ContratistaCorreoSMTP.objects.filter(contratista__empresa=empresa_actual).delete()
+            ContratistaRegistroPatronal.objects.filter(contratista__empresa=empresa_actual).delete()
+            Contratista.objects.filter(empresa=empresa_actual).delete()
+            VigenciaJornadaLaboral.objects.filter(empresa=empresa_actual).delete()
+            TipoTurno.objects.filter(empresa=empresa_actual).delete()
+            ConfiguracionJornadaLaboral.objects.filter(empresa=empresa_actual).delete()
 
+            # 5. Almacenes, Tests, Categorías, Listas y Cajas
             Almacen.objects.filter(empresa=empresa_actual).delete()
-            Test.objects.filter(empresa=empresa_actual).delete() # Tests de Calidad
+            Test.objects.filter(empresa=empresa_actual).delete()
             Categoria.objects.filter(empresa=empresa_actual).delete()
             Subcategoria.objects.filter(empresa=empresa_actual).delete()
-            ListaPrecioCosto.objects.filter(empresa=empresa_actual).delete()            
+            ListaPrecioCosto.objects.filter(empresa=empresa_actual).delete()
+            CajaPOS.objects.filter(empresa=empresa_actual).delete()
+            CajaBanco.objects.filter(empresa=empresa_actual).delete()
+
             return JsonResponse({'success': True, 'message': 'Catálogos reiniciados correctamente.'})
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})

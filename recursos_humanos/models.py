@@ -6,6 +6,7 @@ from panel.models import Empresa
 from django.core.files.storage import FileSystemStorage
 from django.conf import settings
 import os
+from .encryption import EncryptedJSONField, EncryptedTextField
 
 protected_storage = FileSystemStorage(location=str(settings.BASE_DIR / 'protected_media'))
 
@@ -94,7 +95,7 @@ class Empleado(models.Model):
     curp = models.CharField(max_length=18, default="", verbose_name="CURP")
     rfc = models.CharField(max_length=13, default="", verbose_name="RFC")
     nss = models.CharField(max_length=11, default="", verbose_name="NSS")
-    id_oficial = models.CharField(max_length=50, blank=True, null=True, verbose_name="ID Oficial (INE/Pasaporte)")
+    id_oficial = EncryptedTextField(blank=True, null=True, verbose_name="ID Oficial (INE/Pasaporte)")
     
     nombre = models.CharField(max_length=100, default="", verbose_name="Nombre(s)")
     apellido_paterno = models.CharField(max_length=100, default="", verbose_name="Apellido Paterno")
@@ -105,18 +106,18 @@ class Empleado(models.Model):
     nacionalidad = models.CharField(max_length=100, default="Mexicana", verbose_name="Nacionalidad")
     estado_civil = models.CharField(max_length=20, choices=ESTADO_CIVIL_CHOICES, default='soltero', verbose_name="Estado Civil")
     
-    correo_personal = models.EmailField(default="", verbose_name="Correo Personal")
-    telefono_movil = models.CharField(max_length=20, default="", verbose_name="Teléfono Móvil")
-    telefono_fijo = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono Fijo")
-    
+    correo_personal = EncryptedTextField(default="", blank=True, verbose_name="Correo Personal")
+    telefono_movil = EncryptedTextField(default="", blank=True, verbose_name="Teléfono Móvil")
+    telefono_fijo = EncryptedTextField(blank=True, null=True, verbose_name="Teléfono Fijo")
+
     # Domicilio
-    calle = models.CharField(max_length=200, blank=True, null=True, verbose_name="Calle")
-    num_ext = models.CharField(max_length=50, blank=True, null=True, verbose_name="Número Exterior")
-    num_int = models.CharField(max_length=50, blank=True, null=True, verbose_name="Número Interior")
-    colonia = models.CharField(max_length=150, blank=True, null=True, verbose_name="Colonia")
-    cp = models.CharField(max_length=255, blank=True, null=True, verbose_name="Código Postal")
-    ciudad = models.CharField(max_length=150, blank=True, null=True, verbose_name="Ciudad")
-    estado_dir = models.CharField(max_length=100, blank=True, null=True, verbose_name="Estado")
+    calle = EncryptedTextField(blank=True, null=True, verbose_name="Calle")
+    num_ext = EncryptedTextField(blank=True, null=True, verbose_name="Número Exterior")
+    num_int = EncryptedTextField(blank=True, null=True, verbose_name="Número Interior")
+    colonia = EncryptedTextField(blank=True, null=True, verbose_name="Colonia")
+    cp = EncryptedTextField(blank=True, null=True, verbose_name="Código Postal")
+    ciudad = EncryptedTextField(blank=True, null=True, verbose_name="Ciudad")
+    estado_dir = EncryptedTextField(blank=True, null=True, verbose_name="Estado")
 
     # 2. DATOS DE CONTROL Y ESTADO
     fecha_registro = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Registro")
@@ -164,19 +165,19 @@ class Empleado(models.Model):
 
     # 5. BENEFICIOS
     registro_patronal = models.CharField(max_length=50, blank=True, null=True, verbose_name="Registro Patronal IMSS")
-    num_infonavit = models.CharField(max_length=50, blank=True, null=True, verbose_name="Número Infonavit")
-    num_fonacot = models.CharField(max_length=50, blank=True, null=True, verbose_name="Número FONACOT")
+    num_infonavit = EncryptedTextField(blank=True, null=True, verbose_name="Número Infonavit")
+    num_fonacot = EncryptedTextField(blank=True, null=True, verbose_name="Número FONACOT")
     fondo_ahorro = models.BooleanField(default=False, verbose_name="Fondo de Ahorro")
     porcentaje_fondo = models.DecimalField(max_digits=5, decimal_places=2, default=0, verbose_name="Porcentaje Fondo")
     caja_ahorro = models.BooleanField(default=False, verbose_name="Caja de Ahorro")
 
     # 6. DATOS BANCARIOS
     banco_nombre = models.CharField(max_length=100, blank=True, null=True, verbose_name="Banco")
-    clabe = models.CharField(max_length=18, blank=True, null=True, verbose_name="CLABE")
-    num_cuenta = models.CharField(max_length=20, blank=True, null=True, verbose_name="Número de Cuenta")
+    clabe = EncryptedTextField(blank=True, null=True, verbose_name="CLABE")
+    num_cuenta = EncryptedTextField(blank=True, null=True, verbose_name="Número de Cuenta")
     tipo_cuenta = models.CharField(max_length=20, choices=TIPO_CUENTA_CHOICES, default='tarjeta', verbose_name="Tipo de Cuenta")
     tarjeta_nomina = models.BooleanField(default=False, verbose_name="Tarjeta de Nómina")
-    num_tarjeta = models.CharField(max_length=20, blank=True, null=True, verbose_name="Número de Tarjeta")
+    num_tarjeta = EncryptedTextField(blank=True, null=True, verbose_name="Número de Tarjeta")
 
     # 7. DISPOSITIVO VINCULADO (CHECADOR)
     dispositivo_token = models.CharField(max_length=64, blank=True, null=True, verbose_name="Token de Dispositivo Vinculado")
@@ -190,7 +191,7 @@ class Empleado(models.Model):
         null=True,
         verbose_name="Foto Facial de Referencia"
     )
-    descriptor_facial = models.JSONField(
+    descriptor_facial = EncryptedJSONField(
         blank=True,
         null=True,
         verbose_name="Descriptor Facial (128-D)"
