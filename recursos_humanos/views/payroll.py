@@ -272,6 +272,84 @@ def importar_nomina_ajax(request):
         return JsonResponse({'success': True, 'message': f'Se importaron {count} registros.'})
     except Exception as e: return JsonResponse({'success': False, 'error': str(e)})
 
+
+@login_required(login_url='/login/')
+@require_hr_permission('nomina', 'importador')
+def descargar_plantilla_nomina(request):
+    """Genera y descarga la plantilla Excel oficial compatible con importar_nomina_ajax."""
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Plantilla_Nominas"
+
+    headers = [
+        "Periodo",
+        "Uso CFDI",
+        "UUID",
+        "Tipo nomina",
+        "Serie",
+        "Folio",
+        "Fecha pago",
+        "RFC receptor",
+        "CURP",
+        "No Seguro social",
+        "Razon receptor",
+        "RFC emisor",
+        "Salario diario integrado",
+        "Salario base cot apor",
+        "001/P001/Gravado/SUELDO",
+        "Estado",
+    ]
+
+    fill_header = PatternFill(start_color="00B8B9", end_color="00B8B9", fill_type="solid")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    align_center = Alignment(horizontal="center", vertical="center")
+    border_thin = Border(
+        left=Side(style='thin', color="CCCCCC"),
+        right=Side(style='thin', color="CCCCCC"),
+        top=Side(style='thin', color="CCCCCC"),
+        bottom=Side(style='thin', color="CCCCCC"),
+    )
+
+    ws.row_dimensions[1].height = 26
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.fill = fill_header
+        cell.font = font_header
+        cell.alignment = align_center
+        cell.border = border_thin
+        col_letter = openpyxl.utils.get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = max(len(header) + 6, 16)
+
+    sample_row = [
+        "2026-01 Q1",
+        "CN01",
+        "00000000-0000-0000-0000-000000000001",
+        "O",
+        "NOM",
+        "1001",
+        "2026-01-15",
+        "HELC900101ABC",
+        "HELC900101HDFRRL01",
+        "12345678901",
+        "HERNANDEZ LOPEZ CARLOS",
+        "EEM010101AAA",
+        "450.00",
+        "450.00",
+        "6750.00",
+        "vigente",
+    ]
+    ws.row_dimensions[2].height = 20
+    for col_idx, val in enumerate(sample_row, 1):
+        cell = ws.cell(row=2, column=col_idx, value=val)
+        cell.border = border_thin
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="Plantilla_Importador_Nominas.xlsx"'
+    wb.save(response)
+    return response
+
 @login_required(login_url='/login/')
 @require_POST
 def actualizar_datos_trabajadores_nomina_ajax(request):

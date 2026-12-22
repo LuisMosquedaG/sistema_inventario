@@ -158,7 +158,8 @@
         transition: all 0.2s ease;
         background-color: #f8f9fa;
     }
-    .import-zone:hover {
+    .import-zone:hover,
+    .import-zone.drag-over {
         border-color: #00b8b9;
         background-color: #f0fdfa;
     }
@@ -663,11 +664,16 @@
             </div>
             <form id="formImportarNomina" enctype="multipart/form-data">
                 <div class="modal-body p-4">
-                    <p class="text-muted small mb-4">Carga un archivo Excel (.xlsx) con la estructura del SAT para importar nóminas y actualizar empleados automáticamente.</p>
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+                        <p class="text-muted small mb-0">Carga un archivo Excel (.xlsx) con la estructura del SAT para importar nóminas y actualizar empleados automáticamente.</p>
+                        <a href="{% url 'descargar_plantilla_nomina' %}" class="btn btn-light btn-sm text-secondary border shadow-sm px-3 text-nowrap flex-shrink-0">
+                            <i class="bi bi-download me-1"></i> Descargar Plantilla
+                        </a>
+                    </div>
                     
-                    <div class="import-zone" onclick="document.getElementById('archivo_nomina').click()">
+                    <div class="import-zone" id="dropZoneNomina" onclick="document.getElementById('archivo_nomina').click()">
                         <i class="bi bi-file-earmark-excel"></i>
-                        <span class="fw-bold text-dark d-block">Haga clic para subir Excel</span>
+                        <span class="fw-bold text-dark d-block">Haga clic o arrastre el Excel aquí</span>
                         <span class="text-muted small" id="nominaFileNameDisplay">Solo archivos .xlsx</span>
                         <input type="file" name="archivo" id="archivo_nomina" hidden accept=".xlsx" onchange="updateNominaFileName(this)">
                     </div>
@@ -985,6 +991,47 @@
             alert("Error al procesar eliminación");
         }
     }
+
+    (function() {
+        var dropZone = document.getElementById('dropZoneNomina');
+        var fileInput = document.getElementById('archivo_nomina');
+        if (!dropZone || !fileInput) return;
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+
+        ['dragenter', 'dragover'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function() {
+                dropZone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function() {
+                dropZone.classList.remove('drag-over');
+            });
+        });
+
+        dropZone.addEventListener('drop', function(e) {
+            var files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length) return;
+            var file = files[0];
+            if (!file.name.toLowerCase().endsWith('.xlsx')) {
+                alert('Solo se permiten archivos Excel (.xlsx).');
+                return;
+            }
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+            if (typeof updateNominaFileName === 'function') {
+                updateNominaFileName(fileInput);
+            }
+        });
+    })();
 
     async function importarNomina() {
         var form = document.getElementById('formImportarNomina');
