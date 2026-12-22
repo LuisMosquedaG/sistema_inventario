@@ -1,6 +1,6 @@
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.core.paginator import Paginator
 from django.views.decorators.http import require_POST
 from django.db import transaction
@@ -617,3 +617,95 @@ def importar_contratos_ajax(request):
         
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': f'Error al procesar el archivo: {str(e)}'})
+
+
+@login_required(login_url='/login/')
+@require_hr_permission('contratos', 'importador')
+def descargar_plantilla_contratos(request):
+    """Genera y descarga la plantilla Excel compatible con importar_contratos_ajax."""
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Plantilla_Contratos"
+
+    headers = [
+        "Registro Federal de Contribuyentes",
+        "Registro Federal de Contribuyente del sujeto obligado",
+        "Nombre denominacion o razon social",
+        "Objeto del contrato",
+        "Registro Patronal ante el IMSS",
+        "Calle",
+        "Numero exterior",
+        "Numero interior",
+        "Entre calle",
+        "Y calle",
+        "Colonia",
+        "Codigo Postal",
+        "Municipio o Alcaldia",
+        "Entidad Federativa",
+        "Correo electronico",
+        "telefono (numero extension)",
+        "Numero de contrato",
+        "Tipo de contrato",
+        "Monto del contrato",
+        "Vigencia (del contrato)",
+        "Fecha de inicio (del contrato)",
+        "Fecha de termino (del contrato)",
+        "Numero estimado mensual de trabajadores que se pondran a disposicion (del contrato)",
+    ]
+
+    fill_header = PatternFill(start_color="00B8B9", end_color="00B8B9", fill_type="solid")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    align_center = Alignment(horizontal="center", vertical="center")
+    border_thin = Border(
+        left=Side(style='thin', color="CCCCCC"),
+        right=Side(style='thin', color="CCCCCC"),
+        top=Side(style='thin', color="CCCCCC"),
+        bottom=Side(style='thin', color="CCCCCC"),
+    )
+
+    ws.row_dimensions[1].height = 26
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.fill = fill_header
+        cell.font = font_header
+        cell.alignment = align_center
+        cell.border = border_thin
+        col_letter = openpyxl.utils.get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = min(max(len(header) + 4, 18), 42)
+
+    sample_row = [
+        "BEN010101AAA",
+        "CON010101BBB",
+        "EMPRESA BENEFICIARIA SA DE CV",
+        "SERVICIOS ESPECIALIZADOS DE MANTENIMIENTO",
+        "Y1234567890",
+        "AV REFORMA",
+        "100",
+        "PISO 4",
+        "CALLE A",
+        "CALLE B",
+        "CENTRO",
+        "06000",
+        "CUAUHTEMOC",
+        "CIUDAD DE MEXICO",
+        "contacto@beneficiario.com",
+        "5512345678",
+        "CTR-2026-001",
+        "01",
+        "250000.00",
+        "2026-12-31",
+        "2026-01-01",
+        "2026-12-31",
+        "15",
+    ]
+    ws.row_dimensions[2].height = 20
+    for col_idx, val in enumerate(sample_row, 1):
+        cell = ws.cell(row=2, column=col_idx, value=val)
+        cell.border = border_thin
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="Plantilla_Importador_Contratos.xlsx"'
+    wb.save(response)
+    return response

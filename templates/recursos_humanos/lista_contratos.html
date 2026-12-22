@@ -150,7 +150,8 @@
         transition: all 0.2s ease;
         background-color: #f8f9fa;
     }
-    .import-zone:hover {
+    .import-zone:hover,
+    .import-zone.drag-over {
         border-color: #00b8b9;
         background-color: #f0fdfa;
     }
@@ -954,11 +955,16 @@
             <form id="formImportarContratos" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div class="modal-body p-4">
-                    <p class="text-muted small mb-4">Carga un archivo Excel (.xlsx) con el formato cuatrimestral para importar contratos y beneficiarios automáticamente.</p>
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+                        <p class="text-muted small mb-0">Carga un archivo Excel (.xlsx) con el formato cuatrimestral para importar contratos y beneficiarios automáticamente.</p>
+                        <a href="{% url 'descargar_plantilla_contratos' %}" class="btn btn-light btn-sm text-secondary border shadow-sm px-3 text-nowrap flex-shrink-0">
+                            <i class="bi bi-download me-1"></i> Descargar Plantilla
+                        </a>
+                    </div>
                     
-                    <div class="import-zone" onclick="document.getElementById('archivo_contratos').click()">
+                    <div class="import-zone" id="dropZoneContratos" onclick="document.getElementById('archivo_contratos').click()">
                         <i class="bi bi-file-earmark-excel"></i>
-                        <span class="fw-bold text-dark d-block">Haga clic para subir Excel</span>
+                        <span class="fw-bold text-dark d-block">Haga clic o arrastre el Excel aquí</span>
                         <span class="text-muted small" id="contratosFileNameDisplay">Solo archivos .xlsx</span>
                         <input type="file" name="archivo" id="archivo_contratos" hidden accept=".xlsx" onchange="updateContratosFileName(this)">
                     </div>
@@ -996,6 +1002,47 @@
             display.classList.add('text-muted');
         }
     }
+
+    (function() {
+        var dropZone = document.getElementById('dropZoneContratos');
+        var fileInput = document.getElementById('archivo_contratos');
+        if (!dropZone || !fileInput) return;
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+
+        ['dragenter', 'dragover'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function() {
+                dropZone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(function(evtName) {
+            dropZone.addEventListener(evtName, function() {
+                dropZone.classList.remove('drag-over');
+            });
+        });
+
+        dropZone.addEventListener('drop', function(e) {
+            var files = e.dataTransfer && e.dataTransfer.files;
+            if (!files || !files.length) return;
+            var file = files[0];
+            if (!file.name.toLowerCase().endsWith('.xlsx')) {
+                alert('Solo se permiten archivos Excel (.xlsx).');
+                return;
+            }
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+            if (typeof updateContratosFileName === 'function') {
+                updateContratosFileName(fileInput);
+            }
+        });
+    })();
 
     document.getElementById('formImportarContratos').addEventListener('submit', function(e) {
         e.preventDefault();

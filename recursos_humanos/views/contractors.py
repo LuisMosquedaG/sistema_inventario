@@ -533,6 +533,96 @@ def importar_contratistas_ajax(request):
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': f'Error al procesar el archivo: {str(e)}'})
 
+
+@login_required(login_url='/login/')
+@require_hr_permission('contratistas', 'importador')
+def descargar_plantilla_contratistas(request):
+    """Genera y descarga la plantilla Excel compatible con importar_contratistas_ajax."""
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Plantilla_Contratistas"
+
+    headers = [
+        "Registro Federal de Contribuyente",
+        "Nombre denominacion o razon social",
+        "Correo electronico",
+        "Telefono (numero extension)",
+        "Registro patronal",
+        "Calle",
+        "Numero exterior",
+        "Numero interior",
+        "Entre calle",
+        "Y calle",
+        "Colonia",
+        "Codigo Postal",
+        "Municipio o Alcaldia",
+        "Entidad Federativa",
+        "Representante legal",
+        "Administrador Unico",
+        "Numero de escritura",
+        "Nombre del Notario Publico",
+        "Numero de Notario Publico",
+        "Fecha de escritura publica",
+        "Folio mercantil",
+        "Numero de registro ante la Secretaria de Trabajo y Prevision Social",
+    ]
+
+    fill_header = PatternFill(start_color="00B8B9", end_color="00B8B9", fill_type="solid")
+    font_header = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    align_center = Alignment(horizontal="center", vertical="center")
+    border_thin = Border(
+        left=Side(style='thin', color="CCCCCC"),
+        right=Side(style='thin', color="CCCCCC"),
+        top=Side(style='thin', color="CCCCCC"),
+        bottom=Side(style='thin', color="CCCCCC"),
+    )
+
+    ws.row_dimensions[1].height = 26
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.fill = fill_header
+        cell.font = font_header
+        cell.alignment = align_center
+        cell.border = border_thin
+        col_letter = openpyxl.utils.get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = min(max(len(header) + 4, 18), 42)
+
+    sample_row = [
+        "CON010101BBB",
+        "SERVICIOS ESPECIALIZADOS DEL CENTRO SA DE CV",
+        "cumplimiento@contratista.com",
+        "5598765432",
+        "Y9876543210",
+        "AV INSURGENTES SUR",
+        "500",
+        "INT 2",
+        "CALLE X",
+        "CALLE Y",
+        "DEL VALLE",
+        "03100",
+        "BENITO JUAREZ",
+        "CIUDAD DE MEXICO",
+        "JUAN PEREZ LOPEZ",
+        "MARIA GARCIA RUIZ",
+        "12345",
+        "LIC. ROBERTO SANCHEZ",
+        "45",
+        "2020-05-15",
+        "N-2020-001122",
+        "AR99887/2026",
+    ]
+    ws.row_dimensions[2].height = 20
+    for col_idx, val in enumerate(sample_row, 1):
+        cell = ws.cell(row=2, column=col_idx, value=val)
+        cell.border = border_thin
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="Plantilla_Importador_Contratistas.xlsx"'
+    wb.save(response)
+    return response
+
 @login_required(login_url='/login/')
 @require_hr_permission('contratistas', 'reporte_contratos')
 def exportar_sisub_contratos(request, id):
