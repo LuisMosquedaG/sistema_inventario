@@ -12,7 +12,7 @@ import re
 import csv
 from datetime import datetime, date
 
-from ..models import Empleado, Contrato, Contratista, Nomina, Beneficiario, ImportacionSUA, TrabajadorSUA
+from ..models import Empleado, Contrato, Contratista, Nomina, Beneficiario, ImportacionSUA, TrabajadorSUA, FechaTrabajoContrato
 from preferencias.models import Sucursal
 from preferencias.permissions import require_hr_permission
 from .utils import get_empresa_actual
@@ -524,18 +524,99 @@ def exportar_sisub_trabajadores(request, id):
         Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=cuat_start)
     ).filter(
         Q(vigencia_contrato__isnull=True) | Q(vigencia_contrato__gte=cuat_start)
-    ).prefetch_related('empleados', 'beneficiario')
-    emp_map = {}
+    ).order_by('fecha_inicio', 'id').prefetch_related('empleados', 'beneficiario')
+
+    emp_contratos_map = {}
+    emp_ids_map = {}
     for c in contratos:
         for e in c.empleados.all():
             n = re.sub(r'[^0-9]', '', e.nss) if e.nss else ""
             curp = re.sub(r'[^A-Z0-9]', '', (e.curp or '').upper())
             n1 = f"{e.nombre} {e.apellido_paterno} {e.apellido_materno}".strip().upper()
             n2 = f"{e.apellido_paterno} {e.apellido_materno} {e.nombre}".strip().upper()
-            if n: emp_map[n] = c
-            if curp: emp_map[curp] = c
-            if n1: emp_map[n1] = c
-            if n2: emp_map[n2] = c
+            for k in (n, curp, n1, n2):
+                if not k:
+                    continue
+                lst = emp_contratos_map.setdefault(k, [])
+                if all(existing.id != c.id for existing in lst):
+                    lst.append(c)
+                emp_ids_map.setdefault(k, set()).add(e.id)
+
+    def _get_worker_contracts(n_val, curp_val, name_val):
+        seen_ids = set()
+        result = []
+        for k in (n_val, curp_val, name_val):
+            if not k:
+                continue
+            for c in emp_contratos_map.get(k, ()):
+                if c.id not in seen_ids:
+                    seen_ids.add(c.id)
+                    result.append(c)
+        return result
+
+    def _get_worker_emp_ids(n_val, curp_val, name_val):
+        ids = set()
+        for k in (n_val, curp_val, name_val):
+            if k:
+                ids.update(emp_ids_map.get(k, ()))
+        return ids
+
+    # Pre-cargar fechas de trabajo realizado del cuatrimestre para determinar dirección predominante / última
+    fechas_trabajo_by_emp = {}
+    for ft in FechaTrabajoContrato.objects.filter(
+        empresa=empresa_actual,
+        contrato__in=contratos,
+        fecha_trabajo__gte=cuat_start,
+        fecha_trabajo__lte=cuat_end
+    ).select_related('beneficiario', 'contrato__beneficiario'):
+        ben_ft = ft.beneficiario or (ft.contrato.beneficiario if ft.contrato else None)
+        if not ben_ft:
+            continue
+        bim_ft = (ft.fecha_trabajo.month + 1) // 2
+        fechas_trabajo_by_emp.setdefault(ft.empleado_id, []).append(
+            (bim_ft, ft.fecha_trabajo, ft.id, ben_ft)
+        )
+
+    def _resolve_contrato_folio_and_ben(n_val, curp_val, name_val, bim_val):
+        worker_contracts = _get_worker_contracts(n_val, curp_val, name_val)
+        folios = []
+        for c in worker_contracts:
+            f_clean = (c.folio or '').strip()
+            if f_clean and f_clean not in folios:
+                folios.append(f_clean)
+        contrato_folio = ". ".join(folios) if folios else "S/F"
+
+        emp_ids = _get_worker_emp_ids(n_val, curp_val, name_val)
+        entries_bim = []
+        entries_cuat = []
+        for eid in emp_ids:
+            for item in fechas_trabajo_by_emp.get(eid, ()):
+                entries_cuat.append(item)
+                if item[0] == bim_val:
+                    entries_bim.append(item)
+
+        entries_eval = entries_bim if entries_bim else entries_cuat
+        ben_selected = None
+        if entries_eval:
+            stats = {}
+            for _, ft_fecha, ft_id, ben_ft in entries_eval:
+                st = stats.get(ben_ft.id)
+                if not st:
+                    stats[ben_ft.id] = {'count': 1, 'max_date': ft_fecha, 'max_id': ft_id, 'ben': ben_ft}
+                else:
+                    st['count'] += 1
+                    if (ft_fecha, ft_id) > (st['max_date'], st['max_id']):
+                        st['max_date'] = ft_fecha
+                        st['max_id'] = ft_id
+                        st['ben'] = ben_ft
+            winner = max(stats.values(), key=lambda x: (x['count'], x['max_date'], x['max_id']))
+            ben_selected = winner['ben']
+        else:
+            bens_fallback = [c.beneficiario for c in worker_contracts if c.beneficiario]
+            if bens_fallback:
+                ben_selected = bens_fallback[-1]
+
+        return contrato_folio, ben_selected
 
     # Buscar todas las nóminas de este periodo en la empresa que NO estén canceladas
     nominas_cuat = Nomina.objects.filter(
@@ -563,10 +644,7 @@ def exportar_sisub_trabajadores(request, id):
             match_rfc = (rfc_nom_clean == rfc_clean_input or rfc_clean_input in rfc_nom_clean or rfc_nom_clean in rfc_clean_input)
         
         # 2. ¿Coincide el empleado con la lista del contrato?
-        con = emp_map.get(n_clean) or emp_map.get(curp_clean) or emp_map.get(name_clean)
-        
-        # Para que sea incluido, debe estar asociado a algún contrato activo
-        if con:
+        if _get_worker_contracts(n_clean, curp_clean, name_clean):
             recibos.append(r)
     
     rfc_clean_input = re.sub(r'[^A-Z0-9]', '', (contratista.rfc or '').upper())
@@ -733,8 +811,7 @@ def exportar_sisub_trabajadores(request, id):
         per = r.total_percepciones
         
         if key not in grouped_data:
-            con = emp_map.get(n) or emp_map.get(curp) or emp_map.get(name)
-            ben = con.beneficiario if con else None
+            contrato_folio_str, ben = _resolve_contrato_folio_and_ben(n, curp, name, bim)
             s = sua_data.get((n, bim)) or sua_data.get((curp, bim)) or sua_data.get((name, bim)) or {'sdi': Decimal('0.00'), 'inc': 0, 'rp': ''}
             
             sdi_val = s['sdi']
@@ -789,7 +866,7 @@ def exportar_sisub_trabajadores(request, id):
                 'anio': anio,
                 'bim': bim,
                 'contratista_rfc': contratista.rfc,
-                'contrato_folio': con.folio if con and con.folio else "S/F",
+                'contrato_folio': contrato_folio_str,
                 'registro_patronal': rp_clean,
                 'nss': nss_fmt,
                 'calle': ben.calle if ben else '',
@@ -825,8 +902,7 @@ def exportar_sisub_trabajadores(request, id):
         days_in_month = calendar.monthrange(f_ref.year, f_ref.month)[1]
         limit_uma = Decimal('0.40') * uma_val * Decimal(str(days_in_month))
         
-        con = emp_map.get(n) or emp_map.get(curp) or emp_map.get(name)
-        con_folio = con.folio if con and con.folio else "S/F"
+        con_folio = grouped_data[key]['contrato_folio']
         periodo_str = r.fecha_pago.strftime('%d/%m/%Y') if r.fecha_pago else (r.fecha_final_pago.strftime('%d/%m/%Y') if r.fecha_final_pago else '')
         nom_ref = f"{r.serie or ''} {r.folio or ''}".strip() or str(r.id)
 

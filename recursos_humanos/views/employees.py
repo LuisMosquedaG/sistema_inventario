@@ -101,7 +101,7 @@ def _sincronizar_usuario_empleado(empresa_actual, data, empleado=None):
 @require_hr_permission('empleados', 'ver')
 def lista_empleados(request):
     empresa_actual = get_empresa_actual(request)
-    empleados = Empleado.objects.filter(empresa=empresa_actual).select_related('sucursal', 'contratista', 'beneficiario').order_by('apellido_paterno')
+    empleados = Empleado.objects.filter(empresa=empresa_actual).select_related('sucursal', 'contratista', 'beneficiario').prefetch_related('beneficiarios').order_by('apellido_paterno')
     
     # Obtener parámetros de filtros
     q = request.GET.get('q', '')
@@ -140,7 +140,9 @@ def lista_empleados(request):
         empleados = empleados.filter(contratista_id=f_contratista)
     
     if f_beneficiario:
-        empleados = empleados.filter(beneficiario_id=f_beneficiario)
+        empleados = empleados.filter(
+            Q(beneficiario_id=f_beneficiario) | Q(beneficiarios__id=f_beneficiario)
+        ).distinct()
             
     if f_sucursal:
         empleados = empleados.filter(sucursal_id=f_sucursal)
@@ -264,6 +266,11 @@ def obtener_empleado_json(request, id):
             'sucursal': emp.sucursal_id or '',
             'contratista_id': emp.contratista_id or '',
             'beneficiario_id': emp.beneficiario_id or '',
+            'beneficiarios_ids': (
+                lambda ids: ([emp.beneficiario_id] + [i for i in ids if i != emp.beneficiario_id])
+                if (emp.beneficiario_id and emp.beneficiario_id not in ids)
+                else (ids or ([emp.beneficiario_id] if emp.beneficiario_id else []))
+            )(list(emp.beneficiarios.values_list('id', flat=True))),
             'usuario_portal': (
                 emp.usuario.username[:-len(f"@{empresa_actual.subdominio}")]
                 if emp.usuario and emp.usuario.username.lower().endswith(f"@{empresa_actual.subdominio}".lower())
@@ -331,7 +338,10 @@ def editar_empleado_ajax(request, id):
         
         # Relaciones directas
         emp.contratista_id = data.get('contratista') or None
-        emp.beneficiario_id = data.get('beneficiario') or None
+        raw_ben_ids = data.getlist('beneficiarios') or ([data.get('beneficiario')] if data.get('beneficiario') else [])
+        valid_ben_ids = [int(b) for b in raw_ben_ids if str(b).strip().isdigit()]
+        bens_qs = list(Beneficiario.objects.filter(empresa=empresa_actual, id__in=valid_ben_ids)) if valid_ben_ids else []
+        emp.beneficiario_id = bens_qs[0].id if bens_qs else None
         
         emp.salario_diario_ordinario = Decimal(data.get('salario_diario_ordinario') or '0')
         emp.sbc = Decimal(data.get('sbc') or '0')
@@ -356,6 +366,7 @@ def editar_empleado_ajax(request, id):
                 return JsonResponse({'success': False, 'error': user_error})
             emp.usuario = user_obj
             emp.save()
+            emp.beneficiarios.set(bens_qs)
 
         contrato_id = data.get('contrato_id')
         if contrato_id:
@@ -438,6 +449,10 @@ def crear_empleado_ajax(request):
             sup_emp = Empleado.objects.filter(id=int(sup_raw), empresa=empresa_actual).first() if sup_raw.isdigit() else None
             sup_nombre = f"{sup_emp.nombre} {sup_emp.apellido_paterno} {sup_emp.apellido_materno or ''}".strip() if sup_emp else None
 
+            raw_ben_ids = data.getlist('beneficiarios') or ([data.get('beneficiario')] if data.get('beneficiario') else [])
+            valid_ben_ids = [int(b) for b in raw_ben_ids if str(b).strip().isdigit()]
+            bens_qs = list(Beneficiario.objects.filter(empresa=empresa_actual, id__in=valid_ben_ids)) if valid_ben_ids else []
+
             nuevo_empleado = Empleado(
                 empresa=empresa_actual,
                 sucursal_id=sucursal_id,
@@ -480,7 +495,7 @@ def crear_empleado_ajax(request):
                 riesgo_trabajo=data.get('riesgo_trabajo') or 'I',
                 tipo_trabajador=data.get('tipo_trabajador') or 'base',
                 contratista_id=data.get('contratista') or None,
-                beneficiario_id=data.get('beneficiario') or None,
+                beneficiario_id=bens_qs[0].id if bens_qs else None,
                 salario_diario_ordinario=Decimal(data.get('salario_diario_ordinario') or '0'),
                 sbc=Decimal(data.get('sbc') or '0'),
                 sdi=Decimal(data.get('sdi') or '0'),
@@ -502,6 +517,7 @@ def crear_empleado_ajax(request):
                 creado_por=request.user,
             )
             nuevo_empleado.save()
+            nuevo_empleado.beneficiarios.set(bens_qs)
 
         contrato_id = data.get('contrato_id')
         if contrato_id:

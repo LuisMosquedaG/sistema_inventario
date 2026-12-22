@@ -571,7 +571,7 @@
                             </td>
                             <td class="text-center">
                                 <div class="text-dark small fw-bold">{{ empleado.contratista.nombre_razon_social|default:"--" }}</div>
-                                <div class="text-muted small" style="font-size: 0.7rem;">{{ empleado.beneficiario.nombre_razon_social|default:"--" }}</div>
+                                <div class="text-muted small" style="font-size: 0.7rem;">{{ empleado.beneficiario_display }}</div>
                             </td>
                             <td class="text-center">
                                 <span class="text-muted small">{{ empleado.clave_ubicacion|default:"--" }}</span>
@@ -883,13 +883,22 @@
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label-custom">Beneficiario</label>
-                                            <select name="beneficiario" id="infoBeneficiario" class="form-select form-select-sm">
-                                                <option value="">-- Seleccionar Beneficiario --</option>
-                                                {% for ben in beneficiarios %}
-                                                <option value="{{ ben.id }}">{{ ben.nombre_razon_social }}</option>
-                                                {% endfor %}
-                                            </select>
+                                            <label class="form-label-custom">Beneficiario(s)</label>
+                                            <div class="dropdown w-100" id="dropdownBeneficiariosWrap">
+                                                <button class="form-select form-select-sm text-start text-truncate w-100" type="button" id="btnBeneficiariosDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                                    -- Seleccionar Beneficiarios --
+                                                </button>
+                                                <div class="dropdown-menu w-100 p-2 shadow-sm" style="max-height: 220px; overflow-y: auto; font-size: 0.8rem;">
+                                                    {% for ben in beneficiarios %}
+                                                    <label class="dropdown-item rounded px-2 py-1 d-flex align-items-center gap-2 mb-0" style="cursor: pointer;">
+                                                        <input type="checkbox" name="beneficiarios" value="{{ ben.id }}" class="form-check-input mt-0 ben-checkbox" data-label="{{ ben.nombre_razon_social }}" onchange="actualizarLabelBeneficiarios()">
+                                                        <span class="text-truncate">{{ ben.nombre_razon_social }}</span>
+                                                    </label>
+                                                    {% empty %}
+                                                    <span class="dropdown-item-text text-muted small">Sin beneficiarios registrados</span>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label-custom">Jornada</label>
@@ -1567,23 +1576,48 @@
 
 {% block extra_js %}
 <script>
+    function actualizarLabelBeneficiarios() {
+        const btn = document.getElementById('btnBeneficiariosDropdown');
+        if (!btn) return;
+        const checked = Array.from(document.querySelectorAll('.ben-checkbox:checked'));
+        if (checked.length === 0) {
+            btn.textContent = '-- Seleccionar Beneficiarios --';
+        } else if (checked.length === 1) {
+            btn.textContent = checked[0].dataset.label || checked[0].value;
+        } else {
+            btn.textContent = `Varios (${checked.length} seleccionados)`;
+        }
+    }
+
+    function setBeneficiariosSeleccionados(ids) {
+        const idSet = new Set((ids || []).map(v => String(v)));
+        document.querySelectorAll('.ben-checkbox').forEach(cb => {
+            cb.checked = idSet.has(String(cb.value));
+        });
+        actualizarLabelBeneficiarios();
+    }
+
     /**
      * Actualiza visualmente la info de contratista y beneficiario según el contrato elegido
      */
     function actualizarInfoContrato(contratoId) {
         const select = document.getElementById('selectContratoEmpleado');
         const infoContratista = document.getElementById('infoContratista');
-        const infoBeneficiario = document.getElementById('infoBeneficiario');
 
         if (!contratoId) {
             infoContratista.value = '';
-            infoBeneficiario.value = '';
+            setBeneficiariosSeleccionados([]);
             return;
         }
 
         const selectedOption = select.options[select.selectedIndex];
         infoContratista.value = selectedOption.dataset.contratistaId || '';
-        infoBeneficiario.value = selectedOption.dataset.beneficiarioId || '';
+        const benId = selectedOption.dataset.beneficiarioId || '';
+        if (benId) {
+            const cb = document.querySelector(`.ben-checkbox[value="${benId}"]`);
+            if (cb) cb.checked = true;
+            actualizarLabelBeneficiarios();
+        }
     }
 
     function prepararNuevoEmpleado(sucursalId = '') {
@@ -1595,7 +1629,7 @@
         
         // Limpiar info de contrato
         document.getElementById('infoContratista').value = '';
-        document.getElementById('infoBeneficiario').value = '';
+        setBeneficiariosSeleccionados([]);
 
         const selectTurno = document.getElementById('empleadoTipoTurno');
         if (selectTurno) selectTurno.value = '';
@@ -1643,9 +1677,12 @@
                     // si el usuario guardó una relación diferente manualmente
                 }
 
-                // Asegurar que los selects de contratista y beneficiario tengan el valor correcto de la BD
+                // Asegurar que los selects de contratista y beneficiarios tengan el valor correcto de la BD
                 if (data.contratista_id) document.getElementById('infoContratista').value = data.contratista_id;
-                if (data.beneficiario_id) document.getElementById('infoBeneficiario').value = data.beneficiario_id;
+                const benIds = Array.isArray(data.beneficiarios_ids) && data.beneficiarios_ids.length
+                    ? data.beneficiarios_ids
+                    : (data.beneficiario_id ? [data.beneficiario_id] : []);
+                setBeneficiariosSeleccionados(benIds);
 
                 const firstTab = document.getElementById('personal-tab');
                 if (firstTab) bootstrap.Tab.getOrCreateInstance(firstTab).show();

@@ -128,6 +128,7 @@ class Empleado(models.Model):
     # 3. PUESTO Y CONTRATACIÓN
     contratista = models.ForeignKey('Contratista', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Contratista")
     beneficiario = models.ForeignKey('Beneficiario', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Beneficiario")
+    beneficiarios = models.ManyToManyField('Beneficiario', blank=True, related_name='empleados_multiples', verbose_name="Beneficiarios")
     fecha_ingreso = models.DateField(null=True, blank=True, verbose_name="Fecha de Ingreso")
     fecha_antiguedad = models.DateField(null=True, blank=True, verbose_name="Fecha de Antigüedad")
     fecha_expiracion = models.DateField(null=True, blank=True, verbose_name="Fecha de Expiración Contrato")
@@ -235,6 +236,17 @@ class Empleado(models.Model):
 
     def __str__(self):
         return f"{self.num_empleado} - {self.nombre} {self.apellido_paterno}"
+
+    @property
+    def beneficiario_display(self):
+        bens = list(self.beneficiarios.all())
+        if len(bens) > 1:
+            return "Varios"
+        if len(bens) == 1:
+            return bens[0].nombre_razon_social
+        if self.beneficiario_id and self.beneficiario:
+            return self.beneficiario.nombre_razon_social
+        return "--"
 
     class Meta:
         verbose_name = "Empleado"
@@ -903,6 +915,27 @@ class TrabajadorSUA(models.Model):
 
     def __str__(self):
         return f"{self.nss} - {self.nombre}"
+
+
+class FechaTrabajoContrato(models.Model):
+    """Registra las fechas de trabajo realizado por colaborador dentro de un contrato (ej. vía Cargador Masivo SUA)."""
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, verbose_name="Empresa")
+    contrato = models.ForeignKey(Contrato, on_delete=models.CASCADE, related_name='fechas_trabajo', verbose_name="Contrato")
+    empleado = models.ForeignKey(Empleado, on_delete=models.CASCADE, related_name='fechas_trabajo_contratos', verbose_name="Colaborador")
+    beneficiario = models.ForeignKey('Beneficiario', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Beneficiario")
+    importacion_sua = models.ForeignKey('ImportacionSUA', on_delete=models.SET_NULL, null=True, blank=True, related_name='fechas_trabajo', verbose_name="Cédula SUA")
+    fecha_trabajo = models.DateField(verbose_name="Fecha de Trabajo Realizado")
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Creado por")
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Fecha de Trabajo en Contrato"
+        verbose_name_plural = "Fechas de Trabajo en Contratos"
+        unique_together = ('contrato', 'empleado', 'fecha_trabajo')
+        ordering = ['fecha_trabajo', 'empleado_id']
+
+    def __str__(self):
+        return f"{self.contrato} - {self.empleado} ({self.fecha_trabajo})"
 
     class Meta:
         verbose_name = "Trabajador SUA"

@@ -16,7 +16,7 @@ try:
 except ImportError:
     pdfplumber = None
 
-from ..models import Empleado, Contrato, Contratista, Beneficiario, ImportacionSUA, TrabajadorSUA
+from ..models import Empleado, Contrato, Contratista, Beneficiario, ImportacionSUA, TrabajadorSUA, FechaTrabajoContrato
 from preferencias.models import Sucursal
 from preferencias.permissions import require_hr_permission, user_has_hr_permission
 from .utils import get_empresa_actual, limpiar_basura_header
@@ -1251,6 +1251,20 @@ def alta_empleados_cargador_sua_ajax(request, id):
                 if not contrato_match.empleados.filter(id=empleado.id).exists():
                     contrato_match.empleados.add(empleado)
                     vinculaciones_realizadas += 1
+
+                # Guardar la Fecha de Trabajo Realizado para futuros reportes de Contratos
+                if fecha_fila:
+                    FechaTrabajoContrato.objects.get_or_create(
+                        contrato=contrato_match,
+                        empleado=empleado,
+                        fecha_trabajo=fecha_fila,
+                        defaults={
+                            'empresa': empresa_actual,
+                            'beneficiario': beneficiario_obj,
+                            'importacion_sua': importacion,
+                            'creado_por': request.user,
+                        }
+                    )
 
         crear_notificacion(
             empresa=empresa_actual,
