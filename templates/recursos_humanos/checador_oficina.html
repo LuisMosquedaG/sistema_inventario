@@ -11,9 +11,14 @@
         border: 1px solid #e2e8f0;
         box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
         overflow: hidden;
-        min-height: calc(100vh - 150px);
+        min-height: calc(100vh - 38px);
         display: flex;
         flex-direction: column;
+    }
+    @media (max-width: 991.98px) {
+        .kiosk-exec-shell {
+            min-height: calc(100vh - 88px);
+        }
     }
     .kiosk-top-bar {
         padding: 1rem 1.75rem;
@@ -416,11 +421,144 @@
             flex-shrink: 0;
         }
     }
+
+    /* VISTA 3: PANORÁMICA EN 4 SECCIONES */
+    .kiosk-pan-stage {
+        position: relative;
+        flex: 1;
+        min-height: 540px;
+        display: flex;
+        overflow: hidden;
+    }
+    .kiosk-pan-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        min-height: 100%;
+    }
+    @media (max-width: 991.98px) {
+        .kiosk-pan-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+    @media (max-width: 575.98px) {
+        .kiosk-pan-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .kiosk-pan-col {
+        position: relative;
+        border: none;
+        padding: 0;
+        overflow: hidden;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        text-align: center;
+        background: #1a252f;
+        border-right: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .kiosk-pan-col:last-child {
+        border-right: none;
+    }
+    .kiosk-pan-bg {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+        background-position: center;
+        transition: transform 0.45s ease, filter 0.35s ease;
+        filter: brightness(0.84);
+    }
+    .kiosk-pan-col:hover .kiosk-pan-bg {
+        transform: scale(1.06);
+        filter: brightness(0.95);
+    }
+    .kiosk-pan-overlay {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(26, 37, 47, 0.88) 0%, rgba(26, 37, 47, 0.28) 45%, rgba(26, 37, 47, 0.16) 100%);
+        pointer-events: none;
+    }
+    .kiosk-pan-footer {
+        position: relative;
+        z-index: 2;
+        padding: 1.75rem 1.4rem;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    .kiosk-pan-track {
+        position: relative;
+        width: 100%;
+        max-width: 160px;
+        height: 3px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.22);
+        margin: 0 auto 0.7rem;
+        overflow: hidden;
+    }
+    .kiosk-pan-bar {
+        position: absolute;
+        top: 0;
+        left: var(--pan-pos, 0%);
+        width: 25%;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--pan-accent, #00b8b9);
+        transition: width 0.25s ease, left 0.25s ease;
+    }
+    .kiosk-pan-col:hover .kiosk-pan-bar {
+        box-shadow: 0 0 10px var(--pan-accent, #00b8b9);
+    }
+    .kiosk-pan-title {
+        font-size: clamp(1.05rem, 1.5vw, 1.32rem);
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -0.01em;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+    .kiosk-pan-clock-float {
+        position: absolute;
+        top: 1.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 4;
+        background: rgba(15, 23, 42, 0.24);
+        backdrop-filter: blur(22px) saturate(170%);
+        -webkit-backdrop-filter: blur(22px) saturate(170%);
+        border: 1px solid rgba(255, 255, 255, 0.26);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        border-radius: 999px;
+        padding: 0.9rem 3.25rem;
+        text-align: center;
+        pointer-events: none;
+        min-width: min(360px, 90%);
+    }
+    .kiosk-pan-time {
+        font-size: clamp(2rem, 3.6vw, 2.85rem);
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+    .kiosk-pan-date {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.92);
+        margin-top: 0.25rem;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+    }
 </style>
 
-<div class="container-fluid py-2 px-3 px-lg-4">
-    <!-- ALERTA RESULTADO -->
-    <div id="alertaKioscoResultado" class="alert border-0 shadow-sm rounded-4 d-none mb-3 p-3"></div>
+<div class="container-fluid p-1 p-lg-2">
+    <!-- ALERTA FLOTANTE RESULTADO -->
+    <div id="alertaKioscoResultado" class="d-none" style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1085; width: min(480px, 92vw);"></div>
 
     <!-- OPCIÓN 3: RELOJ CENTRAL CON ARO FINO + 4 CÁPSULAS BLANCAS -->
     <div class="kiosk-exec-shell">
@@ -579,6 +717,52 @@
                         </div>
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <!-- VISTA 3: PANORÁMICA EN 4 SECCIONES -->
+        <div id="vistaChecadorPanoramica" class="kiosk-pan-stage d-none">
+            <div class="kiosk-pan-clock-float">
+                <div class="kiosk-pan-time" id="kioskRelojPan">--:--:--</div>
+                <div class="kiosk-pan-date" id="kioskFechaPan">--</div>
+            </div>
+
+            <div class="kiosk-pan-grid">
+                <button type="button" class="kiosk-pan-col" style="--pan-accent: #00b8b9; --pan-pos: 0%;" onclick="iniciarChecadaKiosco('entrada_laboral')">
+                    <div class="kiosk-pan-bg" style="background-image: url('{% static "img/checador_entrada.jpg" %}');"></div>
+                    <div class="kiosk-pan-overlay"></div>
+                    <div class="kiosk-pan-footer">
+                        <div class="kiosk-pan-track"><div class="kiosk-pan-bar"></div></div>
+                        <div class="kiosk-pan-title">Entrada Laboral</div>
+                    </div>
+                </button>
+
+                <button type="button" class="kiosk-pan-col" style="--pan-accent: #f08c00; --pan-pos: 25%;" onclick="iniciarChecadaKiosco('salida_comer')">
+                    <div class="kiosk-pan-bg" style="background-image: url('{% static "img/checador_comida.jpg" %}');"></div>
+                    <div class="kiosk-pan-overlay"></div>
+                    <div class="kiosk-pan-footer">
+                        <div class="kiosk-pan-track"><div class="kiosk-pan-bar"></div></div>
+                        <div class="kiosk-pan-title">Salida a Comer</div>
+                    </div>
+                </button>
+
+                <button type="button" class="kiosk-pan-col" style="--pan-accent: #1971c2; --pan-pos: 50%;" onclick="iniciarChecadaKiosco('regreso_comer')">
+                    <div class="kiosk-pan-bg" style="background-image: url('{% static "img/checador_regreso.jpg" %}');"></div>
+                    <div class="kiosk-pan-overlay"></div>
+                    <div class="kiosk-pan-footer">
+                        <div class="kiosk-pan-track"><div class="kiosk-pan-bar"></div></div>
+                        <div class="kiosk-pan-title">Regreso de Comer</div>
+                    </div>
+                </button>
+
+                <button type="button" class="kiosk-pan-col" style="--pan-accent: #2f9e44; --pan-pos: 75%;" onclick="iniciarChecadaKiosco('salida_laboral')">
+                    <div class="kiosk-pan-bg" style="background-image: url('{% static "img/checador_salida.jpg" %}');"></div>
+                    <div class="kiosk-pan-overlay"></div>
+                    <div class="kiosk-pan-footer">
+                        <div class="kiosk-pan-track"><div class="kiosk-pan-bar"></div></div>
+                        <div class="kiosk-pan-title">Salida Laboral</div>
+                    </div>
+                </button>
             </div>
         </div>
     </div>
@@ -765,21 +949,36 @@ document.getElementById('kioskClockHub')?.addEventListener('keydown', function (
     }
 });
 
+const KIOSK_VISTAS_ORDEN = ['orbital', 'corporativa', 'panoramica'];
+
 function aplicarVistaChecador(vista) {
+    const modo = KIOSK_VISTAS_ORDEN.includes(vista) ? vista : 'orbital';
     const elOrbital = document.getElementById('vistaChecadorOrbital');
     const elCorp = document.getElementById('vistaChecadorCorporativa');
+    const elPan = document.getElementById('vistaChecadorPanoramica');
     const lblBtn = document.getElementById('lblCambiarVistaChecador');
-    const esCorp = (vista === 'corporativa');
-    if (elOrbital) elOrbital.classList.toggle('d-none', esCorp);
-    if (elCorp) elCorp.classList.toggle('d-none', !esCorp);
-    if (lblBtn) lblBtn.textContent = esCorp ? 'Vista Orbital' : 'Vista Corporativa';
-    try { localStorage.setItem('checador_vista_modo', esCorp ? 'corporativa' : 'orbital'); } catch (_) {}
+
+    if (elOrbital) elOrbital.classList.toggle('d-none', modo !== 'orbital');
+    if (elCorp) elCorp.classList.toggle('d-none', modo !== 'corporativa');
+    if (elPan) elPan.classList.toggle('d-none', modo !== 'panoramica');
+
+    if (lblBtn) {
+        if (modo === 'orbital') lblBtn.textContent = 'Vista Corporativa';
+        else if (modo === 'corporativa') lblBtn.textContent = 'Vista Panorámica';
+        else lblBtn.textContent = 'Vista Orbital';
+    }
+    try { localStorage.setItem('checador_vista_modo', modo); } catch (_) {}
 }
 
 function alternarVistaChecador() {
-    const elCorp = document.getElementById('vistaChecadorCorporativa');
-    const esCorpActual = elCorp && !elCorp.classList.contains('d-none');
-    aplicarVistaChecador(esCorpActual ? 'orbital' : 'corporativa');
+    let actual = 'orbital';
+    if (!document.getElementById('vistaChecadorCorporativa')?.classList.contains('d-none')) {
+        actual = 'corporativa';
+    } else if (!document.getElementById('vistaChecadorPanoramica')?.classList.contains('d-none')) {
+        actual = 'panoramica';
+    }
+    const nextIdx = (KIOSK_VISTAS_ORDEN.indexOf(actual) + 1) % KIOSK_VISTAS_ORDEN.length;
+    aplicarVistaChecador(KIOSK_VISTAS_ORDEN[nextIdx]);
 }
 
 (function inicializarVistaChecador() {
@@ -792,17 +991,21 @@ function actualizarRelojKiosco() {
     const ahora = new Date();
     const relojEl = document.getElementById('kioskReloj');
     const relojCorpEl = document.getElementById('kioskRelojCorp');
+    const relojPanEl = document.getElementById('kioskRelojPan');
     const fechaEl = document.getElementById('kioskFecha');
     const fechaBannerEl = document.getElementById('kioskFechaBanner');
     const fechaCorpEl = document.getElementById('kioskFechaCorp');
+    const fechaPanEl = document.getElementById('kioskFechaPan');
     const horaTexto = ahora.toLocaleTimeString('es-MX', { hour12: false });
     const fechaTexto = ahora.toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const fechaCap = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
     if (relojEl) relojEl.textContent = horaTexto;
     if (relojCorpEl) relojCorpEl.textContent = horaTexto;
+    if (relojPanEl) relojPanEl.textContent = horaTexto;
     if (fechaEl) fechaEl.textContent = fechaTexto;
     if (fechaBannerEl) fechaBannerEl.textContent = fechaCap;
     if (fechaCorpEl) fechaCorpEl.textContent = fechaCap;
+    if (fechaPanEl) fechaPanEl.textContent = fechaCap;
 
     const secs = ahora.getSeconds();
     const mins = ahora.getMinutes();
@@ -851,14 +1054,35 @@ function detenerCamaraKiosco() {
     if (video) video.srcObject = null;
 }
 
+let kioskAlertaTimer = null;
+
 function mostrarAlertaKiosco(ok, mensaje) {
     const box = document.getElementById('alertaKioscoResultado');
-    box.className = `alert border-0 shadow-sm rounded-4 mb-3 p-3 ${ok ? 'alert-success' : 'alert-danger'}`;
-    box.innerHTML = `<div class="d-flex align-items-center gap-2"><i class="bi ${ok ? 'bi-check-circle-fill fs-5' : 'bi-exclamation-triangle-fill fs-5'}"></i><div class="fw-semibold">${mensaje}</div></div>`;
-    box.classList.remove('d-none');
-    if (ok) {
-        setTimeout(() => box.classList.add('d-none'), 7000);
+    if (!box) return;
+    if (kioskAlertaTimer) {
+        clearTimeout(kioskAlertaTimer);
+        kioskAlertaTimer = null;
     }
+    const accent = ok ? '#2f9e44' : '#e03131';
+    const bg = ok ? 'rgba(235, 251, 238, 0.92)' : 'rgba(255, 245, 245, 0.94)';
+    const border = ok ? 'rgba(47, 158, 68, 0.35)' : 'rgba(224, 49, 49, 0.35)';
+    const icon = ok ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill';
+    box.className = 'shadow-lg rounded-4 p-3';
+    box.style.background = bg;
+    box.style.backdropFilter = 'blur(14px)';
+    box.style.webkitBackdropFilter = 'blur(14px)';
+    box.style.border = `1px solid ${border}`;
+    box.style.color = '#1a252f';
+    box.innerHTML = `
+        <div class="d-flex align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi ${icon} fs-5 flex-shrink-0" style="color: ${accent};"></i>
+                <div class="fw-semibold small">${mensaje}</div>
+            </div>
+            <button type="button" class="btn-close btn-sm flex-shrink-0" aria-label="Cerrar" onclick="document.getElementById('alertaKioscoResultado').classList.add('d-none')"></button>
+        </div>`;
+    box.classList.remove('d-none');
+    kioskAlertaTimer = setTimeout(() => box.classList.add('d-none'), 7000);
 }
 
 async function iniciarChecadaKiosco(tipo) {
