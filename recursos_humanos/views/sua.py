@@ -1003,7 +1003,9 @@ def alta_empleados_cargador_sua_ajax(request, id):
         nombre_idx = None
         fecha_idx = None
         ben_nombre_idx = None
+        ben_rfc_idx = None
         ben_clave_idx = None
+        reg_pat_idx = None
 
         for idx, nh in enumerate(norm_headers):
             if 'NSS' in nh or 'SEGURIDADSOCIAL' in nh or 'SEGUROSOCIAL' in nh:
@@ -1013,6 +1015,10 @@ def alta_empleados_cargador_sua_ajax(request, id):
                     if nombre_idx is None: nombre_idx = idx
             elif 'FECHA' in nh or 'PERIODO' in nh:
                 if fecha_idx is None: fecha_idx = idx
+            elif 'RFC' in nh:
+                if ben_rfc_idx is None: ben_rfc_idx = idx
+            elif 'REGISTROPATRONAL' in nh or 'PATRONAL' in nh:
+                if reg_pat_idx is None: reg_pat_idx = idx
             elif 'BENEFICIARIO' in nh or 'CLIENTE' in nh:
                 if 'CLAVE' in nh or 'CODIGO' in nh:
                     if ben_clave_idx is None: ben_clave_idx = idx
@@ -1021,12 +1027,17 @@ def alta_empleados_cargador_sua_ajax(request, id):
             elif 'CLAVE' in nh or 'UBICACION' in nh:
                 if ben_clave_idx is None: ben_clave_idx = idx
 
-        # Positional fallback if columns are in expected order: NSS, Nombre, Fecha, Nombre Ben, Clave Ben
+        # Positional fallback: 7-col template (NSS, Nombre, Fecha, Nombre Ben, RFC Ben, Clave Ben, Reg Patronal) or legacy 5-col
         if nss_idx is None and len(norm_headers) >= 1: nss_idx = 0
         if nombre_idx is None and len(norm_headers) >= 2: nombre_idx = 1
         if fecha_idx is None and len(norm_headers) >= 3: fecha_idx = 2
         if ben_nombre_idx is None and len(norm_headers) >= 4: ben_nombre_idx = 3
-        if ben_clave_idx is None and len(norm_headers) >= 5: ben_clave_idx = 4
+        if len(norm_headers) >= 7:
+            if ben_rfc_idx is None: ben_rfc_idx = 4
+            if ben_clave_idx is None: ben_clave_idx = 5
+            if reg_pat_idx is None: reg_pat_idx = 6
+        else:
+            if ben_clave_idx is None and len(norm_headers) >= 5: ben_clave_idx = 4
 
         # Pre-cargar trabajadores SUA de esta importación indexados por NSS limpio
         sua_trabajadores_map = {}
@@ -1077,10 +1088,14 @@ def alta_empleados_cargador_sua_ajax(request, id):
                 raw_nombre = str(row[nombre_idx] or '') if nombre_idx is not None and nombre_idx < len(row) else ''
                 raw_fecha = row[fecha_idx] if fecha_idx is not None and fecha_idx < len(row) else None
                 raw_ben_nombre = str(row[ben_nombre_idx] or '') if ben_nombre_idx is not None and ben_nombre_idx < len(row) else ''
+                raw_ben_rfc = str(row[ben_rfc_idx] or '') if ben_rfc_idx is not None and ben_rfc_idx < len(row) else ''
                 raw_ben_clave = str(row[ben_clave_idx] or '') if ben_clave_idx is not None and ben_clave_idx < len(row) else ''
+                raw_reg_pat = str(row[reg_pat_idx] or '') if reg_pat_idx is not None and reg_pat_idx < len(row) else ''
 
                 clave_ben_clean = raw_ben_clave.strip().upper()
                 nombre_ben_clean = raw_ben_nombre.strip()
+                rfc_ben_clean = re.sub(r'[^A-Z0-9]', '', raw_ben_rfc.upper()).strip()[:13]
+                reg_pat_clean = re.sub(r'[^A-Z0-9]', '', raw_reg_pat.upper()).strip()[:20]
 
                 # Si no hay clave de beneficiario, intentar usar el nombre o marcar GENERAL
                 if not clave_ben_clean and nombre_ben_clean:
@@ -1095,16 +1110,30 @@ def alta_empleados_cargador_sua_ajax(request, id):
                 beneficiario_obj = beneficiarios_cache.get(clave_ben_clean)
                 if not beneficiario_obj:
                     beneficiario_obj = Beneficiario.objects.filter(empresa=empresa_actual, clave__iexact=clave_ben_clean).first()
+                if not beneficiario_obj and rfc_ben_clean:
+                    beneficiario_obj = Beneficiario.objects.filter(empresa=empresa_actual, rfc__iexact=rfc_ben_clean).first()
                 if not beneficiario_obj:
                     beneficiario_obj = Beneficiario.objects.create(
                         empresa=empresa_actual,
                         sucursal_id=sucursal_id,
                         clave=clave_ben_clean,
                         nombre_razon_social=nombre_ben_clean,
+                        rfc=rfc_ben_clean,
+                        registro_patronal=reg_pat_clean,
                         creado_por=request.user
                     )
                     beneficiarios_cache[clave_ben_clean] = beneficiario_obj
                     beneficiarios_creados += 1
+                else:
+                    ben_changed = False
+                    if rfc_ben_clean and not beneficiario_obj.rfc:
+                        beneficiario_obj.rfc = rfc_ben_clean
+                        ben_changed = True
+                    if reg_pat_clean and not beneficiario_obj.registro_patronal:
+                        beneficiario_obj.registro_patronal = reg_pat_clean
+                        ben_changed = True
+                    if ben_changed:
+                        beneficiario_obj.save()
 
                 # 4. Datos del trabajador desde Cédula SUA (SDI, CURP)
                 ts = sua_trabajadores_map.get(nss_clean)
@@ -1266,7 +1295,9 @@ def descargar_plantilla_cargador_sua(request):
         "Nombre del Trabajador", 
         "Fecha de Trabajo Realizado", 
         "Nombre Beneficiario", 
-        "Clave Beneficiario"
+        "RFC Beneficiario",
+        "Clave Beneficiario",
+        "Registro Patronal"
     ]
     
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
@@ -1290,8 +1321,8 @@ def descargar_plantilla_cargador_sua(request):
         cell.border = border_thin
         
     sample_data = [
-        ["12345678901", "HERNANDEZ LOPEZ CARLOS", "01/01/2026", "SERVICIOS INDUSTRIALES ADT", "ADT01"],
-        ["98765432109", "MARTINEZ GARCIA SOFIA", "01/01/2026", "SERVICIOS INDUSTRIALES ADT", "ADT01"],
+        ["12345678901", "HERNANDEZ LOPEZ CARLOS", "01/01/2026", "SERVICIOS INDUSTRIALES ADT", "SIA010101AAA", "ADT01", "Y1234567890"],
+        ["98765432109", "MARTINEZ GARCIA SOFIA", "01/01/2026", "SERVICIOS INDUSTRIALES ADT", "SIA010101AAA", "ADT01", "Y1234567890"],
     ]
     
     for row_idx, row_data in enumerate(sample_data, start=2):
@@ -1299,14 +1330,16 @@ def descargar_plantilla_cargador_sua(request):
         for col_idx, val in enumerate(row_data, 1):
             cell = ws.cell(row=row_idx, column=col_idx, value=val)
             cell.border = border_thin
-            if col_idx in [1, 3, 5]:
+            if col_idx in [1, 3, 5, 6, 7]:
                 cell.alignment = align_center
                 
     ws.column_dimensions['A'].width = 18
     ws.column_dimensions['B'].width = 35
     ws.column_dimensions['C'].width = 28
     ws.column_dimensions['D'].width = 35
-    ws.column_dimensions['E'].width = 22
+    ws.column_dimensions['E'].width = 20
+    ws.column_dimensions['F'].width = 22
+    ws.column_dimensions['G'].width = 22
     
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename="Plantilla_Cargador_SUA_Empleados.xlsx"'

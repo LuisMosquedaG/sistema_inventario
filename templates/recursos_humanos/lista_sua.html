@@ -521,7 +521,7 @@
 
 <!-- MODAL: ALTA DE EMPLEADOS SUA (DIRECTO O VIA CARGADOR) -->
 <div class="modal fade" id="modalAltaEmpleadosSUA" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-sheet">
+    <div class="modal-dialog modal-dialog-centered modal-sheet">
         <div class="modal-content">
             <div class="modal-header bg-white border-bottom-0 py-3">
                 <div class="d-flex align-items-center">
@@ -536,20 +536,8 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <!-- Resumen Cédula -->
-            <div class="px-4 py-2 bg-light border-top border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2" style="font-size: 0.78rem;">
-                <div>
-                    <span class="text-muted">Cédula:</span> <strong id="altaSuaPeriodo" class="text-dark"></strong>
-                    <span class="mx-2 text-muted">|</span>
-                    <span class="text-muted">Reg. Patronal:</span> <strong id="altaSuaRegPat" class="font-monospace text-dark"></strong>
-                </div>
-                <div>
-                    <span class="text-muted">Empresa/Contratista:</span> <strong id="altaSuaEmpresa" class="text-dark"></strong>
-                </div>
-            </div>
-
             <!-- Pestañas de Modalidad -->
-            <ul class="nav nav-tabs nav-tabs-custom px-4 pt-2" id="altaSuaTabs" role="tablist">
+            <ul class="nav nav-tabs nav-tabs-custom px-4 pt-2 border-top" id="altaSuaTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="tab-alta-directa" data-bs-toggle="tab" data-bs-target="#panel-alta-directa" type="button" role="tab">
                         <i class="bi bi-file-earmark-medical me-1"></i>Desde Cédula (Estándar)
@@ -590,22 +578,21 @@
                     <div class="tab-pane fade" id="panel-alta-cargador" role="tabpanel">
                         <form id="formCargadorSUA" enctype="multipart/form-data">
                             <div class="card border-0 shadow-sm rounded-3 p-3 bg-white mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                                     <div>
-                                        <h6 class="fw-bold text-dark mb-1" style="font-size: 0.85rem;">Cargar Archivo de Asignación y Contratos</h6>
                                         <p class="text-muted mb-0" style="font-size: 0.72rem;">
                                             El sistema cruzará el NSS con la Cédula SUA, registrará al Beneficiario si no existe, y <strong>autogenerará el Contrato</strong> correspondiente.
                                         </p>
                                     </div>
-                                    <a href="{% url 'descargar_plantilla_cargador_sua' %}" class="btn btn-outline-secondary btn-sm px-3 d-flex align-items-center gap-1" style="font-size: 0.75rem;">
-                                        <i class="bi bi-download text-success"></i> Plantilla Excel
+                                    <a href="{% url 'descargar_plantilla_cargador_sua' %}" class="btn btn-light btn-sm text-secondary border shadow-sm px-3 text-nowrap flex-shrink-0">
+                                        <i class="bi bi-download me-1"></i> Descargar Plantilla
                                     </a>
                                 </div>
 
-                                <div class="p-4 border border-2 border-dashed rounded-3 text-center bg-light mb-3" id="dropzoneCargadorSUA" style="cursor: pointer; transition: all 0.2s ease;">
+                                <div class="p-4 border border-2 border-dashed rounded-3 text-center bg-light mb-3 import-zone-sua" id="dropzoneCargadorSUA" style="cursor: pointer; transition: all 0.2s ease;">
                                     <i class="bi bi-cloud-arrow-up fs-2 text-brand d-block mb-1" style="color: #00b8b9;"></i>
                                     <span class="text-dark small fw-bold d-block" id="labelArchivoCargador">Haz clic para seleccionar o arrastra tu archivo Excel (.xlsx) o CSV</span>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Columnas requeridas: NSS, Nombre del Trabajador, Fecha de Trabajo Realizado, Nombre Beneficiario, Clave Beneficiario</small>
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Columnas requeridas: NSS, Nombre del Trabajador, Fecha de Trabajo Realizado, Nombre Beneficiario, RFC Beneficiario, Clave Beneficiario, Registro Patronal</small>
                                     <input type="file" name="archivo" id="inputArchivoCargador" class="d-none" accept=".xlsx,.csv" required>
                                 </div>
 
@@ -974,20 +961,35 @@
     if (dropzoneCargador && inputArchivoCargador) {
         dropzoneCargador.addEventListener('click', () => inputArchivoCargador.click());
 
-        dropzoneCargador.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropzoneCargador.classList.add('border-primary', 'bg-light-subtle');
+        ['dragenter', 'dragover'].forEach((evt) => {
+            dropzoneCargador.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzoneCargador.style.borderColor = '#00b8b9';
+                dropzoneCargador.style.backgroundColor = '#f0fdfa';
+            });
         });
 
-        dropzoneCargador.addEventListener('dragleave', () => {
-            dropzoneCargador.classList.remove('border-primary', 'bg-light-subtle');
+        ['dragleave', 'drop'].forEach((evt) => {
+            dropzoneCargador.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzoneCargador.style.borderColor = '';
+                dropzoneCargador.style.backgroundColor = '';
+            });
         });
 
         dropzoneCargador.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropzoneCargador.classList.remove('border-primary', 'bg-light-subtle');
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                inputArchivoCargador.files = e.dataTransfer.files;
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                const lowerName = file.name.toLowerCase();
+                if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.csv')) {
+                    alert('Solo se permiten archivos Excel (.xlsx) o CSV (.csv).');
+                    return;
+                }
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                inputArchivoCargador.files = dt.files;
                 actualizarNombreArchivoCargador();
             }
         });
