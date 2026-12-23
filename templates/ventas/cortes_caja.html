@@ -359,6 +359,10 @@
                                                 <i class="bi bi-printer"></i>
                                             </span>
                                             {% endif %}
+                                            <span class="icon-action-danger" title="Eliminar Corte Z"
+                                                  onclick="eliminarCorteCaja({{ sesion.id }}, 'Z')">
+                                                <i class="bi bi-x-circle"></i>
+                                            </span>
                                         </div>
                                     </td>
                                     <!-- 2. SESION / CAJA -->
@@ -461,6 +465,10 @@
                                                      </span>
                                                  {% endif %}
                                              {% endif %}
+                                            <span class="icon-action-danger" title="Eliminar Corte de Caja"
+                                                  onclick="eliminarCorteCaja({{ sesion.id }}, 'X')">
+                                                <i class="bi bi-x-circle"></i>
+                                            </span>
                                         </div>
                                     </td>
                                     
@@ -585,7 +593,7 @@
                     <table class="table table-pro mb-0">
                         <thead>
                             <tr>
-                                <th class="text-center px-4" style="width: 100px;">Acciones</th>
+                                <th class="text-center px-4" style="width: 130px;">Acciones</th>
                                 <th class="text-center">Sucursal</th>
                                 <th class="text-center">Nombre de Caja</th>
                                 <th class="text-center">Cajero Asignado</th>
@@ -605,6 +613,10 @@
                                         <span class="icon-action text-decoration-none" title="Editar Caja POS"
                                               onclick="editarCaja({{ caja.id }}, '{{ caja.nombre|escapejs }}', '{{ caja.usuario_asignado.id }}', '{{ caja.caja_efectivo.id }}', '{{ caja.banco_tarjeta.id }}', '{{ caja.banco_transferencia.id }}')">
                                             <i class="bi bi-pencil-square"></i>
+                                        </span>
+                                        <span class="icon-action-danger text-decoration-none" title="Eliminar Caja POS"
+                                              onclick="eliminarCajaPos({{ caja.id }}, '{{ caja.nombre|escapejs }}')">
+                                            <i class="bi bi-x-circle"></i>
                                         </span>
                                         {% endif %}
                                     </div>
@@ -1025,6 +1037,55 @@
     });
 
     // Activar / Desactivar Caja POS (Habilitar para Apertura)
+    function _postJsonCortes(url, formData, fallbackErr) {
+        return fetch(url, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        }).then(async r => {
+            const raw = await r.text();
+            try {
+                return JSON.parse(raw);
+            } catch (_) {
+                throw new Error(`HTTP ${r.status}`);
+            }
+        }).catch(err => {
+            alert(fallbackErr + (err && err.message ? ` (${err.message})` : ''));
+            return null;
+        });
+    }
+
+    function eliminarCajaPos(cajaId, nombreCaja) {
+        if (!confirm(`¿Estás seguro de eliminar la caja "${nombreCaja}"?`)) return;
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        _postJsonCortes(`/ventas/cortes-caja/eliminar-caja/${cajaId}/`, formData, 'Ocurrió un error al eliminar la caja.')
+            .then(data => {
+                if (!data) return;
+                if (data.success) location.reload();
+                else alert('Error: ' + data.error);
+            });
+    }
+
+    function eliminarCorteCaja(registroId, tipo) {
+        const label = tipo === 'Z' ? 'Corte Z' : 'corte de caja';
+        if (!confirm(`¿Estás seguro de eliminar este ${label} (#${registroId})?`)) return;
+        const formData = new FormData();
+        formData.append('tipo', tipo);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        _postJsonCortes(`/ventas/cortes-caja/eliminar-corte/${registroId}/`, formData, 'Ocurrió un error al eliminar el corte de caja.')
+            .then(data => {
+                if (!data) return;
+                if (data.success) location.reload();
+                else alert('Error: ' + data.error);
+            });
+    }
+
     function toggleCajaEstado(cajaId, switchEl) {
         const estado = switchEl.checked ? 'abierta' : 'cerrada';
         const formData = new FormData();

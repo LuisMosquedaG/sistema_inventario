@@ -2424,6 +2424,76 @@ def cambiar_estado_caja_pos_ajax(request, caja_id):
 
 @login_required
 @require_POST
+def eliminar_caja_pos_ajax(request, caja_id):
+    from django.db.models import ProtectedError
+    from preferencias.permissions import user_has_sales_permission
+    if not (
+        user_has_sales_permission(request, 'cortes_de_caja', 'cajas')
+        or user_has_sales_permission(request, 'cortes_de_caja', 'nueva_caja')
+    ):
+        return JsonResponse({'success': False, 'error': 'No tienes permisos para eliminar cajas.'})
+
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'error': 'Empresa no encontrada.'})
+
+    caja = CajaPOS.objects.filter(id=caja_id, empresa=empresa_actual).first()
+    if not caja:
+        return JsonResponse({'success': False, 'error': 'Caja no encontrada.'})
+
+    if caja.sesiones.filter(estado='abierta').exists():
+        return JsonResponse({'success': False, 'error': 'No puedes eliminar una caja que tiene una sesión abierta.'})
+
+    try:
+        nombre_caja = caja.nombre
+        caja.delete()
+        return JsonResponse({'success': True, 'message': f'Caja "{nombre_caja}" eliminada correctamente.'})
+    except ProtectedError:
+        return JsonResponse({'success': False, 'error': 'No se puede eliminar la caja porque tiene registros vinculados.'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+@login_required
+@require_POST
+def eliminar_corte_caja_ajax(request, registro_id):
+    from django.db.models import ProtectedError
+    from preferencias.permissions import user_has_sales_permission
+    if not (
+        user_has_sales_permission(request, 'cortes_de_caja', 'hacer_corte')
+        or user_has_sales_permission(request, 'cortes_de_caja', 'ver')
+    ):
+        return JsonResponse({'success': False, 'error': 'No tienes permisos para eliminar cortes de caja.'})
+
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual:
+        return JsonResponse({'success': False, 'error': 'Empresa no encontrada.'})
+
+    tipo = (request.POST.get('tipo') or 'X').strip().upper()
+
+    try:
+        if tipo == 'Z':
+            corte_z = CorteZ.objects.filter(id=registro_id, empresa=empresa_actual).first()
+            if not corte_z:
+                return JsonResponse({'success': False, 'error': 'Corte Z no encontrado.'})
+            corte_z.delete()
+            return JsonResponse({'success': True, 'message': 'Corte Z eliminado correctamente.'})
+        else:
+            sesion = SesionCajaPOS.objects.filter(id=registro_id, caja_pos__empresa=empresa_actual).first()
+            if not sesion:
+                return JsonResponse({'success': False, 'error': 'Corte de caja no encontrado.'})
+            if sesion.estado == 'abierta':
+                return JsonResponse({'success': False, 'error': 'No puedes eliminar una sesión abierta. Realiza el corte primero.'})
+            sesion.delete()
+            return JsonResponse({'success': True, 'message': 'Corte de caja eliminado correctamente.'})
+    except ProtectedError:
+        return JsonResponse({'success': False, 'error': 'No se puede eliminar el corte porque tiene ventas o movimientos vinculados.'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+
+@login_required
+@require_POST
 def apertura_sesion_pos_ajax(request):
     empresa_actual = get_empresa_actual(request)
     if not empresa_actual:
