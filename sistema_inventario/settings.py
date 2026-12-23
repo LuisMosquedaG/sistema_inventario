@@ -80,6 +80,7 @@ MIDDLEWARE = [
     'panel.middleware.LicenseAutoRenewalMiddleware',
     'panel.middleware.TenantStatusMiddleware',
     'panel.middleware.UserDefaultSucursalMiddleware',
+    'preferencias.middleware.AuditLogMiddleware',
 ]
 
 ROOT_URLCONF = 'sistema_inventario.urls'

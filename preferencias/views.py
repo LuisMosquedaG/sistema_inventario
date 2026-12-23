@@ -6,7 +6,8 @@ from django.db import transaction # <--- ESTE FALTABA
 from django.utils import timezone
 from .models import (
     Moneda, Rol, PermisoRolModulo, AsignacionRolUsuario, PermisoRolAccion,
-    Sucursal, AsignacionSucursalUsuario, UsuarioCorreoSMTP, UsuarioTelegram, ConfiguracionEcommerce
+    Sucursal, AsignacionSucursalUsuario, UsuarioCorreoSMTP, UsuarioTelegram, ConfiguracionEcommerce,
+    LogAccion,
 )
 from .permissions import (
     SALES_PERMISSION_MATRIX,
@@ -159,6 +160,136 @@ def dashboard_preferencias(request):
         # Solo admin/sadmin pueden entrar aquí
         if not request.user.is_staff:
             return render(request, 'error_sin_empresa.html', status=403)
+        if empresa_actual:
+            from core.models import Producto
+            from clientes.models import Cliente
+            from proveedores.models import Proveedor
+            from almacenes.models import Almacen, Inventario
+            from produccion.models import Test
+            from categorias.models import Categoria, Subcategoria, ListaPrecioCosto
+            from tesoreria.models import CajaBanco
+            from costeos.models import Costeo
+            from centros_costos.models import CentroCosto, ClaseCosto, CicloDistribucion
+            from recursos_humanos.models import (
+                Contratista, Beneficiario, Contrato,
+                ProveedorRH, TipoTurno, DocumentoRequeridoEmpleado,
+            )
+
+            grupos_catalogo = [
+                ('Comercial e Inventarios', 'bi-box-seam', [
+                    ('Artículos / Productos', Producto),
+                    ('Clientes', Cliente),
+                    ('Proveedores', Proveedor),
+                    ('Categorías', Categoria),
+                    ('Subcategorías', Subcategoria),
+                    ('Listas de Precios', ListaPrecioCosto),
+                    ('Almacenes', Almacen),
+                    ('Inventarios', Inventario),
+                ]),
+                ('Producción y Costos', 'bi-gear-wide-connected', [
+                    ('Tests de Producción', Test),
+                    ('Costeos', Costeo),
+                    ('Centros de Costo', CentroCosto),
+                    ('Clases de Costo', ClaseCosto),
+                    ('Ciclos de Distribución', CicloDistribucion),
+                ]),
+                ('Tesorería y Punto de Venta', 'bi-cash-stack', [
+                    ('Cajas POS', CajaPOS),
+                    ('Cajas y Bancos', CajaBanco),
+                ]),
+            ]
+            if getattr(empresa_actual, 'modulo_recursos_humanos', False):
+                grupos_catalogo.append((
+                    'Obligaciones Patronales', 'bi-people', [
+                        ('Empleados', Empleado),
+                        ('Contratistas', Contratista),
+                        ('Beneficiarios', Beneficiario),
+                        ('Contratos', Contrato),
+                        ('Proveedores RH', ProveedorRH),
+                        ('Tipos de Turno', TipoTurno),
+                        ('Documentos Requeridos', DocumentoRequeridoEmpleado),
+                    ]
+                ))
+            usuarios_qs = User.objects.exclude(
+                username='madmin@crossoversuite'
+            ).exclude(
+                username__startswith='sadmin@'
+            ).filter(
+                username__contains=f"@{empresa_actual.subdominio}"
+            )
+            grupos_catalogo.append((
+                'Configuración', 'bi-sliders', [
+                    ('Usuarios', usuarios_qs),
+                    ('Sucursales', Sucursal),
+                    ('Monedas', Moneda),
+                    ('Roles', Rol),
+                ]
+            ))
+
+            catalogos_resumen = []
+            total_registros_catalogos = 0
+            for modulo_nombre, icono, modelos_lista in grupos_catalogo:
+                items = []
+                subtotal = 0
+                for label, source in modelos_lista:
+                    if hasattr(source, 'objects'):
+                        total = source.objects.filter(empresa=empresa_actual).count()
+                    else:
+                        total = source.count()
+                    items.append({'nombre': label, 'total': total})
+                    subtotal += total
+                catalogos_resumen.append({
+                    'modulo': modulo_nombre,
+                    'icono': icono,
+                    'subtotal': subtotal,
+                    'items': items,
+                })
+                total_registros_catalogos += subtotal
+
+            contexto['catalogos_resumen'] = catalogos_resumen
+            contexto['total_registros_catalogos'] = total_registros_catalogos
+
+    elif seccion_activa == 'log_acciones':
+        if not request.user.is_staff and not is_master:
+            return render(request, 'error_sin_empresa.html', status=403)
+        from django.core.paginator import Paginator
+        logs_qs = LogAccion.objects.all()
+        if empresa_actual:
+            logs_qs = logs_qs.filter(empresa=empresa_actual)
+
+        f_usuario = request.GET.get('usuario', '').strip()
+        f_accion = request.GET.get('accion', '').strip()
+        f_modulo = request.GET.get('modulo', '').strip()
+        f_doc = request.GET.get('q', '').strip()
+        f_inicio = request.GET.get('fecha_inicio', '').strip()
+        f_fin = request.GET.get('fecha_fin', '').strip()
+
+        if f_usuario:
+            logs_qs = logs_qs.filter(usuario_nombre__icontains=f_usuario)
+        if f_accion:
+            logs_qs = logs_qs.filter(accion=f_accion)
+        if f_modulo:
+            logs_qs = logs_qs.filter(modulo=f_modulo)
+        if f_doc:
+            logs_qs = logs_qs.filter(documento__icontains=f_doc)
+        if f_inicio:
+            logs_qs = logs_qs.filter(fecha__date__gte=f_inicio)
+        if f_fin:
+            logs_qs = logs_qs.filter(fecha__date__lte=f_fin)
+
+        base_qs = LogAccion.objects.filter(empresa=empresa_actual) if empresa_actual else LogAccion.objects.all()
+        contexto['logs_modulos'] = list(base_qs.values_list('modulo', flat=True).distinct().order_by('modulo'))
+        contexto['logs_acciones_opts'] = ['Acceso', 'Cierre de sesión', 'Crear', 'Editar', 'Eliminar']
+        contexto['logs_filtros'] = {
+            'usuario': f_usuario,
+            'accion': f_accion,
+            'modulo': f_modulo,
+            'q': f_doc,
+            'fecha_inicio': f_inicio,
+            'fecha_fin': f_fin,
+        }
+        paginator = Paginator(logs_qs.order_by('-fecha'), 50)
+        contexto['logs_page'] = paginator.get_page(request.GET.get('page', 1))
 
     elif seccion_activa == 'ecommerce':
         if not getattr(empresa_actual, 'modulo_ventas', True):
@@ -214,31 +345,78 @@ def _resolver_ruta_empresa_modelo(model):
     return None
 
 
+_APPS_RESPALDO = {
+    'core', 'almacenes', 'categorias', 'clientes', 'proveedores',
+    'pedidos', 'ventas', 'compras', 'solicitudcompras', 'cotizaciones',
+    'recepciones', 'produccion', 'actividades', 'tesoreria',
+    'costeos', 'centros_costos', 'recursos_humanos', 'preferencias',
+    'notificaciones',
+}
+_MODELOS_EXCLUIDOS_RESPALDO = {'FielContratista', 'UsuarioCorreoSMTP', 'UsuarioTelegram'}
+_CAMPOS_SENSIBLES_RESPALDO = {'telegram_bot_token', 'password', 'descriptor_facial'}
+
+
+def _obtener_modelos_respaldo():
+    """Retorna modelos elegibles para respaldo multi-empresa ordenados por app y nombre."""
+    return sorted(
+        (
+            m for m in apps.get_models()
+            if m._meta.app_label in _APPS_RESPALDO and m.__name__ not in _MODELOS_EXCLUIDOS_RESPALDO
+        ),
+        key=lambda m: (m._meta.app_label, m.__name__),
+    )
+
+
+def _campos_respaldo_modelo(model):
+    """Retorna los campos del modelo excluyendo campos sensibles."""
+    return [f for f in model._meta.fields if f.name not in _CAMPOS_SENSIBLES_RESPALDO]
+
+
+def _sql_literal(val):
+    """Formatea un valor de Python/Django como literal SQL seguro."""
+    import datetime
+    import json
+    import math
+    import uuid
+    from decimal import Decimal
+
+    if val is None:
+        return 'NULL'
+    if isinstance(val, bool):
+        return 'TRUE' if val else 'FALSE'
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        if math.isnan(val) or math.isinf(val):
+            return 'NULL'
+        return str(val)
+    if isinstance(val, Decimal):
+        return str(val)
+    if isinstance(val, datetime.datetime):
+        return "'" + val.strftime('%Y-%m-%d %H:%M:%S.%f%z') + "'"
+    if isinstance(val, datetime.date):
+        return "'" + val.strftime('%Y-%m-%d') + "'"
+    if isinstance(val, datetime.time):
+        return "'" + val.strftime('%H:%M:%S.%f') + "'"
+    if isinstance(val, (dict, list)):
+        text = json.dumps(val, ensure_ascii=False)
+    elif isinstance(val, uuid.UUID):
+        text = str(val)
+    elif isinstance(val, (bytes, bytearray, memoryview)):
+        text = bytes(val).hex()
+    else:
+        text = str(val)
+    escaped = text.replace("'", "''")
+    return f"'{escaped}'"
+
+
 @login_required
 def exportar_datos_zip(request):
     empresa_actual = get_empresa_actual(request)
     if not empresa_actual or not request.user.is_staff:
         return HttpResponse("Acceso denegado", status=403)
 
-    from django.apps import apps
-
-    apps_respaldo = {
-        'core', 'almacenes', 'categorias', 'clientes', 'proveedores',
-        'pedidos', 'ventas', 'compras', 'solicitudcompras', 'cotizaciones',
-        'recepciones', 'produccion', 'actividades', 'tesoreria',
-        'costeos', 'centros_costos', 'recursos_humanos', 'preferencias',
-        'notificaciones',
-    }
-    modelos_excluidos = {'FielContratista', 'UsuarioCorreoSMTP', 'UsuarioTelegram'}
-    campos_sensibles_excluidos = {'telegram_bot_token', 'password', 'descriptor_facial'}
-
-    modelos_ordenados = sorted(
-        (
-            m for m in apps.get_models()
-            if m._meta.app_label in apps_respaldo and m.__name__ not in modelos_excluidos
-        ),
-        key=lambda m: (m._meta.app_label, m.__name__)
-    )
+    modelos_ordenados = _obtener_modelos_respaldo()
 
     buffer = io.BytesIO()
     resumen_rows = []
@@ -248,10 +426,7 @@ def exportar_datos_zip(request):
             if not ruta_empresa:
                 continue
 
-            fields = [
-                f for f in model._meta.fields
-                if f.name not in campos_sensibles_excluidos
-            ]
+            fields = _campos_respaldo_modelo(model)
             headers = [f.attname for f in fields]
 
             csv_buffer = io.StringIO()
@@ -283,6 +458,58 @@ def exportar_datos_zip(request):
 
     response = HttpResponse(buffer.getvalue(), content_type='application/zip')
     filename = f"Backup_{empresa_actual.subdominio}_{timezone.now().strftime('%Y%m%d_%H%M')}.zip"
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def exportar_datos_sql(request):
+    """Genera un respaldo SQL con sentencias INSERT filtrado por empresa."""
+    empresa_actual = get_empresa_actual(request)
+    if not empresa_actual or not request.user.is_staff:
+        return HttpResponse("Acceso denegado", status=403)
+
+    modelos_ordenados = _obtener_modelos_respaldo()
+    now_str = timezone.now().strftime('%Y-%m-%d %H:%M:%S %Z')
+    lines = [
+        f"-- Respaldo SQL para empresa: {empresa_actual.nombre} ({empresa_actual.subdominio})",
+        f"-- Fecha de generacion: {now_str}",
+        "BEGIN;",
+        "",
+    ]
+
+    for model in modelos_ordenados:
+        ruta_empresa = _resolver_ruta_empresa_modelo(model)
+        if not ruta_empresa:
+            continue
+
+        fields = _campos_respaldo_modelo(model)
+        if not fields:
+            continue
+
+        table_name = model._meta.db_table
+        cols_sql = ", ".join(f'"{f.column}"' for f in fields)
+        insert_prefix = f'INSERT INTO "{table_name}" ({cols_sql}) VALUES '
+
+        try:
+            queryset = model.objects.filter(**{ruta_empresa: empresa_actual}).order_by('pk')
+            rows_sql = []
+            for obj in queryset.iterator(chunk_size=2000):
+                vals = ", ".join(_sql_literal(getattr(obj, f.attname)) for f in fields)
+                rows_sql.append(f"{insert_prefix}({vals});")
+            if rows_sql:
+                lines.append(f"-- Tabla: {table_name} ({model._meta.app_label}.{model.__name__}) - {len(rows_sql)} registros")
+                lines.extend(rows_sql)
+                lines.append("")
+        except Exception as exc:
+            lines.append(f"-- ERROR AL EXPORTAR {table_name}: {exc}")
+            lines.append("")
+
+    lines.append("COMMIT;")
+    sql_content = "\n".join(lines)
+
+    response = HttpResponse(sql_content.encode('utf-8'), content_type='application/sql; charset=utf-8')
+    filename = f"Backup_{empresa_actual.subdominio}_{timezone.now().strftime('%Y%m%d_%H%M')}.sql"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 

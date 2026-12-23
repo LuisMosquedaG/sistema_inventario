@@ -32,7 +32,7 @@ from preferencias.views import (
     dashboard_preferencias, crear_usuario_ajax, crear_moneda_ajax,
     api_detalle_usuario, actualizar_usuario_ajax, api_probar_smtp,
     api_detalle_moneda, actualizar_moneda_ajax,
-    exportar_datos_zip, reiniciar_transacciones_ajax, reiniciar_catalogos_ajax,
+    exportar_datos_zip, exportar_datos_sql, reiniciar_transacciones_ajax, reiniciar_catalogos_ajax,
     crear_rol_ajax, api_detalle_rol, actualizar_rol_ajax,
     crear_sucursal_ajax, api_detalle_sucursal, actualizar_sucursal_ajax, eliminar_sucursal_ajax,
     cambiar_sucursal_ajax, actualizar_obligaciones_patronales_ajax,
@@ -120,6 +120,7 @@ urlpatterns = [
     
     # --- RUTAS DE GESTIÓN DE DATOS ---
     path('preferencias/exportar-datos/', exportar_datos_zip, name='exportar_datos_zip'),
+    path('preferencias/exportar-datos-sql/', exportar_datos_sql, name='exportar_datos_sql'),
     path('preferencias/reiniciar-transacciones/', reiniciar_transacciones_ajax, name='reiniciar_transacciones_ajax'),
     path('preferencias/reiniciar-catalogos/', reiniciar_catalogos_ajax, name='reiniciar_catalogos_ajax'),
     

@@ -3,6 +3,19 @@
 {% block content %}
 
 <style>
+    .btn-outline-brand {
+        color: #00b8b9;
+        border: 1px solid #00b8b9;
+        background-color: transparent;
+    }
+    .btn-outline-brand:hover, .btn-outline-brand:focus {
+        color: #fff;
+        background-color: #00b8b9;
+        border-color: #00b8b9;
+    }
+    .border-brand {
+        border-color: #00b8b9 !important;
+    }
     .btn-user-toggle {
         background-color: #f8f9fa !important;
         border: 1px solid #dee2e6 !important;
@@ -148,11 +161,11 @@
                         
                         <!-- General (Acordeón) -->
                         <div>
-                            <a class="nav-link {% if seccion == 'monedas' or seccion == 'datos' or seccion == 'obligaciones_patronales' or seccion == 'ecommerce' %}active{% endif %}" href="#menuGeneral" data-bs-toggle="collapse">
+                            <a class="nav-link {% if seccion == 'monedas' or seccion == 'datos' or seccion == 'log_acciones' or seccion == 'obligaciones_patronales' or seccion == 'ecommerce' %}active{% endif %}" href="#menuGeneral" data-bs-toggle="collapse">
                                 <i class="bi bi-sliders"></i> General
                                 <i class="bi bi-chevron-down ms-auto small"></i>
                             </a>
-                            <div class="collapse {% if seccion == 'monedas' or seccion == 'datos' or seccion == 'obligaciones_patronales' or seccion == 'ecommerce' %}show{% endif %}" id="menuGeneral">
+                            <div class="collapse {% if seccion == 'monedas' or seccion == 'datos' or seccion == 'log_acciones' or seccion == 'obligaciones_patronales' or seccion == 'ecommerce' %}show{% endif %}" id="menuGeneral">
                                 <a href="?section=monedas" class="sub-nav-link {% if seccion == 'monedas' %}active{% endif %}">
                                     <i class="bi bi-currency-exchange me-2"></i> Tipos de Moneda
                                 </a>
@@ -169,6 +182,9 @@
                                 {% if user.is_staff %}
                                 <a href="?section=datos" class="sub-nav-link {% if seccion == 'datos' %}active{% endif %}">
                                     <i class="bi bi-database-fill-gear me-2"></i> Datos
+                                </a>
+                                <a href="?section=log_acciones" class="sub-nav-link {% if seccion == 'log_acciones' %}active{% endif %}">
+                                    <i class="bi bi-journal-text me-2"></i> Log de Acciones
                                 </a>
                                 {% endif %}
                             </div>
@@ -401,16 +417,21 @@
                     <div class="row g-4">
                         <!-- Card: Respaldo -->
                         <div class="col-md-6">
-                            <div class="card border shadow-sm h-100">
+                            <div class="card border border-brand shadow-sm h-100">
                                 <div class="card-body text-center p-4">
                                     <div class="bg-brand bg-opacity-10 text-brand rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 60px; height: 60px;">
                                         <i class="bi bi-file-earmark-arrow-down fs-2"></i>
                                     </div>
                                     <h6 class="fw-bold text-dark">Generar Respaldo</h6>
-                                    <p class="text-muted small">Descarga un archivo ZIP con toda la información de tu empresa en formato CSV (Excel).</p>
-                                    <a href="{% url 'exportar_datos_zip' %}" class="btn btn-brand text-white px-4 w-100">
-                                        <i class="bi bi-download me-2"></i>Descargar Backup
-                                    </a>
+                                    <p class="text-muted small">Descarga toda la información de tu empresa en ZIP (CSV/Excel) o en script SQL.</p>
+                                    <div class="d-grid gap-2">
+                                        <a href="{% url 'exportar_datos_sql' %}" class="btn btn-outline-brand px-4 w-100">
+                                            <i class="bi bi-filetype-sql me-2"></i>Descargar Backup SQL
+                                        </a>
+                                        <a href="{% url 'exportar_datos_zip' %}" class="btn btn-brand text-white px-4 w-100">
+                                            <i class="bi bi-file-earmark-zip me-2"></i>Descargar Backup (ZIP / CSV)
+                                        </a>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -419,24 +440,177 @@
                         <div class="col-md-6">
                             <div class="card border border-danger shadow-sm h-100">
                                 <div class="card-body text-center p-4">
-                                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 60px; height: 60px;">
-                                        <i class="bi bi-exclamation-triangle fs-2"></i>
+                                    <div class="text-danger d-flex align-items-center justify-content-center mx-auto mb-3" style="height: 60px;">
+                                        <i class="bi bi-exclamation-triangle fs-1"></i>
                                     </div>
                                     <h6 class="fw-bold text-danger">Reiniciar Datos</h6>
-                                    <p class="text-muted small">Limpia la información de tu empresa. Esta acción es irreversible. Se recomienda descargar un respaldo primero.</p>
+                                    <p class="text-muted small">Limpia la información de tu empresa. Esta acción es irreversible.</p>
                                     
                                     <div class="d-grid gap-2">
-                                        <button class="btn btn-outline-danger btn-sm" onclick="confirmarReinicio('transacciones')">
-                                            <i class="bi bi-trash3 me-1"></i> Borrar Transacciones
+                                        <button class="btn btn-outline-danger px-4 w-100" onclick="confirmarReinicio('transacciones')">
+                                            <i class="bi bi-trash3 me-2"></i>Borrar Transacciones
                                         </button>
-                                        <button class="btn btn-danger btn-sm" onclick="confirmarReinicio('catalogos')">
-                                            <i class="bi bi-trash3-fill me-1"></i> Borrar Catálogos
+                                        <button class="btn btn-danger px-4 w-100" onclick="confirmarReinicio('catalogos')">
+                                            <i class="bi bi-trash3-fill me-2"></i>Borrar Catálogos
                                         </button>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+
+                    {% if catalogos_resumen %}
+                    <div class="card border shadow-sm mt-4">
+                        <div class="card-header bg-light border-bottom py-2 px-3">
+                            <span class="fw-bold text-dark small"><i class="bi bi-table me-2" style="color: #00b8b9;"></i>Registros por Catálogo</span>
+                        </div>
+                        <div class="card-body p-3">
+                            <div class="d-flex flex-column gap-3">
+                                {% for grupo in catalogos_resumen %}
+                                <div>
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="bi {{ grupo.icono }} me-2" style="color: #00b8b9;"></i>
+                                        <span class="fw-bold text-dark small">{{ grupo.modulo }}</span>
+                                    </div>
+                                    <div class="row g-2">
+                                        {% for item in grupo.items %}
+                                        <div class="col-6 col-md-4 col-lg-3">
+                                            <div class="d-flex justify-content-between align-items-center border-bottom py-1 px-1">
+                                                <span class="small text-muted text-truncate me-2" title="{{ item.nombre }}">{{ item.nombre }}</span>
+                                                <span class="small fw-semibold text-dark">{{ item.total }}</span>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% elif seccion == 'log_acciones' %}
+                <!-- SECCIÓN LOG DE ACCIONES -->
+                <div class="card-header bg-white border-0 py-3">
+                    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-journal-text me-2 text-secondary"></i>Log de Acciones</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="get" class="row g-2 mb-3 align-items-end">
+                        <input type="hidden" name="section" value="log_acciones">
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Usuario</label>
+                            <input type="text" name="usuario" value="{{ logs_filtros.usuario }}" class="form-control form-control-sm" placeholder="Buscar usuario..." onchange="this.form.submit()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Módulo</label>
+                            <select name="modulo" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">Todos</option>
+                                {% for mod in logs_modulos %}
+                                <option value="{{ mod }}" {% if logs_filtros.modulo == mod %}selected{% endif %}>{{ mod }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Documento</label>
+                            <input type="text" name="q" value="{{ logs_filtros.q }}" class="form-control form-control-sm" placeholder="Buscar doc..." onchange="this.form.submit()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Desde</label>
+                            <input type="date" name="fecha_inicio" value="{{ logs_filtros.fecha_inicio }}" class="form-control form-control-sm" onchange="this.form.submit()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Hasta</label>
+                            <input type="date" name="fecha_fin" value="{{ logs_filtros.fecha_fin }}" class="form-control form-control-sm" onchange="this.form.submit()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-muted mb-1">Acción</label>
+                            <select name="accion" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">Todas</option>
+                                {% for act in logs_acciones_opts %}
+                                <option value="{{ act }}" {% if logs_filtros.accion == act %}selected{% endif %}>{{ act }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive border rounded">
+                        <table class="table table-hover align-middle mb-0 small text-center">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center">Usuario</th>
+                                    <th class="text-center">Módulo</th>
+                                    <th class="text-center">Documento</th>
+                                    <th class="text-center">Fecha y Hora</th>
+                                    <th class="text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in logs_page %}
+                                <tr>
+                                    <td class="fw-medium text-dark text-center">{{ log.usuario_nombre|default:"Sistema" }}</td>
+                                    <td class="text-muted text-center">{{ log.modulo }}</td>
+                                    <td class="text-dark text-center">{{ log.documento|default:"-" }}</td>
+                                    <td class="text-muted text-nowrap text-center">{{ log.fecha|date:"d/m/Y H:i:s" }}</td>
+                                    <td class="text-center">
+                                        {% if log.accion == 'Acceso' %}
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">Acceso</span>
+                                        {% elif log.accion == 'Cierre de sesión' %}
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border">Cierre de sesión</span>
+                                        {% elif log.accion == 'Crear' %}
+                                            <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Crear</span>
+                                        {% elif log.accion == 'Editar' %}
+                                            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning-subtle">Editar</span>
+                                        {% elif log.accion == 'Eliminar' %}
+                                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle">Eliminar</span>
+                                        {% else %}
+                                            <span class="badge bg-light text-dark border">{{ log.accion }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">No hay movimientos registrados con los filtros seleccionados.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0 py-2 px-4 d-flex justify-content-between align-items-center">
+                    <span class="text-muted small" style="font-size: 0.75rem;">
+                        {% if logs_page.paginator.count %}
+                            Mostrando {{ logs_page.start_index }} - {{ logs_page.end_index }} de {{ logs_page.paginator.count }}
+                        {% else %}
+                            Mostrando 0 de 0
+                        {% endif %}
+                    </span>
+                    <div class="d-flex gap-1">
+                        {% if logs_page.has_previous %}
+                            <a href="?section=log_acciones&page=1{% if logs_filtros.usuario %}&usuario={{ logs_filtros.usuario|urlencode }}{% endif %}{% if logs_filtros.modulo %}&modulo={{ logs_filtros.modulo|urlencode }}{% endif %}{% if logs_filtros.q %}&q={{ logs_filtros.q|urlencode }}{% endif %}{% if logs_filtros.fecha_inicio %}&fecha_inicio={{ logs_filtros.fecha_inicio }}{% endif %}{% if logs_filtros.fecha_fin %}&fecha_fin={{ logs_filtros.fecha_fin }}{% endif %}{% if logs_filtros.accion %}&accion={{ logs_filtros.accion|urlencode }}{% endif %}" class="btn btn-sm btn-light border-0 text-muted" title="Primera página">&laquo;&laquo;</a>
+                            <a href="?section=log_acciones&page={{ logs_page.previous_page_number }}{% if logs_filtros.usuario %}&usuario={{ logs_filtros.usuario|urlencode }}{% endif %}{% if logs_filtros.modulo %}&modulo={{ logs_filtros.modulo|urlencode }}{% endif %}{% if logs_filtros.q %}&q={{ logs_filtros.q|urlencode }}{% endif %}{% if logs_filtros.fecha_inicio %}&fecha_inicio={{ logs_filtros.fecha_inicio }}{% endif %}{% if logs_filtros.fecha_fin %}&fecha_fin={{ logs_filtros.fecha_fin }}{% endif %}{% if logs_filtros.accion %}&accion={{ logs_filtros.accion|urlencode }}{% endif %}" class="btn btn-sm btn-light border-0 text-muted" title="Anterior">&laquo;</a>
+                        {% else %}
+                            <button class="btn btn-sm btn-light border-0 text-muted" disabled>&laquo;&laquo;</button>
+                            <button class="btn btn-sm btn-light border-0 text-muted" disabled>&laquo;</button>
+                        {% endif %}
+
+                        {% for i in logs_page.paginator.page_range %}
+                            {% if i >= logs_page.number|add:"-2" and i <= logs_page.number|add:"2" %}
+                                {% if logs_page.number == i %}
+                                    <button class="btn btn-sm btn-brand text-white fw-bold shadow-sm" style="min-width: 32px;">{{ i }}</button>
+                                {% else %}
+                                    <a href="?section=log_acciones&page={{ i }}{% if logs_filtros.usuario %}&usuario={{ logs_filtros.usuario|urlencode }}{% endif %}{% if logs_filtros.modulo %}&modulo={{ logs_filtros.modulo|urlencode }}{% endif %}{% if logs_filtros.q %}&q={{ logs_filtros.q|urlencode }}{% endif %}{% if logs_filtros.fecha_inicio %}&fecha_inicio={{ logs_filtros.fecha_inicio }}{% endif %}{% if logs_filtros.fecha_fin %}&fecha_fin={{ logs_filtros.fecha_fin }}{% endif %}{% if logs_filtros.accion %}&accion={{ logs_filtros.accion|urlencode }}{% endif %}" class="btn btn-sm btn-light border-0 text-dark" style="min-width: 32px;">{{ i }}</a>
+                                {% endif %}
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if logs_page.has_next %}
+                            <a href="?section=log_acciones&page={{ logs_page.next_page_number }}{% if logs_filtros.usuario %}&usuario={{ logs_filtros.usuario|urlencode }}{% endif %}{% if logs_filtros.modulo %}&modulo={{ logs_filtros.modulo|urlencode }}{% endif %}{% if logs_filtros.q %}&q={{ logs_filtros.q|urlencode }}{% endif %}{% if logs_filtros.fecha_inicio %}&fecha_inicio={{ logs_filtros.fecha_inicio }}{% endif %}{% if logs_filtros.fecha_fin %}&fecha_fin={{ logs_filtros.fecha_fin }}{% endif %}{% if logs_filtros.accion %}&accion={{ logs_filtros.accion|urlencode }}{% endif %}" class="btn btn-sm btn-light border-0 text-muted" title="Siguiente">&raquo;</a>
+                            <a href="?section=log_acciones&page={{ logs_page.paginator.num_pages }}{% if logs_filtros.usuario %}&usuario={{ logs_filtros.usuario|urlencode }}{% endif %}{% if logs_filtros.modulo %}&modulo={{ logs_filtros.modulo|urlencode }}{% endif %}{% if logs_filtros.q %}&q={{ logs_filtros.q|urlencode }}{% endif %}{% if logs_filtros.fecha_inicio %}&fecha_inicio={{ logs_filtros.fecha_inicio }}{% endif %}{% if logs_filtros.fecha_fin %}&fecha_fin={{ logs_filtros.fecha_fin }}{% endif %}{% if logs_filtros.accion %}&accion={{ logs_filtros.accion|urlencode }}{% endif %}" class="btn btn-sm btn-light border-0 text-muted" title="Última página">&raquo;&raquo;</a>
+                        {% else %}
+                            <button class="btn btn-sm btn-light border-0 text-muted" disabled>&raquo;</button>
+                            <button class="btn btn-sm btn-light border-0 text-muted" disabled>&raquo;&raquo;</button>
+                        {% endif %}
+                    </div>
+                </div>
                 {% elif seccion == 'obligaciones_patronales' and empresa.modulo_recursos_humanos %}
                 <!-- SECCIÓN OBLIGACIONES PATRONALES -->
                 <div class="card-header bg-white border-0 py-3">

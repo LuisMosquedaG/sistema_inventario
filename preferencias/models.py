@@ -209,3 +209,31 @@ class ConfiguracionEcommerce(models.Model):
     def __str__(self):
         return f"Ecommerce: {self.empresa.nombre} ({'Activo' if self.activo else 'Inactivo'})"
 
+
+class LogAccion(models.Model):
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='logs_acciones', verbose_name="Empresa"
+    )
+    usuario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='logs_acciones', verbose_name="Usuario"
+    )
+    usuario_nombre = models.CharField(max_length=150, blank=True, verbose_name="Nombre de Usuario")
+    accion = models.CharField(max_length=40, db_index=True, verbose_name="Acción")
+    modulo = models.CharField(max_length=80, db_index=True, verbose_name="Módulo")
+    documento = models.CharField(max_length=255, blank=True, verbose_name="Documento")
+    ip_address = models.GenericIPAddressField(null=True, blank=True, verbose_name="Dirección IP")
+    fecha = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Fecha y Hora")
+
+    class Meta:
+        verbose_name = "Log de Acción"
+        verbose_name_plural = "Log de Acciones"
+        ordering = ['-fecha']
+        indexes = [
+            models.Index(fields=['empresa', '-fecha']),
+        ]
+
+    def __str__(self):
+        return f"[{self.fecha:%Y-%m-%d %H:%M}] {self.usuario_nombre} - {self.accion} ({self.modulo})"
+
