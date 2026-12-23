@@ -550,21 +550,7 @@
                                     <td class="text-muted text-center">{{ log.modulo }}</td>
                                     <td class="text-dark text-center">{{ log.documento|default:"-" }}</td>
                                     <td class="text-muted text-nowrap text-center">{{ log.fecha|date:"d/m/Y H:i:s" }}</td>
-                                    <td class="text-center">
-                                        {% if log.accion == 'Acceso' %}
-                                            <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">Acceso</span>
-                                        {% elif log.accion == 'Cierre de sesión' %}
-                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border">Cierre de sesión</span>
-                                        {% elif log.accion == 'Crear' %}
-                                            <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Crear</span>
-                                        {% elif log.accion == 'Editar' %}
-                                            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning-subtle">Editar</span>
-                                        {% elif log.accion == 'Eliminar' %}
-                                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle">Eliminar</span>
-                                        {% else %}
-                                            <span class="badge bg-light text-dark border">{{ log.accion }}</span>
-                                        {% endif %}
-                                    </td>
+                                    <td class="text-dark text-center">{{ log.accion|default:"-" }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
