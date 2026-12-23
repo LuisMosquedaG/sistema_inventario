@@ -175,30 +175,62 @@ def dashboard_preferencias(request):
                 ProveedorRH, TipoTurno, DocumentoRequeridoEmpleado,
             )
 
-            grupos_catalogo = [
-                ('Comercial e Inventarios', 'bi-box-seam', [
-                    ('Artículos / Productos', Producto),
-                    ('Clientes', Cliente),
-                    ('Proveedores', Proveedor),
+            has_ventas = getattr(empresa_actual, 'modulo_ventas', False)
+            has_compras = getattr(empresa_actual, 'modulo_compras', False)
+            has_inventarios = getattr(empresa_actual, 'modulo_inventarios', False)
+            has_produccion = getattr(empresa_actual, 'modulo_produccion', False)
+            has_costeos = getattr(empresa_actual, 'modulo_costeos', False)
+            has_centros_costos = getattr(empresa_actual, 'modulo_centros_costos', False)
+            has_tesoreria = getattr(empresa_actual, 'modulo_tesoreria', False)
+            has_pos = getattr(empresa_actual, 'modulo_pos', False)
+            has_rh = getattr(empresa_actual, 'modulo_recursos_humanos', False)
+
+            grupos_catalogo = []
+
+            comercial_items = []
+            if has_ventas or has_compras or has_inventarios or has_produccion or has_pos:
+                comercial_items.append(('Artículos / Productos', Producto))
+            if has_ventas or has_pos:
+                comercial_items.append(('Clientes', Cliente))
+            if has_compras:
+                comercial_items.append(('Proveedores', Proveedor))
+            if has_ventas or has_compras or has_inventarios or has_produccion or has_pos:
+                comercial_items.extend([
                     ('Categorías', Categoria),
                     ('Subcategorías', Subcategoria),
                     ('Listas de Precios', ListaPrecioCosto),
+                ])
+            if has_inventarios:
+                comercial_items.extend([
                     ('Almacenes', Almacen),
                     ('Inventarios', Inventario),
-                ]),
-                ('Producción y Costos', 'bi-gear-wide-connected', [
-                    ('Tests de Producción', Test),
-                    ('Costeos', Costeo),
+                ])
+            if comercial_items:
+                grupos_catalogo.append(('Comercial e Inventarios', 'bi-box-seam', comercial_items))
+
+            prod_costos_items = []
+            if has_produccion:
+                prod_costos_items.append(('Tests de Producción', Test))
+            if has_costeos:
+                prod_costos_items.append(('Costeos', Costeo))
+            if has_centros_costos:
+                prod_costos_items.extend([
                     ('Centros de Costo', CentroCosto),
                     ('Clases de Costo', ClaseCosto),
                     ('Ciclos de Distribución', CicloDistribucion),
-                ]),
-                ('Tesorería y Punto de Venta', 'bi-cash-stack', [
-                    ('Cajas POS', CajaPOS),
-                    ('Cajas y Bancos', CajaBanco),
-                ]),
-            ]
-            if getattr(empresa_actual, 'modulo_recursos_humanos', False):
+                ])
+            if prod_costos_items:
+                grupos_catalogo.append(('Producción y Costos', 'bi-gear-wide-connected', prod_costos_items))
+
+            tes_pos_items = []
+            if has_pos:
+                tes_pos_items.append(('Cajas POS', CajaPOS))
+            if has_tesoreria:
+                tes_pos_items.append(('Cajas y Bancos', CajaBanco))
+            if tes_pos_items:
+                grupos_catalogo.append(('Tesorería y Punto de Venta', 'bi-cash-stack', tes_pos_items))
+
+            if has_rh:
                 grupos_catalogo.append((
                     'Obligaciones Patronales', 'bi-people', [
                         ('Empleados', Empleado),
