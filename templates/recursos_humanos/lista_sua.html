@@ -143,9 +143,9 @@
                 <i class="bi bi-download me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Exportador</span>
             </button>
             {% endif %}
-            {% if granular_hr_perms.sua.alta_empleados or granular_hr_perms.sua.sua_bim or granular_hr_perms.sua.sua_men %}
-            <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalCargadorMultiSUA" title="Alta de Empleados (Cargador Multi-Cédula)">
-                <i class="bi bi-people-fill me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Cargador Masivo</span>
+            {% if granular_hr_perms.sua.asignacion_masiva %}
+            <button class="btn btn-light text-secondary btn-pro shadow-sm border mobile-icon-btn" data-bs-toggle="modal" data-bs-target="#modalCargadorMultiSUA" title="Asignación Masiva">
+                <i class="bi bi-people-fill me-lg-1" style="color: #00b8b9;"></i><span class="d-none d-lg-inline">Asignación Masiva</span>
             </button>
             {% endif %}
             {% if granular_hr_perms.sua.sua_bim %}
@@ -633,7 +633,7 @@
     <div class="modal-dialog modal-dialog-centered modal-sheet">
         <div class="modal-content">
             <div class="modal-header border-bottom bg-light">
-                <h5 class="modal-title fw-bold">Cargador Masivo Multi-Cédula</h5>
+                <h5 class="modal-title fw-bold">Asignación Masiva</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="formCargadorMultiSUA" enctype="multipart/form-data">

@@ -1534,7 +1534,7 @@ def alta_empleados_cargador_sua_ajax(request, id):
 
 @login_required(login_url='/login/')
 @require_POST
-@require_hr_permission('sua', 'alta_empleados', json_response=True)
+@require_hr_permission('sua', 'asignacion_masiva', json_response=True)
 def alta_empleados_cargador_multi_sua_ajax(request):
     empresa_actual = get_empresa_actual(request)
     try:

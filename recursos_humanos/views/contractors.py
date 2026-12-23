@@ -651,15 +651,21 @@ def exportar_sisub_contratos(request, id):
             cuat_start = datetime.date(anio_num, 9, 1)
             cuat_end = datetime.date(anio_num, 12, 31)
 
-        contratos = Contrato.objects.filter(
-            contratista=contratista,
-            empresa=empresa_actual,
-            fecha_inicio__lte=cuat_end
-        ).filter(
-            Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=cuat_start)
-        ).filter(
-            Q(vigencia_contrato__isnull=True) | Q(vigencia_contrato__gte=cuat_start)
-        ).select_related('beneficiario').prefetch_related('empleados').order_by('folio')
+        contratos = sorted(
+            Contrato.objects.filter(
+                contratista=contratista,
+                empresa=empresa_actual,
+                fecha_inicio__lte=cuat_end
+            ).filter(
+                Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=cuat_start)
+            ).filter(
+                Q(vigencia_contrato__isnull=True) | Q(vigencia_contrato__gte=cuat_start)
+            ).select_related('beneficiario').prefetch_related('empleados'),
+            key=lambda c: (
+                [(0, int(p)) if p.isdigit() else (1, p.lower()) for p in re.split(r'(\d+)', str(c.folio or '').strip()) if p],
+                c.id,
+            ),
+        )
 
         headers = ['Cuatrimestre', 'Año', 'RFC Sujeto', 'Folio', 'Tipo', 'Objeto', 'Monto', 'Vigencia', 'Inicio', 'Termino', 'Trabajadores', 'RFC Ben', 'Nombre Ben', 'RegPat Ben', 'Calle', 'Ext', 'Int', 'Entre', 'Y', 'Colonia', 'CP', 'Mun', 'Edo', 'Email', 'Tel']
         

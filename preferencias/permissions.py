@@ -79,7 +79,7 @@ HR_PERMISSION_MATRIX = {
     'contratistas': ['ver', 'crear', 'editar', 'eliminar', 'importador', 'reporte_contratos', 'reporte_informacion', 'reporte_trabajadores', 'reporte_carga_trabajadores'],
     'beneficiarios': ['ver', 'crear', 'editar', 'eliminar', 'documentacion', 'documentacion_subir', 'documentacion_eliminar', 'documentacion_descargar', 'documentacion_aprobar', 'documentacion_rechazar'],
     'proveedores_contratistas': ['ver', 'crear', 'editar', 'eliminar', 'documentacion', 'documentacion_aprobar', 'documentacion_rechazar', 'documentacion_descargar'],
-    'sua': ['ver', 'sua_bim', 'sua_men', 'eliminar', 'alta_empleados', 'exportar_excel'],
+    'sua': ['ver', 'sua_bim', 'sua_men', 'eliminar', 'alta_empleados', 'asignacion_masiva', 'exportar_excel'],
     'nomina': ['ver', 'crear', 'editar', 'eliminar', 'importador', 'exportador', 'xml_sat'],
 }
 
