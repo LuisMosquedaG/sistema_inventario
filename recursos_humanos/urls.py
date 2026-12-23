@@ -94,6 +94,7 @@ urlpatterns = [
     path('sua/exportar-reporte-sdi/', views.exportar_reporte_sdi_sua, name='exportar_reporte_sdi_sua'),
     path('sua/alta-empleados/<int:id>/', views.alta_empleados_sua_ajax, name='alta_empleados_sua_ajax'),
     path('sua/alta-empleados-cargador/<int:id>/', views.alta_empleados_cargador_sua_ajax, name='alta_empleados_cargador_sua_ajax'),
+    path('sua/alta-empleados-cargador-multi/', views.alta_empleados_cargador_multi_sua_ajax, name='alta_empleados_cargador_multi_sua_ajax'),
     path('sua/descargar-plantilla-cargador/', views.descargar_plantilla_cargador_sua, name='descargar_plantilla_cargador_sua'),
     path('nomina/', views.lista_nomina, name='lista_nomina'),
     path('nomina/crear/', views.crear_nomina_ajax, name='crear_nomina_ajax'),
