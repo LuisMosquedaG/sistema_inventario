@@ -7,7 +7,9 @@ from django.db import transaction
 from django.db.models import Q
 from decimal import Decimal
 import re
+import io
 import csv
+import zipfile
 import openpyxl
 from datetime import datetime
 
@@ -97,18 +99,9 @@ def lista_sua(request):
         }
     })
 
-@login_required(login_url='/login/')
-@require_POST
-def importar_sua_ajax(request):
-    tipo_importacion = request.POST.get('tipo', 'bimestral')
-    accion_permiso = 'sua_bim' if tipo_importacion == 'bimestral' else 'sua_men'
-    if not user_has_hr_permission(request, 'sua', accion_permiso):
-        return JsonResponse({'success': False, 'error': f'No cuentas con permiso para importar SUA {tipo_importacion}.'}, status=403)
-    empresa_actual = get_empresa_actual(request)
-    pdf_file = request.FILES.get('archivo_sua')
-    if not pdf_file: return JsonResponse({'success': False, 'error': 'No se proporcionó ningún archivo.'})
-    try:
-        if not pdfplumber: return JsonResponse({'success': False, 'error': 'Librería pdfplumber no instalada.'})
+def _procesar_pdf_sua(pdf_file, tipo_importacion, empresa_actual, sucursal_id, user):
+    """Extrae y guarda una cédula SUA individual (PDF) para carga 1 a 1 o masiva por ZIP."""
+    if True:
         
         text_lines = []
         with pdfplumber.open(pdf_file) as pdf:
@@ -174,13 +167,11 @@ def importar_sua_ajax(request):
             nombre_razon_social=razon_final, registro_patronal=reg_pat_final,
             tipo=tipo_importacion
         ).exists():
-            return JsonResponse({'success': False, 'error': f'Error: Esta cédula ya fue registrada (Periodo: {periodo_final}, Empresa: {razon_final}, Tipo: {tipo_importacion.upper()}).'})
+            raise ValueError(f'Esta cédula ya fue registrada (Periodo: {periodo_final}, Empresa: {razon_final}, Tipo: {tipo_importacion.upper()}).')
 
         total_reporte = 0
         m_total_rep = re.search(r'Total\s+de\s+cotizaciones:\s*(\d+)', full_text, re.I)
         if m_total_rep: total_reporte = int(m_total_rep.group(1))
-
-        sucursal_id = request.session.get('sucursal_id')
         created_count = 0; nss_encontrados = set()
 
         with transaction.atomic():
@@ -193,7 +184,7 @@ def importar_sua_ajax(request):
                 delegacion_imss=limpiar_basura_header(deleg_val), subdelegacion_imss=limpiar_basura_header(subdeleg_val),
                 municipio_alcaldia=limpiar_basura_header(mun_alc_val), prima_rt=prima_val,
                 periodo=periodo_final, tipo=tipo_importacion,
-                creado_por=request.user
+                creado_por=user
             )
 
             current_worker_info = None; stop_workers = False
@@ -304,13 +295,72 @@ def importar_sua_ajax(request):
 
         crear_notificacion(
             empresa=empresa_actual,
-            actor=request.user,
+            actor=user,
             mensaje=f'importó reporte SUA {importacion.periodo}',
             link='/recursos-humanos/sua/',
-            propietario=request.user
+            propietario=user
         )
+        return importacion, created_count, msg_val
+
+
+@login_required(login_url='/login/')
+@require_POST
+def importar_sua_ajax(request):
+    tipo_importacion = request.POST.get('tipo', 'bimestral')
+    accion_permiso = 'sua_bim' if tipo_importacion == 'bimestral' else 'sua_men'
+    if not user_has_hr_permission(request, 'sua', accion_permiso):
+        return JsonResponse({'success': False, 'error': f'No cuentas con permiso para importar SUA {tipo_importacion}.'}, status=403)
+    empresa_actual = get_empresa_actual(request)
+    archivo = request.FILES.get('archivo_sua')
+    if not archivo:
+        return JsonResponse({'success': False, 'error': 'No se proporcionó ningún archivo.'})
+    if not pdfplumber:
+        return JsonResponse({'success': False, 'error': 'Librería pdfplumber no instalada.'})
+
+    sucursal_id = request.session.get('sucursal_id')
+    nombre_archivo = (archivo.name or '').lower()
+
+    try:
+        if nombre_archivo.endswith('.zip'):
+            try:
+                zf = zipfile.ZipFile(archivo)
+            except zipfile.BadZipFile:
+                return JsonResponse({'success': False, 'error': 'El archivo ZIP está dañado o no es válido.'})
+
+            pdf_members = [
+                m for m in zf.namelist()
+                if not m.endswith('/') and not m.startswith('__MACOSX/') and m.lower().endswith('.pdf')
+            ]
+            if not pdf_members:
+                return JsonResponse({'success': False, 'error': 'El archivo ZIP no contiene archivos PDF válidos.'})
+
+            exitosos = []
+            errores = []
+            total_registros = 0
+            with zf:
+                for member in pdf_members:
+                    base_name = member.rsplit('/', 1)[-1]
+                    try:
+                        pdf_bytes = io.BytesIO(zf.read(member))
+                        imp, cnt, _ = _procesar_pdf_sua(pdf_bytes, tipo_importacion, empresa_actual, sucursal_id, request.user)
+                        exitosos.append(f"{base_name} ({imp.periodo}: {cnt} reg.)")
+                        total_registros += cnt
+                    except Exception as exc:
+                        errores.append(f"{base_name}: {exc}")
+
+            if not exitosos:
+                detalle_err = "\n".join(errores[:8])
+                return JsonResponse({'success': False, 'error': f'No se pudo importar ninguna cédula del ZIP:\n{detalle_err}'})
+
+            resumen = f"Importación masiva exitosa: {len(exitosos)} cédula(s) importada(s), {total_registros} registros procesados."
+            if errores:
+                resumen += f"\n\nOmitidas/con error ({len(errores)}):\n" + "\n".join(errores[:8])
+            return JsonResponse({'success': True, 'message': resumen})
+
+        _, created_count, msg_val = _procesar_pdf_sua(archivo, tipo_importacion, empresa_actual, sucursal_id, request.user)
         return JsonResponse({'success': True, 'message': f'Importación exitosa: {created_count} registros procesados.{msg_val}'})
-    except Exception as e: return JsonResponse({'success': False, 'error': str(e)})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
 
 @login_required(login_url='/login/')
 @require_hr_permission('sua', 'ver', json_response=True)
