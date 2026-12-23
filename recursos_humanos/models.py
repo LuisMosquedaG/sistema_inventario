@@ -127,6 +127,7 @@ class Empleado(models.Model):
 
     # 3. PUESTO Y CONTRATACIÓN
     contratista = models.ForeignKey('Contratista', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Contratista")
+    contratistas = models.ManyToManyField('Contratista', blank=True, related_name='empleados_multiples', verbose_name="Contratistas")
     beneficiario = models.ForeignKey('Beneficiario', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Beneficiario")
     beneficiarios = models.ManyToManyField('Beneficiario', blank=True, related_name='empleados_multiples', verbose_name="Beneficiarios")
     fecha_ingreso = models.DateField(null=True, blank=True, verbose_name="Fecha de Ingreso")
@@ -238,6 +239,17 @@ class Empleado(models.Model):
         return f"{self.num_empleado} - {self.nombre} {self.apellido_paterno}"
 
     @property
+    def contratista_display(self):
+        cts = list(self.contratistas.all())
+        if len(cts) > 1:
+            return "Varios"
+        if len(cts) == 1:
+            return cts[0].nombre_razon_social
+        if self.contratista_id and self.contratista:
+            return self.contratista.nombre_razon_social
+        return "--"
+
+    @property
     def beneficiario_display(self):
         bens = list(self.beneficiarios.all())
         if len(bens) > 1:
@@ -247,6 +259,20 @@ class Empleado(models.Model):
         if self.beneficiario_id and self.beneficiario:
             return self.beneficiario.nombre_razon_social
         return "--"
+
+    @property
+    def clave_ubicacion_display(self):
+        bens = list(self.beneficiarios.all())
+        if len(bens) > 1:
+            claves = []
+            for b in bens:
+                c = (b.clave or '').strip()
+                if c and c not in claves:
+                    claves.append(c)
+            if len(claves) > 1:
+                return ", ".join(claves[:3]) + ("..." if len(claves) > 3 else "")
+            return "Varias"
+        return self.clave_ubicacion or "--"
 
     class Meta:
         verbose_name = "Empleado"

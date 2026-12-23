@@ -570,11 +570,11 @@
                                 <div class="text-muted small" style="font-size: 0.7rem;">{{ empleado.curp|default:"--" }}</div>
                             </td>
                             <td class="text-center">
-                                <div class="text-dark small fw-bold">{{ empleado.contratista.nombre_razon_social|default:"--" }}</div>
+                                <div class="text-dark small fw-bold">{{ empleado.contratista_display }}</div>
                                 <div class="text-muted small" style="font-size: 0.7rem;">{{ empleado.beneficiario_display }}</div>
                             </td>
                             <td class="text-center">
-                                <span class="text-muted small">{{ empleado.clave_ubicacion|default:"--" }}</span>
+                                <span class="text-muted small">{{ empleado.clave_ubicacion_display }}</span>
                             </td>
                             <td class="text-center">
                                 {% if empleado.estado == 'activo' %}
@@ -874,13 +874,22 @@
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label-custom">Contratista</label>
-                                            <select name="contratista" id="infoContratista" class="form-select form-select-sm">
-                                                <option value="">-- Seleccionar Contratista --</option>
-                                                {% for ct in contratistas %}
-                                                <option value="{{ ct.id }}">{{ ct.nombre_razon_social }}</option>
-                                                {% endfor %}
-                                            </select>
+                                            <label class="form-label-custom">Contratista(s)</label>
+                                            <div class="dropdown w-100" id="dropdownContratistasWrap">
+                                                <button class="form-select form-select-sm text-start text-truncate w-100" type="button" id="btnContratistasDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                                    -- Seleccionar Contratistas --
+                                                </button>
+                                                <div class="dropdown-menu w-100 p-2 shadow-sm" style="max-height: 220px; overflow-y: auto; font-size: 0.8rem;">
+                                                    {% for ct in contratistas %}
+                                                    <label class="dropdown-item rounded px-2 py-1 d-flex align-items-center gap-2 mb-0" style="cursor: pointer;">
+                                                        <input type="checkbox" name="contratistas" value="{{ ct.id }}" class="form-check-input mt-0 ct-checkbox" data-label="{{ ct.nombre_razon_social }}" onchange="actualizarLabelContratistas()">
+                                                        <span class="text-truncate">{{ ct.nombre_razon_social }}</span>
+                                                    </label>
+                                                    {% empty %}
+                                                    <span class="dropdown-item-text text-muted small">Sin contratistas registrados</span>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label-custom">Beneficiario(s)</label>
@@ -1589,6 +1598,27 @@
         }
     }
 
+    function actualizarLabelContratistas() {
+        const btn = document.getElementById('btnContratistasDropdown');
+        if (!btn) return;
+        const checked = Array.from(document.querySelectorAll('.ct-checkbox:checked'));
+        if (checked.length === 0) {
+            btn.textContent = '-- Seleccionar Contratistas --';
+        } else if (checked.length === 1) {
+            btn.textContent = checked[0].dataset.label || checked[0].value;
+        } else {
+            btn.textContent = `Varios (${checked.length} seleccionados)`;
+        }
+    }
+
+    function setContratistasSeleccionados(ids) {
+        const idSet = new Set((ids || []).map(v => String(v)));
+        document.querySelectorAll('.ct-checkbox').forEach(cb => {
+            cb.checked = idSet.has(String(cb.value));
+        });
+        actualizarLabelContratistas();
+    }
+
     function setBeneficiariosSeleccionados(ids) {
         const idSet = new Set((ids || []).map(v => String(v)));
         document.querySelectorAll('.ben-checkbox').forEach(cb => {
@@ -1602,16 +1632,20 @@
      */
     function actualizarInfoContrato(contratoId) {
         const select = document.getElementById('selectContratoEmpleado');
-        const infoContratista = document.getElementById('infoContratista');
 
         if (!contratoId) {
-            infoContratista.value = '';
+            setContratistasSeleccionados([]);
             setBeneficiariosSeleccionados([]);
             return;
         }
 
         const selectedOption = select.options[select.selectedIndex];
-        infoContratista.value = selectedOption.dataset.contratistaId || '';
+        const ctId = selectedOption.dataset.contratistaId || '';
+        if (ctId) {
+            const cbCt = document.querySelector(`.ct-checkbox[value="${ctId}"]`);
+            if (cbCt) cbCt.checked = true;
+            actualizarLabelContratistas();
+        }
         const benId = selectedOption.dataset.beneficiarioId || '';
         if (benId) {
             const cb = document.querySelector(`.ben-checkbox[value="${benId}"]`);
@@ -1628,7 +1662,7 @@
         document.getElementById('confirmar_password').value = '';
         
         // Limpiar info de contrato
-        document.getElementById('infoContratista').value = '';
+        setContratistasSeleccionados([]);
         setBeneficiariosSeleccionados([]);
 
         const selectTurno = document.getElementById('empleadoTipoTurno');
@@ -1677,8 +1711,11 @@
                     // si el usuario guardó una relación diferente manualmente
                 }
 
-                // Asegurar que los selects de contratista y beneficiarios tengan el valor correcto de la BD
-                if (data.contratista_id) document.getElementById('infoContratista').value = data.contratista_id;
+                // Asegurar que los selects de contratistas y beneficiarios tengan el valor correcto de la BD
+                const ctIds = Array.isArray(data.contratistas_ids) && data.contratistas_ids.length
+                    ? data.contratistas_ids
+                    : (data.contratista_id ? [data.contratista_id] : []);
+                setContratistasSeleccionados(ctIds);
                 const benIds = Array.isArray(data.beneficiarios_ids) && data.beneficiarios_ids.length
                     ? data.beneficiarios_ids
                     : (data.beneficiario_id ? [data.beneficiario_id] : []);

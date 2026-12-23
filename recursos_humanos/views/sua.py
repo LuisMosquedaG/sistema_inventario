@@ -9,6 +9,7 @@ from decimal import Decimal
 import re
 import io
 import csv
+import hashlib
 import zipfile
 import openpyxl
 from datetime import datetime
@@ -1081,34 +1082,6 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
     else:
         if ben_clave_idx is None and len(norm_headers) >= 5: ben_clave_idx = 4
 
-    if importacion_fija is not None:
-        importaciones_list = [importacion_fija]
-    else:
-        importaciones_list = list(
-            ImportacionSUA.objects.filter(empresa=empresa_actual)
-            .prefetch_related('trabajadores')
-            .order_by('-fecha_importacion', '-id')
-        )
-        if not importaciones_list:
-            return {'success': False, 'error': 'No hay cédulas SUA importadas en la empresa para cruzar.'}
-
-    sua_index = []
-    for imp in importaciones_list:
-        s_start, s_end = obtener_rango_fechas_periodo(imp.periodo, imp.tipo)
-        rp_imp = re.sub(r'[^A-Z0-9]', '', (imp.registro_patronal or '').upper()).strip()
-        t_map = {}
-        for ts in imp.trabajadores.all():
-            nss_ts = re.sub(r'[^0-9]', '', ts.nss or '').strip()[:11]
-            if nss_ts:
-                t_map[nss_ts] = ts
-        sua_index.append({
-            'imp': imp,
-            'start': s_start,
-            'end': s_end,
-            'rp': rp_imp,
-            't_map': t_map,
-        })
-
     def parse_fecha_cargador(val):
         if not val:
             return None
@@ -1122,34 +1095,134 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
                 continue
         return None
 
+    # 1. Pre-escaneo ligero del archivo para acotar consultas a la BD
+    anios_archivo = set()
+    nss_archivo = set()
+    for row in rows[1:]:
+        if not row or not any(str(c).strip() for c in row if c is not None):
+            continue
+        raw_nss = str(row[nss_idx] or '') if nss_idx is not None and nss_idx < len(row) else ''
+        nss_digits = re.sub(r'[^0-9]', '', raw_nss).strip()[:11]
+        if nss_digits:
+            nss_archivo.add(nss_digits)
+            if len(nss_digits) < 11:
+                nss_archivo.add(nss_digits.zfill(11))
+        raw_f = row[fecha_idx] if fecha_idx is not None and fecha_idx < len(row) else None
+        f_parsed = parse_fecha_cargador(raw_f)
+        if f_parsed:
+            anios_archivo.add(str(f_parsed.year))
+
+    if importacion_fija is not None:
+        importaciones_list = [importacion_fija]
+    else:
+        qs_imps = ImportacionSUA.objects.filter(empresa=empresa_actual)
+        if anios_archivo:
+            q_anios = Q()
+            for a_str in anios_archivo:
+                q_anios |= Q(periodo__icontains=a_str)
+            qs_filtrada = list(qs_imps.filter(q_anios).order_by('-fecha_importacion', '-id'))
+            importaciones_list = qs_filtrada if qs_filtrada else list(qs_imps.order_by('-fecha_importacion', '-id'))
+        else:
+            importaciones_list = list(qs_imps.order_by('-fecha_importacion', '-id'))
+        if not importaciones_list:
+            return {'success': False, 'error': 'No hay cédulas SUA importadas en la empresa para cruzar.'}
+
+    imp_ids = [imp.id for imp in importaciones_list]
+    trabajadores_por_imp = {}
+    for ts_row in TrabajadorSUA.objects.filter(importacion_id__in=imp_ids).values(
+        'importacion_id', 'nss', 'rfc_curp', 'sdi', 'nombre'
+    ):
+        nss_ts = re.sub(r'[^0-9]', '', ts_row['nss'] or '').strip()[:11]
+        if not nss_ts:
+            continue
+        if nss_archivo and nss_ts not in nss_archivo and nss_ts.zfill(11) not in nss_archivo:
+            continue
+        t_dict = trabajadores_por_imp.setdefault(ts_row['importacion_id'], {})
+        t_dict[nss_ts] = ts_row
+        if len(nss_ts) < 11:
+            t_dict[nss_ts.zfill(11)] = ts_row
+
+    sua_index = []
+    for imp in importaciones_list:
+        s_start, s_end = obtener_rango_fechas_periodo(imp.periodo, imp.tipo)
+        rp_imp = re.sub(r'[^A-Z0-9]', '', (imp.registro_patronal or '').upper()).strip()
+        sua_index.append({
+            'imp': imp,
+            'start': s_start,
+            'end': s_end,
+            'rp': rp_imp,
+            't_map': trabajadores_por_imp.get(imp.id, {}),
+        })
+
     def seleccionar_cedula_para_fila(nss_clean, fecha_fila, reg_pat_clean):
         if len(sua_index) == 1:
             entry = sua_index[0]
-            return entry, entry['t_map'].get(nss_clean)
+            ts_match = entry['t_map'].get(nss_clean) or entry['t_map'].get(nss_clean.zfill(11))
+            return entry, ts_match
 
         for entry in sua_index:
-            if nss_clean in entry['t_map'] and fecha_fila and entry['start'] <= fecha_fila <= entry['end']:
+            ts_m = entry['t_map'].get(nss_clean) or entry['t_map'].get(nss_clean.zfill(11))
+            if ts_m and fecha_fila and entry['start'] <= fecha_fila <= entry['end']:
                 if not reg_pat_clean or entry['rp'] == reg_pat_clean:
-                    return entry, entry['t_map'][nss_clean]
+                    return entry, ts_m
         for entry in sua_index:
-            if nss_clean in entry['t_map'] and fecha_fila and entry['start'] <= fecha_fila <= entry['end']:
-                return entry, entry['t_map'][nss_clean]
+            ts_m = entry['t_map'].get(nss_clean) or entry['t_map'].get(nss_clean.zfill(11))
+            if ts_m and fecha_fila and entry['start'] <= fecha_fila <= entry['end']:
+                return entry, ts_m
         if fecha_fila and reg_pat_clean:
             for entry in sua_index:
                 if entry['start'] <= fecha_fila <= entry['end'] and entry['rp'] == reg_pat_clean:
-                    return entry, entry['t_map'].get(nss_clean)
+                    return entry, entry['t_map'].get(nss_clean) or entry['t_map'].get(nss_clean.zfill(11))
         for entry in sua_index:
-            if nss_clean in entry['t_map']:
-                return entry, entry['t_map'][nss_clean]
+            ts_m = entry['t_map'].get(nss_clean) or entry['t_map'].get(nss_clean.zfill(11))
+            if ts_m:
+                return entry, ts_m
         if reg_pat_clean:
             for entry in sua_index:
                 if entry['rp'] == reg_pat_clean:
                     return entry, None
         return sua_index[0], None
 
-    beneficiarios_cache = {
-        b.clave.strip().upper(): b for b in Beneficiario.objects.filter(empresa=empresa_actual) if b.clave
-    }
+    # 2. Cachés en memoria para evitar consultas N+1 dentro del bucle
+    beneficiarios_cache = {}
+    beneficiarios_rfc_cache = {}
+    beneficiarios_nombre_cache = {}
+    for b in Beneficiario.objects.filter(empresa=empresa_actual):
+        if b.clave:
+            beneficiarios_cache[b.clave.strip().upper()] = b
+        if b.rfc:
+            beneficiarios_rfc_cache[b.rfc.strip().upper()] = b
+        if b.nombre_razon_social:
+            nom_norm = re.sub(r'\s+', ' ', b.nombre_razon_social.strip().upper())
+            beneficiarios_nombre_cache[nom_norm] = b
+
+    empleados_by_nss = {}
+    empleados_by_curp = {}
+    for emp_obj in Empleado.objects.filter(empresa=empresa_actual):
+        if emp_obj.nss:
+            nss_e = re.sub(r'[^0-9]', '', str(emp_obj.nss)).strip()[:11]
+            if nss_e:
+                empleados_by_nss[nss_e] = emp_obj
+                if len(nss_e) < 11:
+                    empleados_by_nss[nss_e.zfill(11)] = emp_obj
+        if emp_obj.curp:
+            curp_e = re.sub(r'[^A-Z0-9]', '', str(emp_obj.curp).upper()).strip()[:18]
+            if curp_e:
+                empleados_by_curp[curp_e] = emp_obj
+
+    vinculaciones_existentes = set(
+        Contrato.empleados.through.objects.filter(contrato__empresa=empresa_actual).values_list('contrato_id', 'empleado_id')
+    )
+    emp_bens_existentes = set(
+        Empleado.beneficiarios.through.objects.filter(empleado__empresa=empresa_actual).values_list('empleado_id', 'beneficiario_id')
+    )
+    emp_cts_existentes = set(
+        Empleado.contratistas.through.objects.filter(empleado__empresa=empresa_actual).values_list('empleado_id', 'contratista_id')
+    )
+    fechas_existentes = set(
+        FechaTrabajoContrato.objects.filter(empresa=empresa_actual).values_list('contrato_id', 'empleado_id', 'fecha_trabajo')
+    )
+
     contratistas_cache = {}
     contratos_by_contratista = {}
 
@@ -1159,17 +1232,19 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
     contratos_creados = 0
     vinculaciones_realizadas = 0
     cedulas_usadas = set()
+    errores_filas = []
 
-    with transaction.atomic():
-        for row in rows[1:]:
-            if not row or not any(str(c).strip() for c in row if c is not None):
-                continue
+    # 3. Procesamiento con transacción aislada por fila
+    for row_num, row in enumerate(rows[1:], start=2):
+        if not row or not any(str(c).strip() for c in row if c is not None):
+            continue
 
-            raw_nss = str(row[nss_idx] or '') if nss_idx is not None and nss_idx < len(row) else ''
-            nss_clean = re.sub(r'[^0-9]', '', raw_nss).strip()[:11]
-            if not nss_clean:
-                continue
+        raw_nss = str(row[nss_idx] or '') if nss_idx is not None and nss_idx < len(row) else ''
+        nss_clean = re.sub(r'[^0-9]', '', raw_nss).strip()[:11]
+        if not nss_clean:
+            continue
 
+        try:
             raw_nombre = str(row[nombre_idx] or '') if nombre_idx is not None and nombre_idx < len(row) else ''
             raw_fecha = row[fecha_idx] if fecha_idx is not None and fecha_idx < len(row) else None
             raw_ben_nombre = str(row[ben_nombre_idx] or '') if ben_nombre_idx is not None and ben_nombre_idx < len(row) else ''
@@ -1182,177 +1257,231 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
             entry, ts = seleccionar_cedula_para_fila(nss_clean, fecha_fila, reg_pat_clean)
             importacion = entry['imp']
             sua_start, sua_end = entry['start'], entry['end']
-            cedulas_usadas.add(importacion.id)
 
-            if importacion.id not in contratistas_cache:
-                c_obj = _resolver_contratista_desde_sua(empresa_actual, sucursal_id, importacion, user)
-                contratistas_cache[importacion.id] = c_obj
-                if c_obj.id not in contratos_by_contratista:
-                    contratos_by_contratista[c_obj.id] = list(
-                        Contrato.objects.filter(empresa=empresa_actual, contratista=c_obj)
-                    )
-            contratista_obj = contratistas_cache[importacion.id]
-            contratos_cache = contratos_by_contratista[contratista_obj.id]
-
-            clave_ben_clean = raw_ben_clave.strip().upper()
-            nombre_ben_clean = raw_ben_nombre.strip()
-            rfc_ben_clean = re.sub(r'[^A-Z0-9]', '', raw_ben_rfc.upper()).strip()[:13]
-
-            if not clave_ben_clean and nombre_ben_clean:
-                clave_ben_clean = re.sub(r'[^A-Z0-9]', '', nombre_ben_clean.upper())[:10]
-            if not clave_ben_clean:
-                clave_ben_clean = "GENERAL"
-            if not nombre_ben_clean:
-                nombre_ben_clean = f"Beneficiario {clave_ben_clean}"
-
-            beneficiario_obj = beneficiarios_cache.get(clave_ben_clean)
-            if not beneficiario_obj:
-                beneficiario_obj = Beneficiario.objects.filter(empresa=empresa_actual, clave__iexact=clave_ben_clean).first()
-            if not beneficiario_obj and rfc_ben_clean:
-                beneficiario_obj = Beneficiario.objects.filter(empresa=empresa_actual, rfc__iexact=rfc_ben_clean).first()
-            if not beneficiario_obj:
-                beneficiario_obj = Beneficiario.objects.create(
-                    empresa=empresa_actual,
-                    sucursal_id=sucursal_id,
-                    clave=clave_ben_clean,
-                    nombre_razon_social=nombre_ben_clean,
-                    rfc=rfc_ben_clean,
-                    registro_patronal=reg_pat_clean,
-                    creado_por=user
-                )
-                beneficiarios_cache[clave_ben_clean] = beneficiario_obj
-                beneficiarios_creados += 1
-            else:
-                ben_changed = False
-                if rfc_ben_clean and not beneficiario_obj.rfc:
-                    beneficiario_obj.rfc = rfc_ben_clean
-                    ben_changed = True
-                if reg_pat_clean and not beneficiario_obj.registro_patronal:
-                    beneficiario_obj.registro_patronal = reg_pat_clean
-                    ben_changed = True
-                if ben_changed:
-                    beneficiario_obj.save()
-
-            curp_clean = ""
-            if ts and ts.rfc_curp:
-                curp_clean = re.sub(r'[^A-Z0-9]', '', ts.rfc_curp.upper()).strip()[:18]
-            sdi_val = ts.sdi if ts and ts.sdi else Decimal('0')
-
-            nombre_trabajador_final = raw_nombre.strip() or (ts.nombre.strip() if ts else f"Empleado {nss_clean}")
-            nombre_partes = nombre_trabajador_final.split(' ')
-            paterno = ""; materno = ""; nombres = nombre_trabajador_final
-            if len(nombre_partes) >= 3:
-                paterno = nombre_partes[0]; materno = nombre_partes[1]; nombres = " ".join(nombre_partes[2:])
-            elif len(nombre_partes) == 2:
-                paterno = nombre_partes[0]; nombres = nombre_partes[1]
-
-            filtros_emp = Q(nss=nss_clean)
-            if curp_clean:
-                filtros_emp |= Q(curp=curp_clean)
-            empleado = Empleado.objects.filter(filtros_emp, empresa=empresa_actual).first()
-
-            audit_nota = f"Alta vía Cargador Cédula SUA {importacion.periodo} ({contratista_obj.nombre_razon_social})"
-            if not empleado:
-                empleado = Empleado.objects.create(
-                    empresa=empresa_actual,
-                    sucursal_id=sucursal_id,
-                    nss=nss_clean,
-                    curp=curp_clean,
-                    nombre=nombres,
-                    apellido_paterno=paterno,
-                    apellido_materno=materno,
-                    sdi=sdi_val,
-                    contratista=contratista_obj,
-                    beneficiario=beneficiario_obj,
-                    clave_ubicacion=clave_ben_clean,
-                    puesto="",
-                    departamento="General",
-                    notas=audit_nota,
-                    estado='activo',
-                    creado_por=user
-                )
-                empleados_creados += 1
-            else:
-                empleado.contratista = contratista_obj
-                empleado.beneficiario = beneficiario_obj
-                empleado.clave_ubicacion = clave_ben_clean
-                if sdi_val > 0:
-                    empleado.sdi = sdi_val
-                if curp_clean and not empleado.curp:
-                    empleado.curp = curp_clean
-                empleado.save()
-                empleados_actualizados += 1
-
-            empleado.beneficiarios.add(beneficiario_obj)
-
-            if fecha_fila and (fecha_fila < sua_start or fecha_fila > sua_end):
-                c_start = calcular_inicio_cuatrimestre(fecha_fila)
-                c_end = calcular_fin_cuatrimestre(fecha_fila)
-            else:
-                c_start = calcular_inicio_cuatrimestre(sua_start)
-                c_end = calcular_fin_cuatrimestre(sua_start)
-
-            anio_folio = c_start.year
-            mes_folio = f"{c_start.month:02d}"
-            folio_sugerido = f"CONT-{clave_ben_clean}-{anio_folio}-{mes_folio}"
-
-            contrato_match = None
-            for c_cand in contratos_cache:
-                if c_cand.beneficiario_id == beneficiario_obj.id and c_cand.contratista_id == contratista_obj.id:
-                    start_ok = c_cand.fecha_inicio <= c_end
-                    end_ok = (c_cand.fecha_fin is None or c_cand.fecha_fin >= c_start)
-                    if start_ok and end_ok:
-                        contrato_match = c_cand
-                        break
-
-            if not contrato_match:
-                contratos_previos = [
-                    c_cand for c_cand in contratos_cache
-                    if c_cand.beneficiario_id == beneficiario_obj.id and c_cand.contratista_id == contratista_obj.id
-                ]
-                if contratos_previos:
-                    contratos_previos.sort(key=lambda x: x.fecha_inicio or c_start, reverse=True)
-                    contrato_base = contratos_previos[0]
-                    contrato_match = contrato_base.crear_siguiente_version(
-                        fecha_inicio=c_start,
-                        fecha_fin=c_end,
-                        user=user
-                    )
+            with transaction.atomic():
+                contratista_obj = contratistas_cache.get(importacion.id)
+                if not contratista_obj:
+                    contratista_obj = _resolver_contratista_desde_sua(empresa_actual, sucursal_id, importacion, user)
+                    contratos_list_c = list(Contrato.objects.filter(empresa=empresa_actual, contratista=contratista_obj))
                 else:
-                    vig_def = dt_mod.date(c_start.year, 12, 31)
-                    contrato_match = Contrato.objects.create(
+                    contratos_list_c = contratos_by_contratista[contratista_obj.id]
+
+                clave_ben_clean = raw_ben_clave.strip().upper()
+                nombre_ben_clean = raw_ben_nombre.strip()
+                nombre_ben_norm = re.sub(r'\s+', ' ', nombre_ben_clean.upper()) if nombre_ben_clean else ''
+                rfc_ben_clean = re.sub(r'[^A-Z0-9]', '', raw_ben_rfc.upper()).strip()[:13]
+
+                ben_es_nuevo = False
+                beneficiario_obj = None
+                if clave_ben_clean:
+                    beneficiario_obj = beneficiarios_cache.get(clave_ben_clean)
+                if not beneficiario_obj and rfc_ben_clean:
+                    beneficiario_obj = beneficiarios_rfc_cache.get(rfc_ben_clean)
+                if not beneficiario_obj and nombre_ben_norm:
+                    beneficiario_obj = beneficiarios_nombre_cache.get(nombre_ben_norm)
+
+                if beneficiario_obj:
+                    clave_ben_clean = (beneficiario_obj.clave or clave_ben_clean or 'GENERAL').strip().upper()
+                else:
+                    if not clave_ben_clean:
+                        if rfc_ben_clean:
+                            clave_ben_clean = rfc_ben_clean
+                        elif nombre_ben_norm:
+                            prefijo = re.sub(r'[^A-Z0-9]', '', nombre_ben_norm)[:6] or 'BEN'
+                            digest = hashlib.sha1(nombre_ben_norm.encode('utf-8')).hexdigest()[:4].upper()
+                            clave_ben_clean = f"{prefijo}{digest}"
+                        else:
+                            clave_ben_clean = "GENERAL"
+                    if not nombre_ben_clean:
+                        nombre_ben_clean = f"Beneficiario {clave_ben_clean}"
+                    beneficiario_obj = Beneficiario.objects.create(
                         empresa=empresa_actual,
                         sucursal_id=sucursal_id,
-                        contratista=contratista_obj,
-                        beneficiario=beneficiario_obj,
-                        folio=folio_sugerido,
-                        fecha_inicio=c_start,
-                        fecha_fin=c_end,
-                        vigencia_contrato=vig_def,
-                        objeto_contrato=f"Servicios especializados según Cédula SUA {importacion.periodo} / Cargador",
-                        tipo_contrato='01',
-                        estado='vigente',
+                        clave=clave_ben_clean,
+                        nombre_razon_social=nombre_ben_clean,
+                        rfc=rfc_ben_clean,
+                        registro_patronal=reg_pat_clean,
                         creado_por=user
                     )
-                contratos_cache.append(contrato_match)
+                    ben_es_nuevo = True
+
+                if not ben_es_nuevo:
+                    ben_changed = False
+                    if rfc_ben_clean and not beneficiario_obj.rfc:
+                        beneficiario_obj.rfc = rfc_ben_clean
+                        ben_changed = True
+                    if reg_pat_clean and not beneficiario_obj.registro_patronal:
+                        beneficiario_obj.registro_patronal = reg_pat_clean
+                        ben_changed = True
+                    if ben_changed:
+                        beneficiario_obj.save()
+
+                curp_clean = ""
+                if ts and ts.get('rfc_curp'):
+                    curp_clean = re.sub(r'[^A-Z0-9]', '', str(ts['rfc_curp']).upper()).strip()[:18]
+                sdi_val = ts['sdi'] if ts and ts.get('sdi') else Decimal('0')
+
+                nombre_trabajador_final = raw_nombre.strip() or (str(ts['nombre']).strip() if ts and ts.get('nombre') else f"Empleado {nss_clean}")
+                nombre_partes = nombre_trabajador_final.split(' ')
+                paterno = ""; materno = ""; nombres = nombre_trabajador_final
+                if len(nombre_partes) >= 3:
+                    paterno = nombre_partes[0]; materno = nombre_partes[1]; nombres = " ".join(nombre_partes[2:])
+                elif len(nombre_partes) == 2:
+                    paterno = nombre_partes[0]; nombres = nombre_partes[1]
+
+                empleado = empleados_by_nss.get(nss_clean) or empleados_by_nss.get(nss_clean.zfill(11))
+                if not empleado and curp_clean:
+                    empleado = empleados_by_curp.get(curp_clean)
+
+                emp_es_nuevo = False
+                audit_nota = f"Alta vía Cargador Cédula SUA {importacion.periodo} ({contratista_obj.nombre_razon_social})"
+                if not empleado:
+                    empleado = Empleado.objects.create(
+                        empresa=empresa_actual,
+                        sucursal_id=sucursal_id,
+                        nss=nss_clean,
+                        curp=curp_clean,
+                        nombre=nombres,
+                        apellido_paterno=paterno,
+                        apellido_materno=materno,
+                        sdi=sdi_val,
+                        contratista=contratista_obj,
+                        beneficiario=beneficiario_obj,
+                        clave_ubicacion=clave_ben_clean,
+                        puesto="",
+                        departamento="General",
+                        notas=audit_nota,
+                        estado='activo',
+                        creado_por=user
+                    )
+                    emp_es_nuevo = True
+                else:
+                    empleado.contratista = contratista_obj
+                    empleado.beneficiario = beneficiario_obj
+                    empleado.clave_ubicacion = clave_ben_clean
+                    if sdi_val > 0:
+                        empleado.sdi = sdi_val
+                    if curp_clean and not empleado.curp:
+                        empleado.curp = curp_clean
+                    empleado.save()
+
+                if (empleado.id, beneficiario_obj.id) not in emp_bens_existentes:
+                    empleado.beneficiarios.add(beneficiario_obj)
+                if (empleado.id, contratista_obj.id) not in emp_cts_existentes:
+                    empleado.contratistas.add(contratista_obj)
+
+                if fecha_fila and (fecha_fila < sua_start or fecha_fila > sua_end):
+                    c_start = calcular_inicio_cuatrimestre(fecha_fila)
+                    c_end = calcular_fin_cuatrimestre(fecha_fila)
+                else:
+                    c_start = calcular_inicio_cuatrimestre(sua_start)
+                    c_end = calcular_fin_cuatrimestre(sua_start)
+
+                anio_folio = c_start.year
+                mes_folio = f"{c_start.month:02d}"
+                folio_sugerido = f"CONT-{clave_ben_clean}-{anio_folio}-{mes_folio}"
+
+                contrato_match = None
+                for c_cand in contratos_list_c:
+                    if c_cand.beneficiario_id == beneficiario_obj.id and c_cand.contratista_id == contratista_obj.id:
+                        start_ok = c_cand.fecha_inicio <= c_end
+                        end_ok = (c_cand.fecha_fin is None or c_cand.fecha_fin >= c_start)
+                        if start_ok and end_ok:
+                            contrato_match = c_cand
+                            break
+
+                contrato_es_nuevo = False
+                if not contrato_match:
+                    contratos_previos = [
+                        c_cand for c_cand in contratos_list_c
+                        if c_cand.beneficiario_id == beneficiario_obj.id and c_cand.contratista_id == contratista_obj.id
+                    ]
+                    if contratos_previos:
+                        contratos_previos.sort(key=lambda x: x.fecha_inicio or c_start, reverse=True)
+                        contrato_base = contratos_previos[0]
+                        contrato_match = contrato_base.crear_siguiente_version(
+                            fecha_inicio=c_start,
+                            fecha_fin=c_end,
+                            user=user
+                        )
+                    else:
+                        vig_def = dt_mod.date(c_start.year, 12, 31)
+                        contrato_match = Contrato.objects.create(
+                            empresa=empresa_actual,
+                            sucursal_id=sucursal_id,
+                            contratista=contratista_obj,
+                            beneficiario=beneficiario_obj,
+                            folio=folio_sugerido,
+                            fecha_inicio=c_start,
+                            fecha_fin=c_end,
+                            vigencia_contrato=vig_def,
+                            objeto_contrato=f"Servicios especializados según Cédula SUA {importacion.periodo} / Cargador",
+                            tipo_contrato='01',
+                            estado='vigente',
+                            creado_por=user
+                        )
+                    contrato_es_nuevo = True
+
+                vinculacion_nueva = False
+                if (contrato_match.id, empleado.id) not in vinculaciones_existentes:
+                    contrato_match.empleados.add(empleado)
+                    vinculacion_nueva = True
+
+                fecha_nueva = False
+                if fecha_fila and (contrato_match.id, empleado.id, fecha_fila) not in fechas_existentes:
+                    FechaTrabajoContrato.objects.get_or_create(
+                        contrato=contrato_match,
+                        empleado=empleado,
+                        fecha_trabajo=fecha_fila,
+                        defaults={
+                            'empresa': empresa_actual,
+                            'beneficiario': beneficiario_obj,
+                            'importacion_sua': importacion,
+                            'creado_por': user,
+                        }
+                    )
+                    fecha_nueva = True
+
+            # Actualizar cachés y contadores solo después de confirmar la transacción de la fila
+            cedulas_usadas.add(importacion.id)
+            if importacion.id not in contratistas_cache:
+                contratistas_cache[importacion.id] = contratista_obj
+                contratos_by_contratista[contratista_obj.id] = contratos_list_c
+            if ben_es_nuevo:
+                beneficiarios_creados += 1
+            beneficiarios_cache[clave_ben_clean] = beneficiario_obj
+            if rfc_ben_clean:
+                beneficiarios_rfc_cache[rfc_ben_clean] = beneficiario_obj
+            if nombre_ben_norm:
+                beneficiarios_nombre_cache[nombre_ben_norm] = beneficiario_obj
+            if emp_es_nuevo:
+                empleados_creados += 1
+            else:
+                empleados_actualizados += 1
+            empleados_by_nss[nss_clean] = empleado
+            if len(nss_clean) < 11:
+                empleados_by_nss[nss_clean.zfill(11)] = empleado
+            if curp_clean:
+                empleados_by_curp[curp_clean] = empleado
+            emp_bens_existentes.add((empleado.id, beneficiario_obj.id))
+            emp_cts_existentes.add((empleado.id, contratista_obj.id))
+            if contrato_es_nuevo:
+                contratos_list_c.append(contrato_match)
                 contratos_creados += 1
-
-            if not contrato_match.empleados.filter(id=empleado.id).exists():
-                contrato_match.empleados.add(empleado)
+            if vinculacion_nueva:
+                vinculaciones_existentes.add((contrato_match.id, empleado.id))
                 vinculaciones_realizadas += 1
+            if fecha_nueva:
+                fechas_existentes.add((contrato_match.id, empleado.id, fecha_fila))
 
-            if fecha_fila:
-                FechaTrabajoContrato.objects.get_or_create(
-                    contrato=contrato_match,
-                    empleado=empleado,
-                    fecha_trabajo=fecha_fila,
-                    defaults={
-                        'empresa': empresa_actual,
-                        'beneficiario': beneficiario_obj,
-                        'importacion_sua': importacion,
-                        'creado_por': user,
-                    }
-                )
+        except Exception as row_err:
+            errores_filas.append(f"Fila {row_num} (NSS {nss_clean}): {row_err}")
+
+    if errores_filas and empleados_creados == 0 and empleados_actualizados == 0:
+        return {
+            'success': False,
+            'error': "No se pudo procesar ninguna fila:\n" + "\n".join(errores_filas[:10])
+        }
 
     crear_notificacion(
         empresa=empresa_actual,
@@ -1369,6 +1498,8 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
         f"• Contratos: {contratos_creados} autogenerados.\n"
         f"• Vinculaciones a Contratos: {vinculaciones_realizadas} asignaciones."
     )
+    if errores_filas:
+        msg += f"\n\nFilas con error ({len(errores_filas)}):\n" + "\n".join(errores_filas[:10])
     return {
         'success': True,
         'message': msg,
@@ -1379,6 +1510,7 @@ def _procesar_cargador_sua_core(empresa_actual, sucursal_id, user, archivo, impo
             'beneficiarios_creados': beneficiarios_creados,
             'contratos_creados': contratos_creados,
             'vinculaciones_realizadas': vinculaciones_realizadas,
+            'errores_filas': len(errores_filas),
         }
     }
 
