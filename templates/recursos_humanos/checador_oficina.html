@@ -607,16 +607,16 @@
     }
     .kiosk-split-btn {
         position: relative;
+        overflow: hidden;
         background: #ffffff;
         border: 1px solid #cbd5e1;
         border-radius: 0;
+        min-height: 156px;
         padding: 2rem 1.75rem;
         display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 2rem;
-        text-align: left;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
         cursor: pointer;
         transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
     }
@@ -638,57 +638,39 @@
     .kiosk-split-btn:hover::after {
         width: 100%;
     }
-    .kiosk-split-btn-top {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
     .kiosk-split-btn-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 0;
-        border: 1px solid #e2e8f0;
-        background: #ffffff;
-        color: #1a252f;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.25rem;
-        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        position: absolute;
+        left: -1.15rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: rgba(26, 37, 47, 0.09);
+        font-size: clamp(4.8rem, 7vw, 6.4rem);
+        line-height: 1;
+        pointer-events: none;
+        z-index: 1;
+        transition: color 0.22s ease, transform 0.22s ease;
     }
     .kiosk-split-btn:hover .kiosk-split-btn-icon {
-        background: transparent;
-        border-color: #00b8b9;
-        color: #00b8b9;
+        color: rgba(0, 184, 185, 0.22);
+        transform: translateY(-50%) scale(1.04);
     }
     .kiosk-split-btn-step {
-        font-size: 0.72rem;
+        position: absolute;
+        top: 0.85rem;
+        right: 1rem;
+        font-size: 0.7rem;
         font-weight: 700;
         letter-spacing: 0.14em;
         color: #94a3b8;
-    }
-    .kiosk-split-btn-bottom {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
+        z-index: 2;
     }
     .kiosk-split-btn-title {
-        font-size: 1.15rem;
+        position: relative;
+        z-index: 2;
+        font-size: 1.2rem;
         font-weight: 700;
         color: #1a252f;
         letter-spacing: -0.01em;
-    }
-    .kiosk-split-btn-arrow {
-        color: #cbd5e1;
-        font-size: 1.05rem;
-        transition: transform 0.2s ease, color 0.2s ease;
-    }
-    .kiosk-split-btn:hover .kiosk-split-btn-arrow {
-        color: #00b8b9;
-        transform: translateX(4px);
     }
     @media (max-width: 991.98px) {
         .kiosk-split-stage {
@@ -905,48 +887,28 @@
                 <canvas id="kiosk-split-particles-canvas" aria-hidden="true"></canvas>
                 <div class="kiosk-split-right-inner">
                     <div class="kiosk-split-grid">
-                        <button type="button" class="kiosk-split-btn" style="--split-accent: #00b8b9;" onclick="iniciarChecadaKiosco('entrada_laboral')">
-                            <div class="kiosk-split-btn-top">
-                                <span class="kiosk-split-btn-icon"><i class="bi bi-box-arrow-in-right"></i></span>
-                                <span class="kiosk-split-btn-step">01</span>
-                            </div>
-                            <div class="kiosk-split-btn-bottom">
-                                <div class="kiosk-split-btn-title">Entrada Laboral</div>
-                                <i class="bi bi-arrow-right kiosk-split-btn-arrow"></i>
-                            </div>
+                        <button type="button" class="kiosk-split-btn" onclick="iniciarChecadaKiosco('entrada_laboral')">
+                            <span class="kiosk-split-btn-icon"><i class="bi bi-box-arrow-in-right"></i></span>
+                            <span class="kiosk-split-btn-step">01</span>
+                            <div class="kiosk-split-btn-title">Entrada Laboral</div>
                         </button>
 
-                        <button type="button" class="kiosk-split-btn" style="--split-accent: #f08c00;" onclick="iniciarChecadaKiosco('salida_comer')">
-                            <div class="kiosk-split-btn-top">
-                                <span class="kiosk-split-btn-icon"><i class="bi bi-cup-hot"></i></span>
-                                <span class="kiosk-split-btn-step">02</span>
-                            </div>
-                            <div class="kiosk-split-btn-bottom">
-                                <div class="kiosk-split-btn-title">Salida a Comer</div>
-                                <i class="bi bi-arrow-right kiosk-split-btn-arrow"></i>
-                            </div>
+                        <button type="button" class="kiosk-split-btn" onclick="iniciarChecadaKiosco('salida_comer')">
+                            <span class="kiosk-split-btn-icon"><i class="bi bi-cup-hot"></i></span>
+                            <span class="kiosk-split-btn-step">02</span>
+                            <div class="kiosk-split-btn-title">Salida a Comer</div>
                         </button>
 
-                        <button type="button" class="kiosk-split-btn" style="--split-accent: #1971c2;" onclick="iniciarChecadaKiosco('regreso_comer')">
-                            <div class="kiosk-split-btn-top">
-                                <span class="kiosk-split-btn-icon"><i class="bi bi-arrow-return-left"></i></span>
-                                <span class="kiosk-split-btn-step">03</span>
-                            </div>
-                            <div class="kiosk-split-btn-bottom">
-                                <div class="kiosk-split-btn-title">Regreso de Comer</div>
-                                <i class="bi bi-arrow-right kiosk-split-btn-arrow"></i>
-                            </div>
+                        <button type="button" class="kiosk-split-btn" onclick="iniciarChecadaKiosco('regreso_comer')">
+                            <span class="kiosk-split-btn-icon"><i class="bi bi-arrow-return-left"></i></span>
+                            <span class="kiosk-split-btn-step">03</span>
+                            <div class="kiosk-split-btn-title">Regreso de Comer</div>
                         </button>
 
-                        <button type="button" class="kiosk-split-btn" style="--split-accent: #2f9e44;" onclick="iniciarChecadaKiosco('salida_laboral')">
-                            <div class="kiosk-split-btn-top">
-                                <span class="kiosk-split-btn-icon"><i class="bi bi-box-arrow-right"></i></span>
-                                <span class="kiosk-split-btn-step">04</span>
-                            </div>
-                            <div class="kiosk-split-btn-bottom">
-                                <div class="kiosk-split-btn-title">Salida Laboral</div>
-                                <i class="bi bi-arrow-right kiosk-split-btn-arrow"></i>
-                            </div>
+                        <button type="button" class="kiosk-split-btn" onclick="iniciarChecadaKiosco('salida_laboral')">
+                            <span class="kiosk-split-btn-icon"><i class="bi bi-box-arrow-right"></i></span>
+                            <span class="kiosk-split-btn-step">04</span>
+                            <div class="kiosk-split-btn-title">Salida Laboral</div>
                         </button>
                     </div>
                 </div>
