@@ -4,7 +4,29 @@
 {% block title %}Asistencias de {{ empleado.nombre }} {{ empleado.apellido_paterno }} - Recursos Humanos{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <style>
+    .flatpickr-confirm-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 0.45rem 0.6rem;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+    .flatpickr-confirm-btn {
+        background: #00b8b9;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange {
+        background: #00b8b9 !important;
+        border-color: #00b8b9 !important;
+    }
     .icon-action {
         color: #adb5bd;
         font-size: 1.1rem;
@@ -647,19 +669,14 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body bg-light p-4">
-                <div class="row g-3">
-                    <div class="col-6">
-                        <label class="form-label-custom" for="stps_fecha_inicio">Fecha Desde *</label>
-                        <input type="date" id="stps_fecha_inicio" class="form-control form-control-sm"
-                               {% if empleado.fecha_ingreso %}min="{{ empleado.fecha_ingreso|date:'Y-m-d' }}"{% endif %}
-                               required>
+                <div class="mb-0">
+                    <label class="form-label-custom" for="stps_rango_fechas">Periodo (Fecha Inicio - Fecha Fin) *</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-range" style="color: #00b8b9;"></i></span>
+                        <input type="text" id="stps_rango_fechas" class="form-control border-start-0 bg-white" placeholder="Selecciona fecha inicio y fin..." readonly required style="cursor: pointer;">
                     </div>
-                    <div class="col-6">
-                        <label class="form-label-custom" for="stps_fecha_fin">Fecha Hasta *</label>
-                        <input type="date" id="stps_fecha_fin" class="form-control form-control-sm"
-                               {% if empleado.fecha_ingreso %}min="{{ empleado.fecha_ingreso|date:'Y-m-d' }}"{% endif %}
-                               required>
-                    </div>
+                    <input type="hidden" id="stps_fecha_inicio" required>
+                    <input type="hidden" id="stps_fecha_fin" required>
                 </div>
                 {% if empleado.fecha_ingreso %}
                 <div class="mt-3 small text-muted bg-white border rounded-3 p-2 px-3">
@@ -730,15 +747,76 @@ function _renderFormularioMovimientos(movimientos, fechaJornada) {
     }
 }
 
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+<script>
+let stpsRangoPicker = null;
+
+function initStpsRangoPicker() {
+    const inputEl = document.getElementById('stps_rango_fechas');
+    if (!inputEl || typeof flatpickr === 'undefined') return null;
+    if (stpsRangoPicker) return stpsRangoPicker;
+
+    const fechaIngreso = "{{ empleado.fecha_ingreso|date:'Y-m-d'|default:'' }}";
+    const opts = {
+        mode: 'range',
+        locale: 'es',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        closeOnSelect: false,
+        disableMobile: true,
+        appendTo: document.getElementById('modalAcuseStps'),
+        onReady: function(selectedDates, dateStr, instance) {
+            if (!instance.calendarContainer.querySelector('.flatpickr-confirm-footer')) {
+                const footer = document.createElement('div');
+                footer.className = 'flatpickr-confirm-footer';
+                const btnOk = document.createElement('button');
+                btnOk.type = 'button';
+                btnOk.className = 'flatpickr-confirm-btn';
+                btnOk.textContent = 'Aceptar';
+                btnOk.addEventListener('click', function() {
+                    instance.close();
+                });
+                footer.appendChild(btnOk);
+                instance.calendarContainer.appendChild(footer);
+            }
+        },
+        onChange: function(selectedDates) {
+            if (!selectedDates || selectedDates.length === 0) return;
+            const ini = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+            const fin = flatpickr.formatDate(selectedDates[selectedDates.length - 1], 'Y-m-d');
+            document.getElementById('stps_fecha_inicio').value = ini;
+            document.getElementById('stps_fecha_fin').value = fin;
+        }
+    };
+    if (fechaIngreso) {
+        opts.minDate = fechaIngreso;
+    }
+    stpsRangoPicker = flatpickr(inputEl, opts);
+    return stpsRangoPicker;
+}
+
+document.addEventListener('DOMContentLoaded', initStpsRangoPicker);
+
 function abrirModalAcuseStps() {
     const fechaIngreso = "{{ empleado.fecha_ingreso|date:'Y-m-d'|default:'' }}";
     let fIni = "{{ fecha_inicio|default:'' }}";
-    const fFin = "{{ fecha_fin|default:'' }}";
+    let fFin = "{{ fecha_fin|default:'' }}";
     if (fechaIngreso && (!fIni || fIni < fechaIngreso)) {
         fIni = fechaIngreso;
     }
+    if (fechaIngreso && fFin && fFin < fechaIngreso) {
+        fFin = fechaIngreso;
+    }
+    if (!fIni) fIni = new Date().toISOString().split('T')[0];
+    if (!fFin) fFin = fIni;
     document.getElementById('stps_fecha_inicio').value = fIni;
-    document.getElementById('stps_fecha_fin').value = (fechaIngreso && fFin && fFin < fechaIngreso) ? fechaIngreso : fFin;
+    document.getElementById('stps_fecha_fin').value = fFin;
+    const picker = initStpsRangoPicker();
+    if (picker) {
+        picker.setDate([fIni, fFin], false);
+    }
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAcuseStps')).show();
 }
 

@@ -3321,7 +3321,7 @@ def dashboard_asistencias(request):
             d_fin_a = min(dias_rango[-1], aus.fecha_fin)
             cur_a = d_ini_a
             while cur_a <= d_fin_a:
-                ausencias_por_emp_dia[aus.empleado_id][cur_a] = (aus.tipo, (aus.descripcion or '').strip())
+                ausencias_por_emp_dia[aus.empleado_id][cur_a] = (aus.tipo, _format_descripcion_ausencia(aus))
                 cur_a += timedelta(days=1)
 
     # Clasificación por día evaluado (Asistencias, Retardos, Faltas, Vacaciones/Permisos/Otros)
@@ -3920,7 +3920,7 @@ def exportar_ausencias_excel(request):
                 aus.fecha_inicio.strftime('%d/%m/%Y') if aus.fecha_inicio else '--',
                 aus.fecha_fin.strftime('%d/%m/%Y') if aus.fecha_fin else '--',
                 dias_ef,
-                aus.descripcion or '--',
+                _format_descripcion_ausencia(aus) or '--',
                 reg_por,
                 timezone.localtime(aus.fecha_creacion).strftime('%d/%m/%Y %H:%M') if aus.fecha_creacion else '--',
             ]
@@ -5346,6 +5346,15 @@ def portal_ausencias_empleado(request):
         'mis_ausencias': mis_ausencias,
         'tipos_ausencia': AusenciaEmpleado.TIPO_CHOICES,
     })
+
+
+def _format_descripcion_ausencia(aus):
+    """Combina serie/folio de incapacidad y descripción separados por ' | ' para reportes."""
+    desc = (getattr(aus, 'descripcion', '') or '').strip()
+    folio = (getattr(aus, 'serie_folio_incapacidad', '') or '').strip()
+    if getattr(aus, 'tipo', '') == 'incapacidades' and folio:
+        return f"{folio} | {desc}" if desc else folio
+    return desc
 
 
 def _validar_datos_incapacidad(request, require_file=True):
