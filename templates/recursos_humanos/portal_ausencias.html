@@ -142,6 +142,12 @@
                     <div class="overflow-hidden flex-grow-1">
                         <div>
                             <span class="status-pill ausencia-{{ aus.tipo }}">{{ aus.get_tipo_display }}</span>
+                            {% if aus.certificado_incapacidad %}
+                            <a href="{{ aus.certificado_incapacidad.url }}" target="_blank" rel="noopener" class="small text-decoration-none ms-1" style="color: #00b8b9; font-size: 0.78rem;" title="Ver certificado"><i class="bi bi-file-earmark-medical"></i></a>
+                            {% endif %}
+                            {% if aus.serie_folio_incapacidad %}
+                            <span class="text-muted ms-1 font-monospace" style="font-size: 0.74rem;">{{ aus.serie_folio_incapacidad }}</span>
+                            {% endif %}
                         </div>
                         <div class="text-muted mt-1" style="font-size: 0.76rem;">
                             {% if aus.fecha_inicio == aus.fecha_fin %}
@@ -188,26 +194,37 @@
                 </h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form id="formSolicitarAusenciaPortal" onsubmit="enviarSolicitudAusenciaPortal(event)">
+            <form id="formSolicitarAusenciaPortal" enctype="multipart/form-data" onsubmit="enviarSolicitudAusenciaPortal(event)">
                 {% csrf_token %}
                 <div class="modal-body bg-light p-3 p-md-4">
                     <div id="alertaSolAusenciaError" class="alert alert-danger small py-2 d-none mb-3"></div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold text-secondary mb-1">Tipo de Ausencia *</label>
-                        <select name="tipo" class="form-select form-select-sm" required>
+                        <select name="tipo" id="solTipoAusencia" class="form-select form-select-sm" onchange="toggleCamposIncapacidadPortal()" required>
                             {% for k, label in tipos_ausencia %}
                             <option value="{{ k }}">{{ label }}</option>
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-secondary mb-1">Periodo (Fecha Inicio - Fecha Fin) *</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-range" style="color: #00b8b9;"></i></span>
-                            <input type="text" id="rangoFechasAusencia" class="form-control border-start-0 bg-white" placeholder="Selecciona fecha inicio y fin..." readonly required style="cursor: pointer;">
+                    <div class="row g-2 mb-3">
+                        <div class="col-12" id="colPeriodoAusencia">
+                            <label class="form-label small fw-bold text-secondary mb-1">Periodo (Fecha Inicio - Fecha Fin) *</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-range" style="color: #00b8b9;"></i></span>
+                                <input type="text" id="rangoFechasAusencia" class="form-control border-start-0 bg-white" placeholder="Selecciona fecha inicio y fin..." readonly required style="cursor: pointer;">
+                            </div>
+                            <input type="hidden" name="fecha_inicio" id="solFechaInicio" value="{{ hoy|date:'Y-m-d' }}">
+                            <input type="hidden" name="fecha_fin" id="solFechaFin" value="{{ hoy|date:'Y-m-d' }}">
                         </div>
-                        <input type="hidden" name="fecha_inicio" id="solFechaInicio" value="{{ hoy|date:'Y-m-d' }}">
-                        <input type="hidden" name="fecha_fin" id="solFechaFin" value="{{ hoy|date:'Y-m-d' }}">
+                        <div class="col-md-5 d-none" id="colSerieFolioIncapacidad">
+                            <label class="form-label small fw-bold text-secondary mb-1" for="solSerieFolioIncapacidad">Serie y Folio *</label>
+                            <input type="text" name="serie_folio_incapacidad" id="solSerieFolioIncapacidad" class="form-control form-control-sm text-uppercase font-monospace" maxlength="8" pattern="[A-Za-z]{2}[0-9]{6}" placeholder="Ej. AB123456" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)">
+                        </div>
+                    </div>
+                    <div class="mb-3 d-none" id="rowCertificadoIncapacidad">
+                        <label class="form-label small fw-bold text-secondary mb-1" for="solCertificadoIncapacidad">Certificado de Incapacidad (PDF o Foto) *</label>
+                        <input type="file" name="certificado_incapacidad" id="solCertificadoIncapacidad" class="form-control form-control-sm" accept=".pdf,image/*">
+                        <div class="form-text" style="font-size: 0.72rem;">Adjunta el documento PDF o fotografía legible de la incapacidad.</div>
                     </div>
                     <div class="mb-0">
                         <label class="form-label small fw-bold text-secondary mb-1">Motivo / Descripción</label>
@@ -271,10 +288,39 @@ function initRangoFechasAusencia() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', initRangoFechasAusencia);
+function toggleCamposIncapacidadPortal() {
+    const tipo = document.getElementById('solTipoAusencia')?.value || '';
+    const esIncap = tipo === 'incapacidades';
+    const colPeriodo = document.getElementById('colPeriodoAusencia');
+    const colSerie = document.getElementById('colSerieFolioIncapacidad');
+    const rowCert = document.getElementById('rowCertificadoIncapacidad');
+    const inpSerie = document.getElementById('solSerieFolioIncapacidad');
+    const inpCert = document.getElementById('solCertificadoIncapacidad');
+
+    if (colPeriodo) {
+        colPeriodo.classList.toggle('col-12', !esIncap);
+        colPeriodo.classList.toggle('col-md-7', esIncap);
+    }
+    if (colSerie) colSerie.classList.toggle('d-none', !esIncap);
+    if (rowCert) rowCert.classList.toggle('d-none', !esIncap);
+    if (inpSerie) {
+        inpSerie.required = esIncap;
+        if (!esIncap) inpSerie.value = '';
+    }
+    if (inpCert) {
+        inpCert.required = esIncap;
+        if (!esIncap) inpCert.value = '';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    initRangoFechasAusencia();
+    toggleCamposIncapacidadPortal();
+});
 
 function abrirModalSolicitarAusenciaPortal() {
     initRangoFechasAusencia();
+    toggleCamposIncapacidadPortal();
     document.getElementById('alertaSolAusenciaError')?.classList.add('d-none');
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSolicitarAusenciaPortal')).show();
 }

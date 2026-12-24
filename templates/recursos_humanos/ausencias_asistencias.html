@@ -4,7 +4,29 @@
 {% block title %}Ausencias - Recursos Humanos{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <style>
+    .flatpickr-confirm-footer {
+        display: flex;
+        justify-content: flex-end;
+        padding: 0.45rem 0.6rem;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+    .flatpickr-confirm-btn {
+        background: #00b8b9;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 0.25rem 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange {
+        background: #00b8b9 !important;
+        border-color: #00b8b9 !important;
+    }
     .modal.fade .modal-dialog {
         transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease-out !important;
         transform: scale(0.9) translateY(-50px) !important;
@@ -198,10 +220,19 @@
                                         </span>
                                         {% endif %}
                                     {% endif %}
+                                    {% if aus.certificado_incapacidad %}
+                                    <a href="{{ aus.certificado_incapacidad.url }}"
+                                       target="_blank"
+                                       rel="noopener"
+                                       class="icon-action text-decoration-none"
+                                       title="Ver certificado de incapacidad{% if aus.serie_folio_incapacidad %} ({{ aus.serie_folio_incapacidad }}){% endif %}">
+                                        <i class="bi bi-file-earmark-medical"></i>
+                                    </a>
+                                    {% endif %}
                                     {% if granular_hr_perms.ausencias.editar %}
                                     <span class="icon-action"
                                           title="Editar ausencia"
-                                          onclick="abrirModalEditarAusencia('{{ aus.id }}', '{{ aus.empleado_id }}', '{{ aus.tipo }}', '{{ aus.fecha_inicio|date:'Y-m-d' }}', '{{ aus.fecha_fin|date:'Y-m-d' }}', '{{ aus.descripcion|escapejs }}')">
+                                          onclick="abrirModalEditarAusencia('{{ aus.id }}', '{{ aus.empleado_id }}', '{{ aus.tipo }}', '{{ aus.fecha_inicio|date:'Y-m-d' }}', '{{ aus.fecha_fin|date:'Y-m-d' }}', '{{ aus.descripcion|escapejs }}', '{{ aus.serie_folio_incapacidad|escapejs }}')">
                                         <i class="bi bi-pencil-square"></i>
                                     </span>
                                     {% endif %}
@@ -232,6 +263,9 @@
                             </td>
                             <td class="text-center">
                                 <span class="ausencia-pill ausencia-{{ aus.tipo }}">{{ aus.get_tipo_display }}</span>
+                                {% if aus.tipo == 'incapacidades' and aus.serie_folio_incapacidad %}
+                                <div class="text-muted font-monospace mt-1" style="font-size: 0.72rem;">{{ aus.serie_folio_incapacidad }}</div>
+                                {% endif %}
                             </td>
                             <td class="text-center">
                                 {% if aus.estado == 'aprobada' %}
@@ -290,7 +324,7 @@
                 </h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form id="formAusenciaEmpleado" onsubmit="guardarAusencia(event)">
+            <form id="formAusenciaEmpleado" enctype="multipart/form-data" onsubmit="guardarAusencia(event)">
                 {% csrf_token %}
                 <input type="hidden" id="ausencia_id" name="ausencia_id" value="">
                 <div class="modal-body p-4">
@@ -305,21 +339,30 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label-custom" for="ausencia_tipo">Tipo de Ausencia *</label>
-                        <select class="form-select form-select-sm" id="ausencia_tipo" name="tipo" required>
+                        <select class="form-select form-select-sm" id="ausencia_tipo" name="tipo" onchange="toggleCamposIncapacidadAdmin()" required>
                             {% for k, label in tipos_ausencia %}
                             <option value="{{ k }}">{{ label }}</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label-custom" for="ausencia_fecha_inicio">Fecha Inicio *</label>
-                            <input type="date" class="form-control form-control-sm" id="ausencia_fecha_inicio" name="fecha_inicio" required>
+                        <div class="col-12" id="colPeriodoAusenciaAdmin">
+                            <label class="form-label-custom" for="ausencia_rango_fechas">Periodo (Fecha Inicio - Fecha Fin) *</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-range" style="color: #00b8b9;"></i></span>
+                                <input type="text" id="ausencia_rango_fechas" class="form-control border-start-0 bg-white" placeholder="Selecciona fecha inicio y fin..." readonly required style="cursor: pointer;">
+                            </div>
+                            <input type="hidden" id="ausencia_fecha_inicio" name="fecha_inicio" required>
+                            <input type="hidden" id="ausencia_fecha_fin" name="fecha_fin" required>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label-custom" for="ausencia_fecha_fin">Fecha Fin *</label>
-                            <input type="date" class="form-control form-control-sm" id="ausencia_fecha_fin" name="fecha_fin" required>
+                        <div class="col-md-5 d-none" id="colSerieFolioAdmin">
+                            <label class="form-label-custom" for="ausencia_serie_folio">Serie y Folio *</label>
+                            <input type="text" id="ausencia_serie_folio" name="serie_folio_incapacidad" class="form-control form-control-sm text-uppercase font-monospace" maxlength="8" pattern="[A-Za-z]{2}[0-9]{6}" placeholder="Ej. AB123456" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)">
                         </div>
+                    </div>
+                    <div class="mb-3 d-none" id="rowCertificadoAdmin">
+                        <label class="form-label-custom" for="ausencia_certificado">Certificado de Incapacidad (PDF o Foto)</label>
+                        <input type="file" id="ausencia_certificado" name="certificado_incapacidad" class="form-control form-control-sm" accept=".pdf,image/*">
                     </div>
                     <div class="mb-0">
                         <label class="form-label-custom" for="ausencia_descripcion">Descripción / Nota</label>
@@ -337,28 +380,114 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
 <script>
+let ausenciaRangoPicker = null;
+
+function initAusenciaRangoPicker() {
+    const inputEl = document.getElementById('ausencia_rango_fechas');
+    if (!inputEl || typeof flatpickr === 'undefined') return null;
+    if (ausenciaRangoPicker) return ausenciaRangoPicker;
+
+    ausenciaRangoPicker = flatpickr(inputEl, {
+        mode: 'range',
+        locale: 'es',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        closeOnSelect: false,
+        disableMobile: true,
+        appendTo: document.getElementById('modalAusenciaEmpleado'),
+        onReady: function(selectedDates, dateStr, instance) {
+            if (!instance.calendarContainer.querySelector('.flatpickr-confirm-footer')) {
+                const footer = document.createElement('div');
+                footer.className = 'flatpickr-confirm-footer';
+                const btnOk = document.createElement('button');
+                btnOk.type = 'button';
+                btnOk.className = 'flatpickr-confirm-btn';
+                btnOk.textContent = 'Aceptar';
+                btnOk.addEventListener('click', function() {
+                    instance.close();
+                });
+                footer.appendChild(btnOk);
+                instance.calendarContainer.appendChild(footer);
+            }
+        },
+        onChange: function(selectedDates) {
+            if (!selectedDates || selectedDates.length === 0) return;
+            const ini = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+            const fin = flatpickr.formatDate(selectedDates[selectedDates.length - 1], 'Y-m-d');
+            document.getElementById('ausencia_fecha_inicio').value = ini;
+            document.getElementById('ausencia_fecha_fin').value = fin;
+        }
+    });
+    return ausenciaRangoPicker;
+}
+
+function setAusenciaRangoFechas(fIni, fFin) {
+    document.getElementById('ausencia_fecha_inicio').value = fIni;
+    document.getElementById('ausencia_fecha_fin').value = fFin;
+    const picker = initAusenciaRangoPicker();
+    if (picker) {
+        picker.setDate([fIni, fFin], false);
+    }
+}
+
+function toggleCamposIncapacidadAdmin() {
+    const tipo = document.getElementById('ausencia_tipo')?.value || '';
+    const esIncap = tipo === 'incapacidades';
+    const colPeriodo = document.getElementById('colPeriodoAusenciaAdmin');
+    const colSerie = document.getElementById('colSerieFolioAdmin');
+    const rowCert = document.getElementById('rowCertificadoAdmin');
+    const inpSerie = document.getElementById('ausencia_serie_folio');
+    const inpCert = document.getElementById('ausencia_certificado');
+
+    if (colPeriodo) {
+        colPeriodo.classList.toggle('col-12', !esIncap);
+        colPeriodo.classList.toggle('col-md-7', esIncap);
+    }
+    if (colSerie) colSerie.classList.toggle('d-none', !esIncap);
+    if (rowCert) rowCert.classList.toggle('d-none', !esIncap);
+    if (inpSerie) {
+        inpSerie.required = esIncap;
+        if (!esIncap) inpSerie.value = '';
+    }
+    if (inpCert && !esIncap) {
+        inpCert.value = '';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    initAusenciaRangoPicker();
+    toggleCamposIncapacidadAdmin();
+});
+
 function abrirModalNuevaAusencia() {
     document.getElementById('modalAusenciaTitulo').innerHTML = '<i class="bi bi-calendar-plus me-2" style="color: #00b8b9;"></i>Nueva Ausencia';
     document.getElementById('ausencia_id').value = '';
     document.getElementById('ausencia_empleado_id').value = '';
     document.getElementById('ausencia_tipo').value = 'vacaciones';
+    document.getElementById('ausencia_serie_folio').value = '';
+    document.getElementById('ausencia_certificado').value = '';
+    toggleCamposIncapacidadAdmin();
     const hoy = new Date().toISOString().split('T')[0];
-    document.getElementById('ausencia_fecha_inicio').value = hoy;
-    document.getElementById('ausencia_fecha_fin').value = hoy;
+    setAusenciaRangoFechas(hoy, hoy);
     document.getElementById('ausencia_descripcion').value = '';
-    new bootstrap.Modal(document.getElementById('modalAusenciaEmpleado')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAusenciaEmpleado')).show();
 }
 
-function abrirModalEditarAusencia(id, empId, tipo, fIni, fFin, desc) {
+function abrirModalEditarAusencia(id, empId, tipo, fIni, fFin, desc, serieFolio) {
     document.getElementById('modalAusenciaTitulo').innerHTML = '<i class="bi bi-pencil-square me-2" style="color: #00b8b9;"></i>Editar Ausencia';
     document.getElementById('ausencia_id').value = id;
     document.getElementById('ausencia_empleado_id').value = empId;
     document.getElementById('ausencia_tipo').value = tipo;
-    document.getElementById('ausencia_fecha_inicio').value = fIni;
-    document.getElementById('ausencia_fecha_fin').value = fFin;
+    document.getElementById('ausencia_serie_folio').value = serieFolio || '';
+    document.getElementById('ausencia_certificado').value = '';
+    toggleCamposIncapacidadAdmin();
+    setAusenciaRangoFechas(fIni, fFin);
     document.getElementById('ausencia_descripcion').value = desc || '';
-    new bootstrap.Modal(document.getElementById('modalAusenciaEmpleado')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAusenciaEmpleado')).show();
 }
 
 function guardarAusencia(e) {

@@ -1,6 +1,8 @@
 import base64
 import json
 import math
+import os
+import re
 import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -3727,6 +3729,15 @@ def guardar_ausencia_ajax(request):
             'error': 'El periodo seleccionado corresponde únicamente a días de descanso según el turno del colaborador.',
         }, status=400)
 
+    serie_folio_incapacidad = ''
+    certificado_incapacidad = None
+    if tipo == 'incapacidades':
+        serie_folio_incapacidad, certificado_incapacidad, err_incap = _validar_datos_incapacidad(
+            request, require_file=False
+        )
+        if err_incap:
+            return JsonResponse({'success': False, 'error': err_incap}, status=400)
+
     if ausencia_id:
         ausencia = get_object_or_404(AusenciaEmpleado, id=ausencia_id, empresa=empresa_actual)
         ausencia.empleado = empleado
@@ -3734,6 +3745,11 @@ def guardar_ausencia_ajax(request):
         ausencia.fecha_inicio = fecha_inicio
         ausencia.fecha_fin = fecha_fin
         ausencia.descripcion = descripcion
+        ausencia.serie_folio_incapacidad = serie_folio_incapacidad if tipo == 'incapacidades' else ''
+        if tipo != 'incapacidades':
+            ausencia.certificado_incapacidad = None
+        elif certificado_incapacidad is not None:
+            ausencia.certificado_incapacidad = certificado_incapacidad
         ausencia.save()
     else:
         ausencia = AusenciaEmpleado.objects.create(
@@ -3743,6 +3759,8 @@ def guardar_ausencia_ajax(request):
             fecha_inicio=fecha_inicio,
             fecha_fin=fecha_fin,
             descripcion=descripcion,
+            serie_folio_incapacidad=serie_folio_incapacidad,
+            certificado_incapacidad=certificado_incapacidad,
             registrado_por=request.user,
         )
 
@@ -5330,6 +5348,26 @@ def portal_ausencias_empleado(request):
     })
 
 
+def _validar_datos_incapacidad(request, require_file=True):
+    """Valida serie/folio (2 letras + 6 números) y archivo PDF/imagen de incapacidad."""
+    serie_folio = (request.POST.get('serie_folio_incapacidad') or '').strip().upper()
+    if not re.fullmatch(r'[A-Z]{2}[0-9]{6}', serie_folio):
+        return '', None, 'La serie y folio de incapacidad debe componerse de 2 letras mayúsculas y 6 números (ej. AB123456).'
+
+    certificado = request.FILES.get('certificado_incapacidad')
+    if not certificado:
+        if require_file:
+            return '', None, 'Debes adjuntar el certificado de incapacidad en formato PDF o fotografía.'
+        return serie_folio, None, None
+
+    ext_cert = os.path.splitext(certificado.name or '')[1].lower()
+    if ext_cert not in {'.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'}:
+        return '', None, 'El certificado de incapacidad debe ser un archivo PDF o imagen (JPG, PNG, WEBP, HEIC).'
+    if certificado.size > 10 * 1024 * 1024:
+        return '', None, 'El archivo del certificado de incapacidad no debe superar los 10 MB.'
+    return serie_folio, certificado, None
+
+
 @login_required(login_url='/login/')
 @require_POST
 def portal_solicitar_ausencia_ajax(request):
@@ -5363,6 +5401,15 @@ def portal_solicitar_ausencia_ajax(request):
             'error': 'El periodo seleccionado corresponde únicamente a días de descanso según tu turno.',
         }, status=400)
 
+    serie_folio_incapacidad = ''
+    certificado_incapacidad = None
+    if tipo == 'incapacidades':
+        serie_folio_incapacidad, certificado_incapacidad, err_incap = _validar_datos_incapacidad(
+            request, require_file=True
+        )
+        if err_incap:
+            return JsonResponse({'success': False, 'error': err_incap}, status=400)
+
     estado_inicial = 'pendiente_jefe' if empleado.supervisor_empleado_id else 'pendiente_admin'
     ausencia = AusenciaEmpleado.objects.create(
         empresa=empresa,
@@ -5372,6 +5419,8 @@ def portal_solicitar_ausencia_ajax(request):
         fecha_inicio=fecha_inicio,
         fecha_fin=fecha_fin,
         descripcion=descripcion,
+        serie_folio_incapacidad=serie_folio_incapacidad,
+        certificado_incapacidad=certificado_incapacidad,
         solicitado_por_empleado=True,
         registrado_por=request.user,
     )

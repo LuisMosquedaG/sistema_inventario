@@ -1743,6 +1743,12 @@ class AusenciaEmpleado(models.Model):
     fecha_inicio = models.DateField(db_index=True, verbose_name="Fecha de Inicio")
     fecha_fin = models.DateField(db_index=True, verbose_name="Fecha de Fin")
     descripcion = models.TextField(blank=True, default='', verbose_name="Descripción / Nota")
+    serie_folio_incapacidad = models.CharField(
+        max_length=8, blank=True, default='', verbose_name="Serie y Folio de Incapacidad"
+    )
+    certificado_incapacidad = models.FileField(
+        upload_to='ausencias/incapacidades/', null=True, blank=True, verbose_name="Certificado de Incapacidad"
+    )
     solicitado_por_empleado = models.BooleanField(default=False, verbose_name="Solicitado desde Portal")
     registrado_por = models.ForeignKey(
         User,
